@@ -19,7 +19,7 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 from rlc import compile, generate_module, stdlib_file
 from rlc.pygame_ui.base import (
-    Context, Players, Theme, as_text, dispatch, draw, hit, prepare, selection, window_size,
+    Context, Filled, Players, Theme, as_text, dispatch, draw, hit, prepare, selection, window_size,
 )
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
@@ -108,6 +108,20 @@ class Table:
         return type(effect).__name__
 
 
+def constant(file, name):
+    with open(os.path.join(SRC, file)) as text:
+        return int(re.search(rf"^const {name} = (\d+)", text.read(), re.M).group(1))
+
+
+def check_table(module):
+    """The size of the table is written in pixels, away from that of the board."""
+    square = constant("game_ui.rl", "SQUARE")
+    size = tuple(constant("vector2d.rl", name) * square for name in ("BOARD_WIDTH", "BOARD_HEIGHT"))
+    grounds = [entry.size for entry in vars(module).values()
+               if isinstance(entry, type) and entry is not Filled and issubclass(entry, Filled)]
+    assert grounds == [size], f"the table is {grounds}, but the board {size}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--games", type=int, default=2)
@@ -120,6 +134,7 @@ def main():
     entry = stdlib_file("ui/pygame_entry.rl", options.rlc, options.stdlib)
     module = generate_module("four_hammer_ui", [source, entry], "emit_ui",
                              rlc_compiler=options.rlc, rlc_includes=[SRC], stdlib=options.stdlib)
+    check_table(module)
     pygame.font.init()
     made, checked, failures = Counter(), Counter(), []
     with compile([source], rlc_compiler=options.rlc, rlc_includes=[SRC],

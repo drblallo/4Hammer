@@ -9,8 +9,6 @@
 
 import full_game
 import ui.scene
-import ui.python_classes
-import ui.javascript_classes
 
 # pixels for each inch of the table
 const SQUARE = 20
@@ -173,173 +171,40 @@ fun third_weapon(Game game) -> String { can_use_weapon(game, 2) }:
 fun fourth_weapon(Game game) -> String { can_use_weapon(game, 3) }:
     return weapon_text(game, 3)
 
-# ---- the kinds of this game: the table, the base of a model and two texts
-
-cls Battlefield:
-    Bool unused
-
-# a base of the size of the model, with the wounds it has left
-cls<Circle C> Base:
-    Bool unused
-
-# a text on the table, which is dark
-cls Name:
-    Bool unused
-
-# a text to click, drawn as a button
-cls TextButton:
-    Bool unused
-
-fun objective_pixels() -> Vector<Pixel>:
-    let board : Board
-    let out : Vector<Pixel>
-    for position in board.get_objectives_locations():
-        out.append(square_pixel(position))
-    return out
-
-gen table_body(Python language, Int width, Int height, Vector<Pixel> objectives, Int reach):
-    """
-    def measure(self, value, ctx):
-        return (@width@, @height@)
-
-    def draw(self, surface, value, ctx):
-        surface.fill((58, 92, 58), self.rect)
-        @for i in range(objectives.size()):
-        pygame.draw.circle(surface, (214, 206, 140), (self.rect.x + @objectives.get(i).x@, self.rect.y + @objectives.get(i).y@), @reach@, 2)
-        @end
-    """
-
-gen table_body(JavaScript language, Int width, Int height, Vector<Pixel> objectives, Int reach):
-    """
-    measure(value, ctx) {
-      return [@width@, @height@];
-    }
-
-    draw(value, ctx) {
-      const { x, y, w, h } = this.rect;
-      ctx.g.fillStyle = "rgb(58,92,58)";
-      ctx.g.fillRect(x, y, w, h);
-      ctx.g.strokeStyle = "rgb(214,206,140)";
-      ctx.g.lineWidth = 2;
-      @for i in range(objectives.size()):
-      ctx.g.beginPath();
-      ctx.g.arc(x + @objectives.get(i).x@, y + @objectives.get(i).y@, @reach@, 0, 2 * Math.PI);
-      ctx.g.stroke();
-      @end
-    }
-    """
-
-gen base_body(Python language, Circle circle, Int square):
-    """
-    marked = False
-    color = @py_color(circle.color)@
-
-    def measure(self, value, ctx):
-        self.radius = max(6, round(value.base_size_in_inches() * @square@ / 2))
-        return (2 * self.radius, 2 * self.radius)
-
-    def draw(self, surface, value, ctx):
-        super().draw(surface, value, ctx)
-        wounds = ctx.render(str(value.wounds_left()))
-        surface.blit(wounds, wounds.get_rect(center=self.rect.center))
-    """
-
-gen base_body(JavaScript language, Circle circle, Int square):
-    """
-    static marked = false;
-
-    measure(value, ctx) {
-      this.radius = Math.max(6, Math.round(value.base_size_in_inches() * @square@ / 2));
-      return [2 * this.radius, 2 * this.radius];
-    }
-
-    draw(value, ctx) {
-      this.circle(ctx.g, this.radius, 0);
-      ctx.g.fillStyle = @js_color(circle.color)@;
-      ctx.g.fill();
-      const { x, y, w, h } = this.rect;
-      ctx.write(String(value.wounds_left()), x + w / 2, y + h / 2, "center");
-    }
-
-    outline(ctx, color, width, inset = 0) {
-      this.circle(ctx.g, this.radius - inset, width);
-      ctx.g.strokeStyle = color;
-      ctx.g.lineWidth = width;
-      ctx.g.stroke();
-    }
-    """
-
-gen name_body(Python language):
-    """
-    def draw(self, surface, value, ctx):
-        image = ctx.font.render(self.text(value), True, (240, 240, 230))
-        surface.blit(image, image.get_rect(midleft=self.rect.midleft))
-    """
-
-gen name_body(JavaScript language):
-    """
-    draw(value, ctx) {
-      super.draw(value, { g: ctx.g, font: ctx.font, theme: { text: "rgb(240,240,230)" }, write: ctx.write });
-    }
-    """
-
-gen text_button_body(Python language):
-    """
-    shaded = True
-
-    def measure(self, value, ctx):
-        return tuple(n + 2 * ctx.theme.padding for n in super().measure(value, ctx))
-
-    def draw(self, surface, value, ctx):
-        pygame.draw.rect(surface, ctx.theme.cell, self.rect, border_radius=4)
-        image = ctx.render(self.text(value))
-        surface.blit(image, image.get_rect(center=self.rect.center))
-    """
-
-gen text_button_body(JavaScript language):
-    """
-    static shaded = true;
-
-    measure(value, ctx) {
-      return super.measure(value, ctx).map((n) => n + 2 * ctx.theme.padding);
-    }
-
-    draw(value, ctx) {
-      const { x, y, w, h } = this.rect;
-      ctx.g.fillStyle = ctx.theme.cell;
-      ctx.g.fillRect(x, y, w, h);
-      ctx.write(this.text(value), x + w / 2, y + h / 2, "center");
-    }
-    """
-
-fun<V, G, P> widget_of(Battlefield kind, V value, Emitter<G, Python> out, String expr, P pending) -> Emitted:
-    return widget_class("Node"s, table_body(out.language, BOARD_WIDTH * SQUARE, BOARD_HEIGHT * SQUARE, objective_pixels(), 3 * SQUARE), "table"s)
-
-fun<Circle C, V, G, P> widget_of(Base<C> kind, V value, Emitter<G, Python> out, String expr, P pending) -> Emitted:
-    return widget_class("Ring"s, base_body(out.language, C, SQUARE), "base"s)
-
-fun<V, G, P> widget_of(Battlefield kind, V value, Emitter<G, JavaScript> out, String expr, P pending) -> Emitted:
-    return widget_class("Node"s, table_body(out.language, BOARD_WIDTH * SQUARE, BOARD_HEIGHT * SQUARE, objective_pixels(), 3 * SQUARE), "table"s)
-
-fun<Circle C, V, G, P> widget_of(Base<C> kind, V value, Emitter<G, JavaScript> out, String expr, P pending) -> Emitted:
-    return widget_class("Ring"s, base_body(out.language, C, SQUARE), "base"s)
-
-fun<V, G, P> widget_of(Name kind, V value, Emitter<G, Python> out, String expr, P pending) -> Emitted:
-    return widget_class("Label"s, name_body(out.language), "name"s)
-
-fun<V, G, P> widget_of(TextButton kind, V value, Emitter<G, Python> out, String expr, P pending) -> Emitted:
-    return widget_class("Label"s, text_button_body(out.language), "button"s)
-
-fun<V, G, P> widget_of(Name kind, V value, Emitter<G, JavaScript> out, String expr, P pending) -> Emitted:
-    return widget_class("Label"s, name_body(out.language), "name"s)
-
-fun<V, G, P> widget_of(TextButton kind, V value, Emitter<G, JavaScript> out, String expr, P pending) -> Emitted:
-    return widget_class("Label"s, text_button_body(out.language), "button"s)
-
 # ---- the table
 
-using FirstBase = Base<Circle{color: Rgb{r: 137, g: 84, b: 176}}>
-using SecondBase = Base<Circle{color: Rgb{r: 40, g: 132, b: 160}}>
+# the radius of the base of a model, which is large enough to click
+fun base_radius(Model model) -> Int:
+    let radius = int(model.base_size_in_inches() * float(SQUARE) / 2.0 + 0.5)
+    if radius < 6:
+        return 6
+    return radius
+
+fun objectives(Game game) -> Vector<BoardPosition>:
+    let out : Vector<BoardPosition>
+    for position in game.board.get_objectives_locations():
+        out.append(position)
+    return out
+
+fun objective_at(Game game, Int objective) -> Pixel:
+    return square_pixel(objectives(game)[objective])
+
+# The size of BOARD_WIDTH by BOARD_HEIGHT squares, which tests/test_ui.py
+# checks. rlc does not compile constants inside of a Rectangle.
+using Ground = Filled<Rectangle{width: 880, height: 600, color: Rgb{r: 58, g: 92, b: 58}}>
+# three inches around an objective
+using Objective = Ring<Circle{radius: 60, width: 2, color: Rgb{r: 214, g: 206, b: 140}}>
+
+# the base of a model, with the wounds it has left
+using WoundsLeft = Label<Text{method: "wounds_left"}>
+using FirstBase = Disc<base_radius, Circle{color: Rgb{r: 137, g: 84, b: 176}}, WoundsLeft>
+using SecondBase = Disc<base_radius, Circle{color: Rgb{r: 40, g: 132, b: 160}}, WoundsLeft>
+
+# a text on the table, which is dark
+using Name = Style<Sizes{color: Rgb{r: 240, g: 240, b: 230}}, Label<Text{}>>
+
+# a text to click, drawn as a button
+using TextButton = Framed<Label<Text{}>>
 
 using Dot = Ring<Circle{radius: 4, color: white}>
 using Own = Ring<Circle{radius: 18, width: 3, color: green}>
@@ -349,12 +214,14 @@ using Chosen = Ring<Circle{radius: 12, width: 3, color: orange}>
 fun on_square(type A) -> type:
     return ActionSpotsAt<A, square_at, Dot>
 
+# nearly every base can be clicked, so they are not marked
 using Table = Layers<
-    Battlefield,
+    Ground,
+    Computed<objectives, PlacedAt<objective_at, Objective>>,
     on_square(GameMoveTo),
     on_square(GameDeployAt),
     on_square(GamePlaceAt),
-    Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Models>>>,
+    Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Unmarked<Models>>>>,
     Field<"board", Field<"units", PlacedAt<name_at, Computed<unit_text, Name>>>>,
     ActionSpotsAt<GameMoveUnit, unit_at, Own>,
     ActionSpotsAt<GameOverwatch, unit_at, Own>,
@@ -416,10 +283,6 @@ map input:
 
 map to_scene:
     Game -> Style<Sizes{font: 18}, Row<Table, Panel>>
-
-map behaviours:
-    TextButton -> ClickTarget
-    for<Circle C> Base<C> -> ClickTarget
 
 map simulation_events:
     for<U, M> Game.board.units[U].models[M] -> FirstLegal<
