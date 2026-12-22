@@ -727,10 +727,12 @@ act move(ctx Board board, ctx UnitID unit, frm StatModifier additional_movement)
     if board[unit.get()].models.size() == 0:
         return
     board.current_decision_maker = board.current_player
+    board.moving_unit = unit.get() + 1
     act move_to(BoardPosition position) {
         (position.as_vector() - board[unit.get()][0].position.as_vector()).length() <= float(board[unit.get()][0].profile.movement() + additional_movement.value)
     }
 
+    board.moving_unit = 0
     board[unit.get()].move_to(position)
 
     board.overwatch = overwatch(board, unit)
@@ -764,6 +766,7 @@ act fight_step(ctx Board board, frm Bool fight_first_phase) -> FightStep:
                 board.units[source.get()].consolidate_torward(board.units[target.get()])
                 board.attack = attack(board, source, target, true, false)
                 subaction*(board) board.attack
+                board.current_state = CurrentStateDescription::none
                 board[source.get()].has_fought = true
                 if have_passed[int(!board.current_decision_maker)]:
 
@@ -984,6 +987,7 @@ act shooting_phase(ctx Board board) -> ShootingPhase:
                 board[source.get()].has_shoot = true
                 board.attack = attack(board, source, target, false, false)
                 subaction*(board) board.attack
+                board.current_state = CurrentStateDescription::none
     
 # one of the most important sequences, the whole turn of a single
 # player, as specified by the core rules

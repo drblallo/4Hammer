@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width">
 <title>4Hammer</title>
 <style>
-  html, body { margin: 0; background: #20242c; color: #dde; font: 16px sans-serif; }
-  canvas { display: block; }
+  html, body { margin: 0; background: #11141b; color: #dde; font: 16px sans-serif; }
+  body { min-height: 100vh; display: grid; place-content: center; }
+  /* all of it in the window, which is less than twice as wide as tall */
+  canvas { display: block; max-width: min(100vw, 186vh); }
   p { padding: 12px; margin: 0; }
 </style>
 </head>

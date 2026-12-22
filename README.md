@@ -115,7 +115,7 @@ pip install pygame
 rlc-pygame src/game_ui.rl -i src
 ```
 
-Dice are rolled by themselves. A click on a base gives the order that is legal for its unit, or selects the unit when there is none. White dots are the squares a unit can go to, and rings are the units that can be chosen. While leaders are attached, right click a leader in the reserves and then click its unit.
+Dice are rolled by themselves. A click on a base gives the order that is legal for its unit, or selects the unit when there is none. Green dots are the places a unit can go to, green rings the units that can act, and yellow rings the targets. An objective has the color of the player who controls it. The unit under the mouse is described beside the table, with its profile and weapons. While leaders are attached, click a leader in the reserves and then its unit.
 
 The options of `rlc-pygame` give seats to programs, among other things:
 

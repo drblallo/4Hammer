@@ -33,7 +33,8 @@ server.listen(0, "127.0.0.1", async () => {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  await page.waitForFunction(() => window.game, null, { timeout: 30000 });
+  // before the page sets it, game is the canvas, by its id
+  await page.waitForFunction(() => window.game?.state, null, { timeout: 30000 });
 
   const settled = () => page.waitForFunction(() => !game.state.busy, null, { timeout: 30000 });
   const snapshot = () => page.evaluate(() => JSON.stringify([game.state.version, game.state.selection]));
@@ -41,7 +42,7 @@ server.listen(0, "127.0.0.1", async () => {
   const targets = () => page.evaluate(async () => {
     const { prepare } = await import("./base.mjs");
     const { state, ctx } = game;
-    const found = ctx.targets.flatMap((node) => node.buttons
+    const found = ctx.targets.flatMap((node) => node.buttons.filter((button) => button !== 0)
       .map((button) => ({ node, button, effect: prepare(state, node, button) }))
       .filter(({ effect }) => effect !== null));
     const inside = ({ x, y, w, h }, px, py) => px >= x && py >= y && px < x + w && py < y + h;
@@ -73,8 +74,11 @@ server.listen(0, "127.0.0.1", async () => {
     const same = pool.filter((target) => target.name === name);
     const { rect, button } = same[Math.floor(random() * same.length)];
     const before = await snapshot();
+    const shown = await page.evaluate(() => parseFloat(document.getElementById("game").style.width));
     const box = await page.locator("#game").boundingBox();
-    await page.mouse.click(box.x + rect.x + rect.w / 2, box.y + rect.y + rect.h / 2, { button: button === 3 ? "right" : "left" });
+    // the canvas can be drawn with more pixels than it is shown with
+    const scale = box.width / shown;
+    await page.mouse.click(box.x + (rect.x + rect.w / 2) * scale, box.y + (rect.y + rect.h / 2) * scale, { button: button === 3 ? "right" : "left" });
     await settled();
     if (before === (await snapshot())) problems.push(`a click on ${name} did nothing`);
     clicks++;

@@ -19,7 +19,7 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 from rlc import compile, generate_module, stdlib_file
 from rlc.pygame_ui.base import (
-    Context, Filled, Players, Theme, as_text, dispatch, draw, hit, prepare, selection, window_size,
+    Context, Filled, Players, as_text, dispatch, draw, hit, prepare, selection, theme_of, window_size,
 )
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
@@ -34,7 +34,7 @@ class Table:
     def __init__(self, program, root, seed):
         self.state = program.start()
         self.root = root
-        self.ctx = Context(Theme())
+        self.ctx = Context(theme_of(root))
         self.chance = Players(self.state, delay=0, seed=seed)
         self.frame()
 
@@ -56,7 +56,8 @@ class Table:
     def effects(self):
         """What each click on a widget does now, with the widget."""
         for node in self.ctx.targets:
-            for button in node.buttons:
+            # 0 is the mouse without a button
+            for button in filter(None, node.buttons):
                 effect = prepare(self.state, node, button)
                 if effect is not None:
                     yield node, button, effect
@@ -119,7 +120,8 @@ def check_table(module):
     size = tuple(constant("vector2d.rl", name) * square for name in ("BOARD_WIDTH", "BOARD_HEIGHT"))
     grounds = [entry.size for entry in vars(module).values()
                if isinstance(entry, type) and entry is not Filled and issubclass(entry, Filled)]
-    assert grounds == [size], f"the table is {grounds}, but the board {size}"
+    # the others are the lines on it
+    assert max(grounds) == size, f"the table is {max(grounds)}, but the board {size}"
 
 
 def main():

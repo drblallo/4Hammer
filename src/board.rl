@@ -116,6 +116,9 @@ cls Board:
     RerollableDicePair current_pair_roll
 
     CurrentStateDescription current_state
+    # One more than the position of the unit that is being moved, or 0. Only
+    # the interface reads it, so it is hidden from the observations.
+    Hidden<Int> moving_unit
 
     fun clear_phase_modifiers():
         self.phase_info.already_used_stratagems[0].clear()
