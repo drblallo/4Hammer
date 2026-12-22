@@ -60,6 +60,8 @@ fun default_get_current_player(Game g) -> Int:
         return -1
     if can g.reroll(d):
         return -1
+    if can g.reroll_pair(d, d):
+        return -1
     if can g.quantity(d):
         return -1
     return int(g.board.current_decision_maker)

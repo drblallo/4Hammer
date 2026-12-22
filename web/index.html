@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>4Hammer</title>
+<style>
+  html, body { margin: 0; background: #20242c; color: #dde; font: 16px sans-serif; }
+  canvas { display: block; }
+  p { padding: 12px; margin: 0; }
+</style>
+</head>
+<body>
+<p id="status">Loading the rules…</p>
+<canvas id="game"></canvas>
+<script type="module">
+// Who plays is in the address: ?0=random gives the first seat to a program,
+// and ?1=random the second. ?actions=1 lists the legal actions.
+import createModule from "./module.mjs";
+import * as rl from "./game.js";
+import { build } from "./ui.mjs";
+import { gameState, run } from "./base.mjs";
+
+const status = document.getElementById("status");
+try {
+  await rl.load(createModule);
+  const asked = new URLSearchParams(location.search);
+  const players = {};
+  for (const seat of [0, 1]) if (asked.has(String(seat))) players[seat] = asked.get(String(seat));
+  const state = gameState(rl, rl.play());
+  const ctx = run(build, state, document.getElementById("game"), { players, actions: asked.has("actions") });
+  // for the console, and for the tests
+  window.game = { rl, state, ctx };
+  status.remove();
+} catch (error) {
+  status.textContent = `The game did not start: ${error.message}`;
+  throw error;
+}
+</script>
+</body>
+</html>

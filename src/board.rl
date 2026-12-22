@@ -1,7 +1,7 @@
 import units
 import range
 
-# enum to set the proper state description from within godot user interface. Irrelevant for everything else.
+# what the player is deciding or rolling for, which the interface shows. Irrelevant for everything else.
 enum CurrentStateDescription:
     none
     hit_roll

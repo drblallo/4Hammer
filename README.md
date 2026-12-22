@@ -2,7 +2,7 @@
 
 > A reinforcement learning environment implementing **Warhammer 40,000: Combat Patrol** game mode, designed for evaluating deep learning algorithms, language models, and more.
 
-![RLC Logo](./imgs/skirmish.png)
+![The interface](./imgs/ui.png)
 
 [Documentation](https://rl-language.github.io/4hammer.html) [paper](https://arxiv.org/abs/2505.13638)
 
@@ -27,9 +27,9 @@ Creating an agent that excels at this game is challenging, as evidenced by its p
 - **Machine Learning Serializer**: A default serialization method optimized for machine learning applications is provided.
 
 #### Graphical Mode
-- **Game State Loading**: Capable of rendering any given game state visually.
-- **Auto-Configuring GUI**: Automatically adapts the visual interface based on game sequence modifications.
-- **Web Deployment**: Exportable to WebAssembly, allowing execution directly within browsers.
+- **Window and web page**: The same interface, written in Rulebook in [game_ui.rl](./src/game_ui.rl), runs in a window with pygame and in a browser through WebAssembly.
+- **Programs as players**: Each seat can be given to a person, a random player, a trained network, or a Python or Rulebook function.
+- **Follows the rules**: Buttons and targets are generated from the actions of the rules, and only the legal ones can be clicked.
 
 ---
 
@@ -106,112 +106,58 @@ Results:
 ---
 Since it is a adversarial setup, players can always reduce the opponent score by being more conservative, so the end game returns displayed in the image do not always trend higher as you would expect from a single player game.
 
-### Graphical Build Requirements
+### Graphical Mode
 
-**Mandatory:**
-- Linux distribution (other Godot-supported platforms are possible but currently unsupported).
-- scons
-- Python 3.9+
-- [RLC](https://github.com/rl-language/rlc/)
-- CMake 3.10+
-- Godot 4.3
-
-**Optional (for browser deployment):**
-- Emscripten 3.39+ (older versions silently fail).
-
----
-
-### Running Graphical Mode
+The interface needs a version of [RLC](https://github.com/rl-language/rlc/) newer than 0.5.2, and pygame:
 
 ```bash
-# Clone repository and setup
-
- git clone https://github.com/rl-language/4Hammer
- cd 4Hammer
- python3 -m pip install virtualenv
- python3 -m virtualenv .venv
- source .venv/bin/activate
- pip install rl_language
- mkdir build
- cd build
- cmake .. -DGODOT_EDITOR=/PATH/TO/GODOT/EDITOR/EXECUTABLE -G Ninja
-
-# YOU MUST RUN THIS ONCE TO GET GODOT TO BUILD THE PROJECT, AND TO BUILD
-# THE 4Hammer PLUGIN
-#
-# -j 1 is necessary because of issues with scons
-make editor -j 1
-
-# Run after initial build you can skip spawning the editor
-make run
+pip install pygame
+rlc-pygame src/game_ui.rl -i src
 ```
 
-To generate Python wrappers without JIT compilation:
+Dice are rolled by themselves. A click on a base gives the order that is legal for its unit, or selects the unit when there is none. White dots are the squares a unit can go to, and rings are the units that can be chosen. While leaders are attached, right click a leader in the reserves and then click its unit.
+
+The options of `rlc-pygame` give seats to programs, among other things:
 
 ```bash
-ninja python_wrapper
+rlc-pygame src/game_ui.rl -i src --player 1=random              # play against a random player
+rlc-pygame src/game_ui.rl -i src --player 0=random --player 1=random
+rlc-pygame src/game_ui.rl -i src --player 1=network.pt          # a network of rlc-learn
+rlc-pygame src/game_ui.rl -i src --actions                      # list the legal actions too
 ```
 
-#### Examples
-
-Interaction with Godot server demonstrated in [graphical\_engine\_driver.py](./examples/graphical_engine_driver.py):
-
-From two different shells
-```bash
-# shell 1
-cd build
-make run
-
-# shell 2
-python ./examples/graphical_engine_driver.py
-```
-
-You will see the game being played out at random in the graphical engine.
-
-```python
-client = GodotClient()
-client.stop_rendering()
-
-while not client.state.is_done():
-    action = client.get_random_valid_action()
-    print(client.prog.to_string(action))
-    client.send_action(action)
-
-img = client.get_image()
-if img:
-    img.save("/tmp/img.png")
-```
-
-This example shows that you can keep a client side copy of the game state, this allows you for example to enumerate the valid moves! When the engine detects a connection it sets a fixed zoom level and hides the user GUI as well. Unfortunatelly godot does not currently support offscreen rendering, when it will, we will provide a command line way of spawning godot in the right configuration immediately.
-
-`client.stop_rendering`, configures godot to emit 1 frame whenever a command is sent from the network and does not render otherwise.
-
-If you instead want to see the game play out, you can take a look at [llm\_to\_engine](./examples/llm_to_engine.py) example, which uses gemini 2.0 flash to play out a game and then render it on screen.
+[llm\_player.py](./examples/llm_player.py) gives a seat to Gemini, and prints why it makes each move:
 
 ```bash
-# shell 1
-cd build
-make run
-
-# shell 2
-pip install google-genai # you will have to set you gemini API key
-python ./examples/llvm_to_engine.py src/full_game.rl
+pip install google-genai
+export GEMINI_API_KEY=...
+rlc-pygame src/game_ui.rl -i src --player 0=examples/llm_player.py:choose
 ```
 
-```python
-with load_program_from_args(args) as program:
-        client = GodotClient(program)
-        llm = GeminiStateless(program)
-        rules = get_included_conents_from_args(args)
-        for (action, thought) in run_game(llm=llm, program=program, rules=rules):
-            client.send_action(action)
-            if len(thought) == 0:
-                continue
-            client.send_text_to_display(thought)
-            sleep(1)
+To draw a game without a display, as for a report, set `SDL_VIDEODRIVER=dummy` and use `--frames` and `--screenshot`.
+
+A recorded sequence of actions, such as a game of [trace.txt](./trace.txt), is replayed with `rlc-action src/full_game.rl FILE`.
+
+#### Building
+
+CMake 3.21 or later and Ninja build the rest. CMake finds RLC in `.venv`, or where `-Drlc_DIR=PREFIX/share/rlc/cmake` says.
+
+```bash
+cmake -S . -B build -G Ninja
+ninja -C build run                # open the window
+ninja -C build python_wrapper     # Python wrappers without JIT compilation
+ninja -C build rlc_rules_fuzzer   # a fuzzer of the rules
+ctest --test-dir build            # play whole games by clicking the interface
 ```
 
-Full gameplay demonstration available [here](https://www.youtube.com/watch?v=T0Tj7zPuQVI).
+With `emcc` of [Emscripten](https://emscripten.org) in the path, the game is also built as a web page, which any static web server can serve:
+
+```bash
+ninja -C build web
+python -m http.server -d build/web 8000
+```
+
+Open http://localhost:8000/?1=random to play against a random player. `node tests/test_web.cjs build/web` plays the page in headless Chromium, and needs playwright.
 
 ---
 
