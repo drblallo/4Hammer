@@ -144,7 +144,7 @@ CMake 3.21 or later and Ninja build the rest. CMake finds RLC in `.venv`, or whe
 
 ```bash
 cmake -S . -B build -G Ninja
-ninja -C build run                # open the window
+ninja -C build run                # open the window, compiling only after a change
 ninja -C build python_wrapper     # Python wrappers without JIT compilation
 ninja -C build rlc_rules_fuzzer   # a fuzzer of the rules
 ctest --test-dir build            # play whole games by clicking the interface
