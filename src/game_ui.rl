@@ -1097,7 +1097,7 @@ using Legend = Boxed<Area{padding: 8}, Style<Sizes{font: 15, gap: 8, color: Rgb{
     Boxed<Area{padding: 5}, Dot>, Boxed<Area{width: 110}, Caption<"legal place">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 134, g: 226, b: 140}}>>, Boxed<Area{width: 150}, Caption<"can act, or acts">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 255, g: 190, b: 70}}>>, Boxed<Area{width: 150}, Caption<"can be a target">>,
-    Caption<"Grey: dense terrain. Green: light. Colored border: objective. Square: operation marker. Lines: 4 inches.">
+    Caption<"Grey: dense terrain. Green: light. Colored border: objective. Square: marker. Lines: 4 inches.">
 >>>
 
 using Heading = Row<
