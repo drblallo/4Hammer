@@ -673,6 +673,9 @@ cls HeldObjective:
 # not under the orders that cover the empty table
 fun objectives(Game game) -> Vector<HeldObjective> { !(can many_choices(game)) }:
     let out : Vector<HeldObjective>
+    # nothing is on the table before the layout is chosen
+    if game.board.placed_objectives.value == 0:
+        return out
     for i in range(game.board.objective_count()):
         let objective : HeldObjective
         objective.controller = game.board.get_objective_controller(i)
