@@ -16,7 +16,9 @@ datasheet/mission coverage claim.
 
 Faction adapters live under `src/factions/`; see the
 [Orks module map](src/factions/orks/README.md) and
-[Orks documentation index](doc/factions/orks/README.md).
+[Orks documentation index](doc/factions/orks/README.md), and those of the
+[Custodes](src/factions/custodes/README.md) with
+[what is missing](doc/factions/custodes/README.md).
 
 ### Rationale
 

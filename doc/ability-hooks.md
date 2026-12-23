@@ -48,6 +48,11 @@ append_hazardous_roll_effects(Board, Unit, HazardousRollEffects)
 append_selected_move_permissions(Board, Unit, MovementKind, SelectedMovePermissions)
 append_objective_control_effects(Board, Objective, Model, Bool, ObjectiveControlEffects)
 append_hit_resolution_policy(Board, Unit, HitResolutionPolicy)
+faction_feel_no_pain(Board, Unit, Bool mortal, Bool psychic) -> Int
+faction_six_available(Board, Unit, Bool saves) -> Bool
+faction_shock_disembark(Unit carrier) -> Bool
+faction_action_while_shocked(Unit) -> Bool
+faction_shoots_after_action(Unit) -> Bool
 ```
 
 The unit-only charge overload contributes only local terms; it cannot measure an
@@ -103,6 +108,8 @@ generic action interpreter. Read results after completion and before frame reuse
 | `after_charge_effects` | After the ordered charge-end menu, before restoring caller roles |
 | `on_battle_shock_step_start` | After Command CP, before test/recovery eligibility freezes |
 | `on_unit_became_battle_shocked` | Actual transition, using a stable subject identity across banks |
+| `on_battle_round_begins`, `on_command_phase_begins` | Rules without a choice at the start of a round, and with the Command phase's own CP |
+| `on_die_turned_to_six` | A unit has spent the permission given by `faction_six_available` |
 | `on_unit_destroyed` | Actual last-model destruction, retained before removal; may return standard jobs/demise replacement |
 | `on_model_destroyed` | Retained model/killer compatibility reactions; shared source triggers separately cover all permitted banks |
 

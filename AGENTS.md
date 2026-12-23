@@ -225,7 +225,7 @@ Read [the task-11 report](doc/movement-deployment.md) and ROADMAP.md. State/obse
 
 Use the common setup kernel for deployment, Scouts and ingress: validate every base and search supported column presets against all placement constraints, then commit the exact candidate. Mixed-base row spacing uses actual adjacent pairs. The user directs **destroy units that cannot be placed**, rather than restart deployment or grant free reserves. Offer destruction only when the complete supported placement search finds no legal position; archive identities and destroyed models without inventing battlefield death positions. This is user authority, not a PDF rule.
 
-Current Scouts metadata is dynamic: assert every instance has the same value; validate that assumption statically when constant datasheets arrive. Keep reserve selectors separate from battlefield UnitID clicks. Route independent model moves through `board.moving_unit`, stage waypoints until final coherent placement, and restore decision roles after nested moves. Keep same-turn Advance/Fall Back restrictions through repositioning and reset owned reserve history at the next turn. Do not claim missing points, attachment permissions, terrain features, transports, Aircraft, faction surge triggers or exact continuous formations are implemented. Next pending task after task-11 validation is **12, shooting and weapon abilities**; task 6 remains deferred.
+Scouts distances can differ inside of a unit since the Custodes (Aleya has 6", the Witchseekers she leads 7"): `scouts_distance` applies p.78, a distance shared by every model or else the lowest. Keep reserve selectors separate from battlefield UnitID clicks. Route independent model moves through `board.moving_unit`, stage waypoints until final coherent placement, and restore decision roles after nested moves. Keep same-turn Advance/Fall Back restrictions through repositioning and reset owned reserve history at the next turn. Do not claim missing points, attachment permissions, terrain features, transports, Aircraft, faction surge triggers or exact continuous formations are implemented. Next pending task after task-11 validation is **12, shooting and weapon abilities**; task 6 remains deferred.
 
 ## Shooting and weapon abilities — task 12
 
@@ -939,3 +939,20 @@ sanitized selected semantics/memory/game/mutation runs pass. A fresh985-action
 game reaches terminal and restores. The additional broad `godot_state.gd` UI
 flow timed out at600s; its remaining checks are incomplete. Preserve that open
 item, and do not claim all editor flows or other armies are certified.
+
+## Adeptus Custodes —2026-12-23
+
+The user asked for every datasheet that is not Forge World; the seven Legends
+are therefore included. Read [the faction document](doc/factions/custodes/README.md)
+for what is missing and simplified, and
+[the module map](src/factions/custodes/README.md). The 13 detachments are the
+next batch. The previous Custodes army was removed at the user's request.
+
+Two armies are now installed. Dispatch queries call both adapters; actions with
+choices of both are composed in the dispatch module. Rule codes and
+`DatasheetCode` are one space shared by all factions: Custodes use rules 250 to
+276 and the datasheet codes that follow those of the Orks. Name the source of
+an effect with `living_component`, since the identity of an attached unit is
+that of its bodyguard, which may be dead.
+
+Schemas: state and observation 49, action 29, next state 50.

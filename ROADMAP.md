@@ -2095,3 +2095,33 @@ not a total code reduction. Remaining seven named Model fields, component
 metadata, source/use identity qualification and inline legacy policy remain
 explicit implementation tasks above. Broader proposed event records/hooks are
 not claimed implemented merely because their design is documented.
+
+
+## Adeptus Custodes, datasheets and army rules —2026-12-23
+
+Done: the 34 datasheets that are not Forge World with their options and
+abilities, Martial Ka'tah, Aegis of the Emperor, Daughters of the Abyss, Aquila
+Commander, a ready army and one gathered by hand. The core gained feel no pain
+by kind of wound, a re-roll of a single die, a die turned into a 6, the shock
+disembark, and hooks for the start of a round and of the Command phase.
+State and observation schemas are 49, action schema 29, next state 50.
+
+**Next: the 13 detachments**, with their enhancements and stratagems. The
+simplifications are listed in
+[the faction document](doc/factions/custodes/README.md).
+
+Evidence: the 1,284 rule tests pass. The statistics, 94 weapon rows, sizes and
+bases were compared with the text of the source by a separate script. On the
+final sources 244 whole games of random legal decisions (281,507 actions;
+Custodes and Orks, against each other and themselves) reach their end, and
+`tests/test_ui.py` with seed 2 finds a click for every decision; seeds 1, 3 and
+4 passed on earlier builds of this batch. The frame audit passes 150 actions
+and 68 slots, and the boundary audit has no errors.
+
+Random play also found three faults older than this batch, now fixed with
+tests: effects of a Warboss whose Boyz are all dead, a search without a limit
+for a place to disembark, and the two profiles of the Killa Jet.
+
+Not done: the web page was not run again, nor the gym check. The sanitized
+fuzzer was built before the last fixes: both preserved inputs and four of eight
+inputs of 1,200 actions passed, and it has not explored inputs of its own.
