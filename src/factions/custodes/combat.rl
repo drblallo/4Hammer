@@ -4,14 +4,18 @@ import source_effects
 import factions.custodes.types
 import factions.custodes.effects
 import factions.custodes.katahs
+import factions.custodes.detachments
+import factions.custodes.enhancements
+import factions.custodes.stratagems
 
 # What the Custodes change in an attack, on either side of it.
 # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
 
 # Weapon abilities granted for as long as an effect lasts, or since a charge.
 # Those that depend on objectives need the target: they are added below.
-fun append_custodes_weapon_rules(Board board, UnitID source, Weapon profile, WeaponAbilitySet rules):
+fun append_custodes_weapon_rules(Board board, UnitID source, Int bearer, Weapon profile, WeaponAbilitySet rules):
     ref unit = board[source]
+    append_custodes_detachment_weapon_rules(unit, unit[bearer], profile, rules)
     if profile.range() == 0:
         # Rendax: https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/#Martial-Ka-tah
         if unit_shows_effect(unit, RuleEffectKind::katah_rendax):
@@ -33,6 +37,7 @@ fun append_custodes_weapon_rules(Board board, UnitID source, Weapon profile, Wea
 fun append_custodes_weapon_modifiers(Board board, UnitID source, DeclaredWeapon declaration, ModifiedCharacteristic kind, RuleModifiers modifiers):
     if kind.value == ModifiedCharacteristic::attacks.value and declaration.weapon.value == Weapon::custodes_watchers_axe.value and unit_shows_effect(board[source], RuleEffectKind::shackle_attacks):
         modifiers.append(rule_modifier(ModifierOperation::add, 3))
+    append_custodes_detachment_weapon_modifiers(board, source, declaration, kind, modifiers)
 
 # The mark of a Blade Champion is an effect on the marked unit that names the
 # champion. .../adeptus-custodes/Blade-Champion
@@ -119,18 +124,20 @@ fun append_custodes_attack_effects(Board board, UnitID source, UnitID target, De
             info.attack_hit_modifiers.append(rule_modifier(ModifierOperation::add, -1))
         if unit_shows_effect(victim, RuleEffectKind::katah_kaptaris):
             info.attack_hit_modifiers.append(rule_modifier(ModifierOperation::add, -1))
-    # Salvus, last: the player chooses which modifiers to BS and hit rolls to
-    # ignore; the engine has no such choice for wound rolls, so those that
-    # hurt are dropped, which is what the player would always choose.
-    if ranged and unit_shows_effect(unit, RuleEffectKind::katah_salvus):
-        info.may_ignore_skill_modifiers = true
-        info.may_ignore_hit_modifiers = true
+    append_custodes_detachment_attack_effects(board, source, target, weapon, info)
+    # Last, the rules that let a unit ignore modifiers: Salvus, Inevitable
+    # Annihilation and Bearers of His Light. The player chooses which modifiers
+    # to skill and hit rolls to ignore; the engine has no such choice for wound
+    # rolls, so those that hurt are dropped, which is what the player would
+    # always choose.
+    let salvus = ranged and unit_shows_effect(unit, RuleEffectKind::katah_salvus)
+    let annihilation = ranged and unit_shows_effect(unit, RuleEffectKind::inevitable_annihilation)
+    let light = !ranged and unit_shows_effect(unit, RuleEffectKind::sure_strikes)
+    info.may_ignore_skill_modifiers = info.may_ignore_skill_modifiers or salvus or annihilation
+    info.may_ignore_hit_modifiers = info.may_ignore_hit_modifiers or salvus or annihilation or light
+    if salvus or light:
         info.wound_roll_malus = false
-        let index = info.attack_wound_modifiers.size()
-        while index > 0:
-            index = index - 1
-            if info.attack_wound_modifiers[index].negative:
-                info.attack_wound_modifiers.erase(index)
+        drop_worsening_modifiers(info.attack_wound_modifiers)
 
 # Tactical Perception gives Fights First to the unit.
 # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aleya
@@ -140,6 +147,7 @@ fun custodes_unit_grants_ability(Unit unit, AbilityKind kind) -> Bool:
 # The bearer of a Vexilla ignores the modifiers that worsen its Leadership,
 # and the unit tests on the best Leadership of its models.
 fun append_custodes_model_modifiers(Model model, ModifiedCharacteristic kind, RuleModifiers modifiers):
+    append_custodes_detachment_model_modifiers(model, kind, modifiers)
     if kind.value != ModifiedCharacteristic::leadership.value or !model.is_alive() or !model.has_ability(AbilityKind::vexilla):
         return
     let index = modifiers.size()
@@ -198,14 +206,49 @@ act custodes_shooting_selection(ctx Board board, frm UnitID source) -> CustodesS
         if beams:
             spend_custodes_battle_use(board, board[source], CUSTODES_BEAMS_RULE)
             grant_custodes_effect(board, board[source], board[source], CUSTODES_BEAMS_RULE, RuleEffectKind::disintegration_beams, 1, SourceDuration::phase)
+    board.shared_actions.custodes_card_menu = custodes_card_menu(board, source, CustodesMoment::shot_selected, source)
+    subaction*(board) board.shared_actions.custodes_card_menu
 
-# Rendax is used when the unit is selected to fight, in either player's turn.
+# What Rendax does besides for the Emperor's Chosen: one engaged enemy
+# MONSTER/VEHICLE suffers mortal wounds.
+fun rendax_target_valid(Board board, UnitID source, UnitID target) -> Bool:
+    return custodes_on_table(board, target) and board[target].owned_by_player1 != board[source].owned_by_player1 and monster_or_vehicle(board[target]) and board[source].is_engaged_with(board[target])
+
+fun rendax_target_present(Board board, UnitID source) -> Bool:
+    let target : UnitID
+    for index in range(board.units.size()):
+        target = index
+        if rendax_target_valid(board, source, target):
+            return true
+    return false
+
+# Rendax is used when the unit is selected to fight, in either player's turn;
+# the Guardians of the Throne then choose between two weapon abilities.
 act custodes_fight_selection(ctx Board board, frm UnitID source) -> CustodesFightSelection:
-    if !can_use_katah(board, board[source]):
-        return
-    act use_rendax(Bool rendax)
-    if rendax:
-        use_custodes_katah(board, board[source], CustodesKatah::rendax)
+    if can_use_katah(board, board[source]):
+        act use_rendax(Bool rendax)
+        if rendax:
+            use_custodes_katah(board, board[source], CustodesKatah::rendax)
+            if custodes_unit_in(board, board[source], CustodesDetachment::emperors_chosen) and rendax_target_present(board, source):
+                actions:
+                    act decline_rendax_wounds()
+                    act choose_rendax_target(frm UnitID rendax_target) {rendax_target_valid(board, source, rendax_target)}
+                        act roll(Dice rendax_roll)
+                        frm rendax_wounds : CombatCounter
+                        rendax_wounds = 1 + 2 * int(rendax_roll.value == 6)
+                        if rendax_roll.value >= 3 and rendax_roll.value <= 5:
+                            board.shared_actions.evaluate_random_stat = evaluate_random_stat(dice_stat(3), 0)
+                            subaction* board.shared_actions.evaluate_random_stat
+                            rendax_wounds = board.shared_actions.evaluate_random_stat.result.value
+                        frm rendax_player = board.current_decision_maker
+                        board.shared_actions.resolve_mortal_wounds = resolve_mortal_wounds(board, rendax_target, source, true, rendax_wounds)
+                        subaction*(board) board.shared_actions.resolve_mortal_wounds
+                        board.current_decision_maker = rendax_player
+    if custodes_unit_in(board, board[source], CustodesDetachment::guardians_of_the_throne):
+        act choose_martial_mastery(CustodesMastery mastery)
+        grant_custodes_mastery(board, source, mastery, CUSTODES_MASTERY_RULE)
+    board.shared_actions.custodes_card_menu = custodes_card_menu(board, source, CustodesMoment::fight_selected, source)
+    subaction*(board) board.shared_actions.custodes_card_menu
 
 # ---- after an enemy, or the unit itself, has shot
 
@@ -243,6 +286,34 @@ fun sanctified_available(Board board, UnitID source) -> Bool:
     for index in range(board.units.size()):
         target = index
         if sanctified_target_valid(board, source, target):
+            return true
+    return false
+
+fun blinding_light_valid(Board board, UnitID source, UnitID target) -> Bool:
+    if !custodes_on_table(board, target) or board[target].owned_by_player1 == board[source].owned_by_player1:
+        return false
+    for record in range(board.attack_records.size()):
+        if board.attack_records[record].target == board[target].identity and board.attack_records[record].tagged_hits[AttackHitTag::auriferous_orb.value].value > 0:
+            return true
+    return false
+
+fun blinding_light_available(Board board, UnitID source) -> Bool:
+    let target : UnitID
+    for index in range(board.units.size()):
+        target = index
+        if blinding_light_valid(board, source, target):
+            return true
+    return false
+
+# Psy-chaff Volley: one unit hit by the Prosecutors.
+fun psychaff_valid(Board board, UnitID source, UnitID target) -> Bool:
+    return custodes_card_payable(board, source, Stratagem::custodes_psychaff_volley) and custodes_on_table(board, target) and board[target].owned_by_player1 != board[source].owned_by_player1 and custodes_unit_was_hit(board, board[target])
+
+fun psychaff_available(Board board, UnitID source) -> Bool:
+    let target : UnitID
+    for index in range(board.units.size()):
+        target = index
+        if psychaff_valid(board, source, target):
             return true
     return false
 
@@ -293,6 +364,17 @@ act custodes_post_attack(ctx Board board, frm UnitID attacker, frm Bool melee) -
                     board.shared_actions.battle_shock_test = battle_shock_test(board, board[sanctified], false, false, sanctified_penalty)
                     subaction*(board, board[sanctified]) board.shared_actions.battle_shock_test
                     board.current_decision_maker = board.current_player
+        # Blinding Light, of the Auriferous Orb: one of the units it hit.
+        if blinding_light_available(board, attacker):
+            act blind_unit(UnitID blinded) {blinding_light_valid(board, attacker, blinded)}
+            grant_custodes_effect(board, board[attacker], board[blinded], CUSTODES_ENHANCEMENT_RULE + CustodesEnhancement::auriferous_orb.value, RuleEffectKind::suppressed, 1, SourceDuration::next_own_turn)
+        if psychaff_available(board, attacker):
+            actions:
+                act decline_psychaff_volley()
+                act prosecute_unit(UnitID prosecuted) {psychaff_valid(board, attacker, prosecuted)}
+                    pay_custodes_card(board, attacker, Stratagem::custodes_psychaff_volley)
+                    let no_one : EntityIdentity
+                    grant_custodes_card(board, attacker, prosecuted, Stratagem::custodes_psychaff_volley, RuleEffectKind::psychaff, 1, SourceDuration::turn, no_one)
         # Mobile Hunter: .../adeptus-custodes/Pallas-Grav-attack
         if can_move_after_shooting(board, attacker) and board[attacker].has_ability(AbilityKind::mobile_hunter):
             act use_mobile_hunter(Bool move_again)

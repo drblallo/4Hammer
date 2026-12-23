@@ -6,6 +6,8 @@ enum ChargeKind:
     ordinary
     leap_to_defend
     into_the_fray
+    # A charge at units that fell back in this phase, and no other.
+    fleeing_only
 
     fun equal(ChargeKind other) -> Bool:
         return self.value == other.value
@@ -45,6 +47,8 @@ fun charge_target_valid(Board board, UnitID source, UnitID target, Int maximum, 
         return board[target].history.charge_move_phase == board.phase_serial.value + 1
     if kind == ChargeKind::into_the_fray:
         return distance <= 6.0
+    if kind == ChargeKind::fleeing_only:
+        return board[target].history.fell_back_this_turn
     return true
 
 # Re-roll first, then ordered modifiers and the appendix's 12 cap, followed

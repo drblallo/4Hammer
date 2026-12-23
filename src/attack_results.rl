@@ -64,7 +64,7 @@ fun valid_attack_results(Board board) -> Bool:
         ref entry = board.attack_records[record]
         if entry.target.value <= 0 or entry.target.value > board.next_identity.value or entry.successful_hits.value < 0 or entry.successful_hits.value >= MAX_COMBAT_COUNTER or entry.wounds_lost.value < 0 or entry.wounds_lost.value >= MAX_COMBAT_COUNTER:
             return false
-        for tag_index in range(1):
+        for tag_index in range(2):
             if entry.tagged_hits[tag_index].value < 0 or entry.tagged_hits[tag_index].value > entry.successful_hits.value:
                 return false
         for previous in range(record):

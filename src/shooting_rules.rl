@@ -40,7 +40,7 @@ fun has_shooting_model(Unit unit) -> Bool:
 fun shooting_unit_valid(Board board, UnitID source) -> Bool:
     if source.get() >= board.units.size() or board[source].owned_by_player1 != board.current_player or board[source].has_shoot:
         return false
-    return shooting_kind_valid(board, source, ShootingKind::normal) or shooting_kind_valid(board, source, ShootingKind::assault) or shooting_kind_valid(board, source, ShootingKind::close_quarters) or shooting_kind_valid(board, source, ShootingKind::indirect)
+    return shooting_kind_valid(board, source, ShootingKind::normal) or shooting_kind_valid(board, source, ShootingKind::assault) or shooting_kind_valid(board, source, ShootingKind::close_quarters) or shooting_kind_valid(board, source, ShootingKind::indirect) or faction_lets_shoot(board, source)
 
 # Heavy is a <=3-inch movement threshold, not stationary, and applies only
 # in the bearer's own Shooting phase with no setup/engagement (p.82).

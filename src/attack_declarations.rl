@@ -24,6 +24,8 @@ cls DeclaredWeapon:
     WeaponAbilitySet selected_rules
     WeaponAbilitySet current_target_rules
     Bool made_attacks
+    # The attacks of the bearer go to more than one unit (core p16).
+    Bool splits_targets
     CombatCounter[MAX_UNIT_COUNT] target_model_counts
     Bool[MAX_UNIT_COUNT] half_range
     Bool[MAX_UNIT_COUNT] targeted
@@ -412,3 +414,18 @@ fun single_declared_target(DeclaredWeapons declarations) -> Int:
                     return -1
                 target = unit
     return target
+
+# Once every target is declared, record which bearers attack more than one
+# unit, over all their weapons (core p16): some rules ask for all the attacks
+# of a model.
+fun record_split_targets(DeclaredWeapons declarations):
+    for index in range(declarations.size()):
+        let first = -1
+        let splits = false
+        for other in range(declarations.size()):
+            if declarations[other].model_identity == declarations[index].model_identity:
+                for unit in range(MAX_UNIT_COUNT):
+                    if declarations[other].targeted[unit]:
+                        splits = splits or (first >= 0 and first != unit)
+                        first = unit
+        declarations[index].splits_targets = splits

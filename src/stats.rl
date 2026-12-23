@@ -1842,6 +1842,83 @@ enum Stratagem:
         Int cost = 1
     orks_whirligig_evasion:
         Int cost = 1
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+    custodes_shield_of_honour:
+        Int cost = 1
+    custodes_superhuman_focus:
+        Int cost = 1
+    custodes_in_auramite_clad:
+        Int cost = 1
+    custodes_prime_target:
+        Int cost = 1
+    custodes_unlimited_endurance:
+        Int cost = 1
+    custodes_swift_as_the_eagle:
+        Int cost = 1
+    custodes_manoeuvre_and_fire:
+        Int cost = 1
+    custodes_tip_of_the_talon:
+        Int cost = 1
+    custodes_rapid_reactions:
+        Int cost = 1
+    custodes_lightning_wrath:
+        Int cost = 1
+    custodes_golden_light:
+        Int cost = 2
+    custodes_preternatural_rapidity:
+        Int cost = 1
+    custodes_impenetrable_bastion:
+        Int cost = 1
+    custodes_bearers_of_his_light:
+        Int cost = 1
+    custodes_slayers_of_nightmares:
+        Int cost = 1
+    custodes_selfless_service:
+        Int cost = 1
+    custodes_grim_responsibility:
+        Int cost = 1
+    custodes_no_escape:
+        Int cost = 2
+    custodes_indomitable_guardians:
+        Int cost = 1
+    custodes_inexorable:
+        Int cost = 1
+    custodes_at_spears_length:
+        Int cost = 1
+    custodes_gravimetric_grenade:
+        Int cost = 1
+    custodes_emperors_domain:
+        Int cost = 1
+    custodes_avenge_the_fallen:
+        Int cost = 1
+    custodes_gilded_champion:
+        Int cost = 1
+    custodes_duty_unto_death:
+        Int cost = 1
+    custodes_vigil_unending:
+        Int cost = 2
+    custodes_unleash_the_lions:
+        Int cost = 1
+    custodes_fury_of_the_emperor:
+        Int cost = 1
+    custodes_honoured_interred:
+        Int cost = 1
+    custodes_unceasing_onslaught:
+        Int cost = 1
+    custodes_unstoppable_momentum:
+        Int cost = 1
+    custodes_victory_before_death:
+        Int cost = 1
+    custodes_advanced_stabilisers:
+        Int cost = 1
+    custodes_inevitable_annihilation:
+        Int cost = 1
+    custodes_anathema_blademastery:
+        Int cost = 1
+    custodes_psychaff_volley:
+        Int cost = 1
+    custodes_purgation_sweep:
+        Int cost = 1
 
     # Configuration gates only: effects/targets/windows remain later batches.
     # Source cards and CP values: doc/factions/orks/orks-stratagem-costs.tsv (Orks faction URL).
@@ -1874,12 +1951,17 @@ enum Stratagem:
             return OrksDetachment::flyboyz
         return OrksDetachment::none
 
+    # Cards of the Custodes; their detachments and targets are in
+    # factions/custodes/stratagems.rl.
+    fun is_custodes_card() -> Bool:
+        return self.value >= Stratagem::custodes_shield_of_honour.value and self.value <= Stratagem::custodes_purgation_sweep.value
+
     # Printed exceptions do not waive affordability or phase/unit limits
     # (Orks Breakin' Heads / Infested War Zone / Flyin' Headbutt; core p.54).
     fun target_policy() -> StratagemTargetPolicy:
         if self == Stratagem::orks_breakin_heads:
             return StratagemTargetPolicy::allow_shocked
-        if self == Stratagem::orks_infested_war_zone or self == Stratagem::orks_flyin_headbutt:
+        if self == Stratagem::orks_infested_war_zone or self == Stratagem::orks_flyin_headbutt or self == Stratagem::custodes_victory_before_death:
             return StratagemTargetPolicy::destroyed_unit
         return StratagemTargetPolicy::ordinary
 

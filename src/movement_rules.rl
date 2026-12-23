@@ -59,7 +59,7 @@ fun setup_rules_valid(Board board, Unit candidate, MovementKind kind, Bool infil
     if kind == MovementKind::scout:
         return unit_in_home_zone(candidate, candidate.owned_by_player1)
     if kind == MovementKind::ingress:
-        if !separated_from_enemies(board, candidate, -1, 8):
+        if !separated_from_enemies(board, candidate, -1, 8) or faction_blocks_arrival(board, candidate):
             return false
         if candidate.all_have_ability(AbilityKind::deep_strike):
             return true

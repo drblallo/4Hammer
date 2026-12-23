@@ -85,6 +85,35 @@ enum RuleEffectKind:
     suppressed
     guard_detected
     shackle_attacks
+    # Their detachments, enhancements and stratagems.
+    custodes_sustained
+    custodes_lethal
+    prime_target
+    auramite_clad
+    vigil_unending
+    unlimited_endurance
+    fall_back_shoot
+    fall_back_charge
+    talon_tip
+    golden_light
+    sure_strikes
+    slayer_of_nightmares
+    grim_responsibility
+    inexorable
+    gravimetric
+    avenging
+    duty_unto_death
+    emperors_fury
+    honoured_interred
+    inevitable_annihilation
+    psychaff
+    purgation_sweep
+    dreadful_foe
+    shield_of_honour
+    combat_deployment
+    lightning_wrath
+    emperors_domain
+    flare_shields
 
 cls RuleEffectGrant:
     SourceEffectKey source_effect

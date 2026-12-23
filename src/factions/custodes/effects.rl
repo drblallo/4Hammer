@@ -57,11 +57,12 @@ fun invalid_custodes_model() -> EntityIdentity:
     let none : EntityIdentity
     return none
 
+# Gilded Champion gives such a use back, but not for the same phase.
 fun custodes_unused_this_battle(Board board, Unit unit, Int rule) -> Bool:
-    return source_usage_available(board, custodes_usage(unit, rule, SourceUseScope::unit, source_use_limits(0, 0, 0, 1)))
+    return source_usage_available(board, custodes_usage(unit, rule, SourceUseScope::unit, source_use_limits(1, 0, 0, 1)))
 
 fun spend_custodes_battle_use(Board board, Unit unit, Int rule):
-    commit_source_usage(board, custodes_usage(unit, rule, SourceUseScope::unit, source_use_limits(0, 0, 0, 1)))
+    commit_source_usage(board, custodes_usage(unit, rule, SourceUseScope::unit, source_use_limits(1, 0, 0, 1)))
 
 fun custodes_unused_this_phase(Board board, Unit unit, Int rule) -> Bool:
     return source_usage_available(board, custodes_usage(unit, rule, SourceUseScope::unit, source_use_limits(1, 0, 0, 0)))
@@ -76,3 +77,22 @@ fun monster_or_vehicle(Unit unit) -> Bool:
 # A unit of the player that is on the battlefield with models left.
 fun custodes_on_table(Board board, UnitID id) -> Bool:
     return id.get() < board.units.size() and !board[id].off_battlefield and has_live_model(board[id])
+
+# A 3+ invulnerable save for one model of a unit, until the end of the phase.
+fun grant_custodes_model_save(Board board, Unit unit, Int member, Int rule):
+    let instance : SourceInstance
+    instance.rule = rule
+    instance.label.value = SourceLabel::custodes_ability
+    instance.source_unit = unit.identity
+    instance.source_model = unit[member].identity
+    instance.owner = unit.owned_by_player1
+    instance.recipient = SourceTarget::source_model
+    instance.duration = SourceDuration::phase
+    instance.offboard_allowed = true
+    instance.allow_retained_source = true
+    let grant : RuleEffectGrant
+    grant.kind = RuleEffectKind::invulnerable_save
+    grant.amount = 3
+    instance.grant = grant
+    let handle = register_source_instance(board, instance)
+    commit_source_effect_to_unit(board, board.source_instances[handle.value], handle.value, unit.identity)

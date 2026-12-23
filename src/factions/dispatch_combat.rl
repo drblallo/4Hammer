@@ -3,6 +3,7 @@ import factions.orks.morale
 import factions.orks.queries
 import factions.legacy.combat
 import factions.custodes.combat
+import factions.custodes.stratagems
 
 # Calculation/event-specific contracts for any army implementation. Queries
 # are pure; appenders mutate only their initialized output. Actions borrow
@@ -38,7 +39,7 @@ fun faction_offboard_destruction_trigger(Model model) -> Bool:
 # Pure: mutate only rules; do not roll, pay or alter Board (Firing Deck p81).
 fun append_weapon_rules(Board board, UnitID source, Int bearer, Weapon profile, WeaponCode family, WeaponAbilitySet rules):
     append_orks_weapon_rules(board, source, bearer, profile, family, rules)
-    append_custodes_weapon_rules(board, source, profile, rules)
+    append_custodes_weapon_rules(board, source, bearer, profile, rules)
 
 # Append all characteristic terms for an actual declared weapon, preserving
 # bearer/physical-copy provenance. Core evaluates order, caps and attack identity
@@ -81,7 +82,11 @@ fun faction_lone_operative(Board board, Unit unit) -> Bool:
 # Check source, phase and already-fought restrictions here; do not roll or
 # remove the model. Unit/model can be supplied from any damage bank.
 fun faction_fight_death_threshold(Board board, Unit unit, Model model) -> Int:
-    return orks_fight_death_threshold(board, unit, model)
+    let threshold = orks_fight_death_threshold(board, unit, model)
+    let other = custodes_fight_death_threshold(board, unit, model)
+    if threshold == 0 or (other > 0 and other < threshold):
+        return other
+    return threshold
 
 # Resolve additional own-Shooting attack choices after attack-selection effects
 # and before weapon/target declarations. Finish required rolls/grants before
@@ -153,8 +158,9 @@ fun before_fight_weapon_selection(Board board, UnitID source) -> OrksRokkitSelec
 # Check target/mode eligibility and commit accepted costs/effects. Core can
 # revisit targets while resolving declarations; apply actual usage limits and
 # restore decision ownership without starting a nested ordinary Attack.
-fun on_attack_target_selected(Board board, UnitID source, UnitID target, Bool melee) -> OrksAttackTargeted:
-    return orks_attack_targeted(board, source, target, melee)
+act on_attack_target_selected(ctx Board board, frm UnitID source, frm UnitID target, frm Bool melee) -> AttackTargeted:
+    subaction*(board) orks_answer = orks_attack_targeted(board, source, target, melee)
+    subaction*(board) custodes_answer = custodes_attack_targeted(board, source, target)
 
 # Resolve cancellation of up to count original rolled hits against target.
 # Recheck recipient availability as each cancellation/effect resolves; generated
@@ -169,6 +175,7 @@ fun on_hit_rolls_resolved(Board board, UnitID target, CombatCounter count) -> Or
 # groups. Pure; preserve a better permission and all unrelated state (p19).
 fun append_allocation_effects(Unit unit, Model model, AttackSequenceInfo attack, InvulnerableSavePermission permission):
     append_orks_allocation_effects(unit, model, attack, permission)
+    append_custodes_allocation_effects(model, attack, permission)
 
 # Battlefield-slot entrypoint for the same became-shocked response contract.
 # Translate target to a stable unit identity before any suspension/bank change;
@@ -196,8 +203,10 @@ fun on_battle_shock_step_start(Board board) -> OrksMobMentalityStep:
 # Return demise suppression and ordered standard damage jobs; core queues
 # them before removal without re-entering the active damage frame (core p87).
 # No applicable ability completes with an empty result.
-fun on_unit_destroyed(Board board, Model casualty, PendingDestruction event) -> OrksBeforeDestruction:
-    return orks_before_destruction(board, casualty, event)
+act on_unit_destroyed(ctx Board board, ctx Model casualty, frm PendingDestruction event) -> UnitDestroyed:
+    subaction*(board, casualty) orks_answer = orks_before_destruction(board, casualty, event)
+    frm effects = orks_answer.effects
+    subaction*(board, casualty) custodes_answer = custodes_unit_destroyed(board, casualty, event)
 
 # Resolve model-destruction compatibility abilities for this actual killer
 # and retained casualty. An empty killer is explicit. This existing family
@@ -250,6 +259,8 @@ fun charge_abilities_pending(FactionChargeProgress progress) -> Bool:
 # for provenance and keep each tag count within recorded successful_hits.
 fun record_faction_hit_tags(Board board, AttackResultRecord record, Int count):
     record_orks_hit_tags(board, record, count)
+    if board.attack_info.source.value == Weapon::custodes_auriferous_orb.value:
+        add_attack_count(record.tagged_hits[AttackHitTag::auriferous_orb.value], count)
 
 # Resolve after-attack choices using the completed activation ledger and core
 # controller order, owning accepted costs/nonattack effects. Return reaction;
@@ -266,8 +277,20 @@ act faction_post_attack(ctx Board board, frm UnitID attacker, frm Bool melee) ->
 # against a wound, or 7 for none. `mortal` is true for mortal wounds, those of
 # Devastating Wounds included, and `psychic` for those of psychic attacks.
 # Called for each loss before it is rolled; pure.
-fun faction_feel_no_pain(Board board, Unit unit, Bool mortal, Bool psychic) -> Int:
-    return custodes_feel_no_pain(board, unit, mortal, psychic)
+fun faction_feel_no_pain(Board board, Unit unit, Model model, Bool mortal, Bool psychic) -> Int:
+    return min(custodes_model_feel_no_pain(model), custodes_feel_no_pain(board, unit, mortal, psychic))
+
+# Attacks that a rule adds to one weapon against this target, when they are
+# gathered (core p17), and the Strength it adds against it. Pure; 0 for none.
+fun faction_extra_attacks(Board board, UnitID source, UnitID target, DeclaredWeapon declaration) -> Int:
+    return custodes_extra_attacks(board, source, target, declaration)
+
+fun faction_target_strength(Board board, UnitID source, UnitID target, DeclaredWeapon declaration) -> Int:
+    return custodes_target_strength(board, source, target, declaration)
+
+# Whether snap shooting cannot choose this unit (core p57). Pure.
+fun faction_no_snap_shooting(Unit target) -> Bool:
+    return custodes_no_snap_shooting(target)
 
 # Whether the unit may now turn one of its dice into an unmodified 6: a hit or
 # wound roll of the current group of attacks, or a save when `saves` is true.
@@ -304,3 +327,32 @@ fun append_battle_shock_roll_effects(Board board, Unit unit, BattleShockRollEffe
 # boundary. Do not return mortal damage or consume a use here (core p81).
 fun append_hazardous_roll_effects(Board board, Unit unit, HazardousRollEffects effects):
     append_orks_hazardous_roll_effects(board, unit, effects)
+
+# Whether a rule of the opponent makes this unit of the battlefield test for
+# battle-shock, with -1, in the Battle-shock step of its player, besides the
+# tests of the step (core p30). Pure.
+fun faction_forces_shock_test(Board board, Unit unit) -> Bool:
+    return creeping_dread(board, unit)
+
+# After an enemy fought, a rule of `player` can make one of its units the next
+# to fight, as the core's Counteroffensive does (core p57). The core gives it
+# Fights First and orders the fights; the adapter checks and pays.
+fun faction_next_fighter_valid(Board board, Bool player, UnitID id) -> Bool:
+    return indomitable_guardians_valid(board, player, id)
+
+fun faction_next_fighter_available(Board board, Bool player) -> Bool:
+    let id : UnitID
+    for index in range(board.units.size()):
+        id = index
+        if faction_next_fighter_valid(board, player, id):
+            return true
+    return false
+
+fun pay_faction_next_fighter(Board board, UnitID id):
+    pay_custodes_card(board, id, Stratagem::custodes_indomitable_guardians)
+
+# Whether a unit without a way to shoot can be selected all the same, because
+# a choice offered at its selection gives it one. That choice must then not
+# be declined. Pure.
+fun faction_lets_shoot(Board board, UnitID source) -> Bool:
+    return custodes_stabilisers_open(board, source)

@@ -3,6 +3,7 @@ import factions.orks.queries
 import factions.orks.stratagems
 import factions.custodes.combat
 import factions.custodes.katahs
+import factions.custodes.stratagems
 
 
 # Read-only legality contributions. Veto filters return true to defer to core;
@@ -29,14 +30,14 @@ fun faction_detection_modifier(Board board, Unit target) -> Int:
 # Core separately checks timing, targets, CP and usage; merely enumerating
 # this query must not select a card, pay or consume its use.
 fun faction_stratagem_selected(Board board, Bool player, Stratagem strat) -> Bool:
-    return orks_stratagem_selected(board, player, strat)
+    return orks_stratagem_selected(board, player, strat) and custodes_stratagem_selected(board, player, strat)
 
 # Veto target-specific restrictions for strat and player: false rejects the
 # target, true leaves common target/payment/shock checks in force. target may
 # be a live unit, an offboard unit or retained destroyed-unit metadata according
 # to the card's common target policy; do not assume a battlefield slot.
 fun faction_stratagem_target_allowed(Board board, Bool player, Stratagem strat, Unit target) -> Bool:
-    return orks_stratagem_target_allowed(board, player, strat, target)
+    return orks_stratagem_target_allowed(board, player, strat, target) and custodes_stratagem_target_allowed(player, strat, target)
 
 # Validate the payer/recipient ownership relationship required by strat.
 # Return true where no additional ownership restriction applies. Core handles

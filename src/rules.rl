@@ -438,7 +438,7 @@ act prevent_wound_loss(ctx Board board, frm SourceBank bank, frm UnitID target, 
     frm count : CombatCounter
     frm threshold : LinearlyDistributedInt<0, 11>
     threshold = source_bank_unit(board, bank, target.get())[model].profile.feel_no_pain()
-    threshold = min(threshold.value, faction_feel_no_pain(board, source_bank_unit(board, bank, target.get()), mortal, psychic))
+    threshold = min(threshold.value, faction_feel_no_pain(board, source_bank_unit(board, bank, target.get()), source_bank_unit(board, bank, target.get())[model], mortal, psychic))
     if threshold > 6:
         lost = amount
         return
@@ -1063,6 +1063,9 @@ fun declared_attack_info(Board board, UnitID source, UnitID target, DeclaredWeap
     info.damage_modifiers = declaration_modifiers(board, source, weapon, ModifiedCharacteristic::damage)
     info.ap_modifiers = declaration_modifiers(board, source, weapon, ModifiedCharacteristic::armour_penetration)
     let strength_modifiers = declaration_modifiers(board, source, weapon, ModifiedCharacteristic::strength)
+    let target_strength = faction_target_strength(board, source, target, weapon)
+    if target_strength != 0:
+        strength_modifiers.append(rule_modifier(ModifierOperation::add, target_strength))
     let strength = modified_characteristic(weapon.weapon.strenght(), ModifiedCharacteristic::strength, strength_modifiers, false)
     assert(strength >= 0 and strength < MAX_CHARACTERISTIC, "weapon Strength snapshot capacity exceeded")
     info.weapon_strength = strength
@@ -1108,6 +1111,7 @@ fun gathering_extra_attacks(Board board, UnitID source, UnitID target, DeclaredW
             targets = targets + int(declaration.targeted[i])
         if targets == 1:
             extra = extra + chosen_weapon_parameter(board, target, declaration.current_target_rules, WeaponRuleKind::cleave) * (declaration.target_model_counts[target.get()].value / 5)
+    extra = extra + faction_extra_attacks(board, source, target, declaration)
     assert(extra >= 0 and extra < MAX_STAT_MODIFIER, "weapon attack-bonus capacity exceeded")
     return extra
 
@@ -1223,6 +1227,7 @@ act attack(ctx Board board, frm UnitID source, frm UnitID target, frm Bool melee
         subaction*(board) targets = declare_weapon_targets(board, declarations[declaration_index.value], source, melee)
         declarations.set(declaration_index.value, targets.weapon)
         declaration_index = declaration_index + 1
+    record_split_targets(declarations)
     subaction*(board, declarations) declaration_effects = on_targets_declared(board, declarations, source, melee)
     frm declaration_effect_keys = declaration_effects.effects
     while has_unresolved_attacks(declarations):
@@ -1300,7 +1305,7 @@ fun has_incoherent_units(Board board, Bool player) -> Bool:
 # in 24-inch range and visible under the user-approved area abstraction
 # (p.57). Full shooting modes and weapon target rules remain task 12.
 fun overwatch_target_valid(Board board, UnitID source, UnitID target) -> Bool:
-    return source.get() < board.units.size() and target.get() < board.units.size() and !board[source].empty() and !board[target].empty() and board[source].owned_by_player1 != board[target].owned_by_player1 and live_unit_distance(board[source], board[target]) <= 24.0 and unit_visible_to_unit(board, board[source], board[target])
+    return source.get() < board.units.size() and target.get() < board.units.size() and !board[source].empty() and !board[target].empty() and board[source].owned_by_player1 != board[target].owned_by_player1 and live_unit_distance(board[source], board[target]) <= 24.0 and !faction_no_snap_shooting(board[target]) and unit_visible_to_unit(board, board[source], board[target])
 
 # Check a source before offering the timing rule: accepting an option with
 # no eligible target would otherwise stall the phase (p.57).
@@ -1325,7 +1330,7 @@ fun rapid_ingress_target_valid(Board board, Bool player, UnitID reserve) -> Bool
 # either mode can be available, including Into the Fray against non-chargers
 # (pp.36/57). Costs are checked per mode before expenditure.
 fun heroic_mode_valid(Board board, Bool player, UnitID source, ChargeKind kind) -> Bool:
-    if kind == ChargeKind::ordinary or !charge_source_valid(board, source, player):
+    if kind == ChargeKind::ordinary or kind == ChargeKind::fleeing_only or !charge_source_valid(board, source, player):
         return false
     if board[source].has_keyword(Keyword::vehicle) and !board[source].has_keyword(Keyword::character) and !board[source].has_keyword(Keyword::walker):
         return false
@@ -1708,6 +1713,15 @@ act battle_shock_step(ctx Board board) -> BattleShockStep:
                 subaction*(board, source_bank_unit(board, bank, slot.value)) board.shared_actions.battle_shock_test
             slot = slot + 1
         bank_index = bank_index + 1
+    # Tests that rules of the opponent force besides those of the step.
+    frm forced_slot : UnitIterator
+    while forced_slot.value < board.units.size():
+        if board[forced_slot.value].owned_by_player1 == board.current_player and faction_forces_shock_test(board, board[forced_slot.value]):
+            frm forced_penalty : LinearlyDistributedInt<0, 8>
+            forced_penalty = 1
+            board.shared_actions.battle_shock_test = battle_shock_test(board, board[forced_slot.value], false, false, forced_penalty)
+            subaction*(board, board[forced_slot.value]) board.shared_actions.battle_shock_test
+        forced_slot = forced_slot + 1
 
 
 # tyranids shadow in the warp rules
@@ -1904,6 +1918,8 @@ act melee_move(ctx Board board, frm UnitID source, frm Bool consolidate, frm Boo
         return
     board.shared_actions.faction_move_selection = before_charge_declaration(board, source)
     subaction*(board) board.shared_actions.faction_move_selection
+    board.shared_actions.custodes_card_menu = before_melee_move(board, source, consolidate)
+    subaction*(board) board.shared_actions.custodes_card_menu
     frm previous_owner = board.current_decision_maker
     frm previous_active = board.timing.active_player
     frm previous_mover = board.moving_unit
@@ -1914,6 +1930,10 @@ act melee_move(ctx Board board, frm UnitID source, frm Bool consolidate, frm Boo
     frm kind = MeleeMoveKind::pile_in
     if consolidate:
         kind = consolidation_kind(board, original)
+        if consolidation_mode_open(board, original):
+            board.current_decision_maker = original.owned_by_player1
+            act choose_consolidation_mode(MeleeMoveKind mode) {consolidation_mode_valid(board, original, mode)}
+            kind = mode
     frm objective : BInt<0, 4>
     frm targets : Bool[MAX_UNIT_COUNT]
     frm approaches : UnitID[MAX_UNIT_MODELS]
@@ -2067,10 +2087,15 @@ act fight_step(ctx Board board, frm Bool start_first) -> FightStep:
                 board.shared_actions.selected_fight = selected_fight(board, source)
                 subaction*(board) board.shared_actions.selected_fight
                 chooser = !chooser
-                if board[source].owned_by_player1 == board.current_player and counteroffensive_available(board, chooser):
+                if board[source].owned_by_player1 == board.current_player and (counteroffensive_available(board, chooser) or faction_next_fighter_available(board, chooser)):
                     board.current_decision_maker = chooser
                     actions:
                         act decline_counteroffensive()
+                        act faction_counteroffensive(UnitID next_fighter) {faction_next_fighter_valid(board, chooser, next_fighter)}
+                            pay_faction_next_fighter(board, next_fighter)
+                            board[next_fighter].phase_modifiers.counteroffensive = true
+                            counter_source = next_fighter
+                            counter_pending = true
                         act counteroffensive(UnitID counter_unit) {counteroffensive_target_valid(board, chooser, counter_unit)}
                             board.commit_stratagem(chooser, Stratagem::counteroffensive, board[counter_unit])
                             board[counter_unit].phase_modifiers.counteroffensive = true
@@ -2150,6 +2175,8 @@ act charge(ctx Board board, frm UnitID source, frm ChargeKind kind) -> Charge:
     board.current_decision_maker = board[source].owned_by_player1
     board.timing.active_player = board[source].owned_by_player1
     board.moving_unit = source
+    board.shared_actions.custodes_card_menu = on_charge_declared(board, source)
+    subaction*(board) board.shared_actions.custodes_card_menu
     frm charge_roll_effects : ChargeRollEffects
     append_charge_roll_effects(board, board[source], charge_roll_effects)
     board.current_pair_roll = rerollable_pair_dices_roll(board, board[source].can_reroll_charge() or charge_roll_effects.reroll, false, true, board[source].owned_by_player1, source)
@@ -2898,7 +2925,10 @@ act core_movement_phase_choice(ctx Board board) -> CoreMovementPhaseChoice:
                     board.reserve_units[reserve_id.get()].history.selected_move_phase = board.phase_serial.value + 1
                     board.reserve_units[reserve_id.get()].history.move_kind = MovementKind::stationary
                 act place_at(BoardPosition position) {faction_ingress_round_allowed(board, board.reserve_units[reserve_id.get()]), battlefield_entry_available(board, board.reserve_units[reserve_id.get()]), setup_at_valid(board, board.reserve_units[reserve_id.get()], position, MovementKind::ingress, false)}
+                    frm arriving = board.reserve_units[reserve_id.get()].identity
                     enter_from_reserves(board, reserve_id, position, MovementKind::ingress)
+                    board.shared_actions.custodes_card_menu = on_ingress_finished(board, arriving)
+                    subaction*(board) board.shared_actions.custodes_card_menu
 
 # One common shooting_phase choice, preserving its original core legality/effects (core Movement/Shooting phase).
 act core_shooting_phase_choice(ctx Board board) -> CoreShootingPhaseChoice:

@@ -4,11 +4,12 @@ import state_types
 # catalog entries may identify a faction rule (core hit/destruction pp18/87).
 enum AttackHitTag:
     squig_launcha
+    auriferous_orb
 
 # Per-activation facts, keyed by stable targets, reusable by every faction.
 cls AttackResultRecord:
     EntityIdentity target
-    CombatCounter[1] tagged_hits
+    CombatCounter[2] tagged_hits
     CombatCounter successful_hits
     CombatCounter wounds_lost
     Bool destroyed

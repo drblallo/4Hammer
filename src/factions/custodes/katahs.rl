@@ -2,6 +2,7 @@ import board
 import source_effects
 import factions.custodes.types
 import factions.custodes.effects
+import factions.custodes.detachments
 
 # Martial Ka'tah and the rules about the army as a whole.
 # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/#Martial-Ka-tah
@@ -44,6 +45,9 @@ fun use_custodes_katah(Board board, Unit unit, CustodesKatah katah):
     if katah == CustodesKatah::conservai:
         duration = SourceDuration::turn
     grant_custodes_effect(board, unit, unit, CUSTODES_CONSERVAI_RULE + katah.value, katah_effect(katah), 1, duration)
+    # The Solar Watch adds 2" to Calistus.
+    if katah == CustodesKatah::calistus and custodes_unit_in(board, unit, CustodesDetachment::solar_watch):
+        grant_custodes_payload(board, living_component(unit), unit.owned_by_player1, unit.identity, CUSTODES_TREAD_RULE, source_characteristic_grant(characteristic_modifier(ModifiedCharacteristic::movement, ModifierOperation::add, 2)), duration)
 
 # Conservai: an engaged or battle-shocked unit can start actions, and starting
 # one does not stop it from shooting.
@@ -76,6 +80,7 @@ fun register_custodes_passives(Board board):
             for member in range(unit.models.size()):
                 if unit[member].is_alive() and unit[member].has_ability(AbilityKind::vexilla):
                     register_custodes_passive(board, unit, member, CUSTODES_VEXILLA_RULE, characteristic_modifier(ModifiedCharacteristic::objective_control, ModifierOperation::add, 1))
+            register_custodes_detachment_passives(board, unit)
             let seeker = -1
             for member in range(unit.models.size()):
                 if seeker < 0 and unit[member].is_alive() and unit[member].has_ability(AbilityKind::seekers_instincts):

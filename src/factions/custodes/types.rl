@@ -62,6 +62,10 @@ const CUSTODES_MASTERY_RULE = 280
 
 const CUSTODES_RENDAX_WOUNDS_RULE = 281
 
+const CUSTODES_FIRST_RULE = 282
+
+const CUSTODES_FLARE_RULE = 283
+
 const CUSTODES_ENHANCEMENT_RULE = 430
 
 # The enhancements, detachment by detachment. 0 is a model without any.
@@ -140,9 +144,53 @@ enum CustodesTimingRule:
     take_wing
     ancient_revival
     swift_ruin
+    # Detachments and enhancements.
+    dreadful_foe
+    gilded_wings
+    pareldors_caducatrix
+    inspirational_exemplar
+    sally_forth
+    superior_creation
+    huntress_eye
+    leonine_ferocity
+    celeritous_sentries
+    # Stratagems.
+    shield_of_honour
+    superhuman_focus
+    impenetrable_bastion
+    gravimetric_grenade
+    selfless_service
+    unleash_the_lions
+    honoured_interred
+    gilded_champion
 
     fun equal(CustodesTimingRule other) -> Bool:
         return self.value == other.value
 
     fun not_equal(CustodesTimingRule other) -> Bool:
         return self.value != other.value
+
+# When a stratagem of the Custodes can be used on a unit. Those used between
+# the steps of a phase are timing rules, above.
+enum CustodesMoment:
+    move_selected
+    fall_back_selected
+    advance_ended
+    arrived
+    charge_declared
+    shot_selected
+    fight_selected
+    pile_in_selected
+    consolidation_selected
+    targeted
+
+    fun equal(CustodesMoment other) -> Bool:
+        return self.value == other.value
+
+# The two abilities that Martial Mastery and Anathema Blademastery offer.
+enum CustodesMastery:
+    sustained_hits
+    lethal_hits
+
+    fun equal(CustodesMastery other) -> Bool:
+        return self.value == other.value

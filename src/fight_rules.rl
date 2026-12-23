@@ -10,6 +10,9 @@ enum MeleeMoveKind:
     fun equal(MeleeMoveKind other) -> Bool:
         return self.value == other.value
 
+    fun not_equal(MeleeMoveKind other) -> Bool:
+        return self.value != other.value
+
 enum FightKind:
     normal
     overrun
@@ -155,6 +158,33 @@ fun consolidation_kind(Board board, Unit original) -> MeleeMoveKind:
             return MeleeMoveKind::engaging
     return MeleeMoveKind::objective
 
+# Modes a rule opens besides the one of the position of the unit. Each still
+# needs what it moves to: an enemy or an objective within 3" (core 12.08).
+fun consolidation_mode_valid(Board board, Unit original, MeleeMoveKind kind) -> Bool:
+    if kind == consolidation_kind(board, original):
+        return true
+    if kind == MeleeMoveKind::pile_in or kind == MeleeMoveKind::ongoing or !faction_free_consolidation(original, kind == MeleeMoveKind::objective):
+        return false
+    if kind == MeleeMoveKind::objective:
+        for objective in range(4):
+            if melee_objective_valid(board, original, objective):
+                return true
+        return false
+    let target : UnitID
+    for index in range(board.units.size()):
+        target = index
+        if melee_target_valid(board, original, target, kind):
+            return true
+    return false
+
+fun consolidation_mode_open(Board board, Unit original) -> Bool:
+    let kind : MeleeMoveKind
+    for index in range(max(kind) + 1):
+        kind.value = index
+        if kind != consolidation_kind(board, original) and consolidation_mode_valid(board, original, kind):
+            return true
+    return false
+
 # Models choose among exact closest-target ties. The initial nearest base
 # determines the target, rather than the unit's first model (pp.38/42; user's
 # supplied Closest definition). Rigid convenience movement defaults to first tie.
@@ -267,7 +297,7 @@ fun melee_endpoint_search(Board board, Unit original, Unit candidate, UnitID sou
     let any = false
     let start = original[model].geometry_position()
     let policy : MovementGeometryPolicy
-    let limit = float(3 * MICROMETRES_PER_INCH)
+    let limit = float(faction_melee_move_limit(board, original, kind != MeleeMoveKind::pile_in) * MICROMETRES_PER_INCH)
     for i in range(1320):
         distances[i] = 1000000000.0
         let position = make_board_position(i / BOARD_HEIGHT, i % BOARD_HEIGHT)
@@ -333,7 +363,7 @@ fun melee_waypoint_valid(Board board, Unit original, ModelPath path, BoardPositi
         start = path.points.back().as_geometry_point()
     let end = geometry_point(position.x.value * MICROMETRES_PER_INCH, position.y.value * MICROMETRES_PER_INCH, start.z.value)
     let policy : MovementGeometryPolicy
-    return path_distance(original[path.model], path, false) + segment_length(start, end) <= float(3 * MICROMETRES_PER_INCH) and model_segment_valid(board, original, original[path.model], start, end, policy)
+    return path_distance(original[path.model], path, false) + segment_length(start, end) <= float(faction_melee_move_limit(board, original, kind != MeleeMoveKind::pile_in) * MICROMETRES_PER_INCH) and model_segment_valid(board, original, original[path.model], start, end, policy)
 
 # Release retained fighters only after their unit has attacked, or phase end;
 # destruction effects then resolve before removal (supplied Fight on Death).

@@ -31,8 +31,9 @@ cls SharedActionFrames:
     OrksFallbackSelection before_fall_back
     OrksHitInterception on_hit_rolls_resolved
     OrksMobbed faction_after_charge_shock
-    OrksMoveMode on_move_kind_selected
+    MoveKindSelection on_move_kind_selected
     OrksMoveSelection faction_move_selection
+    CustodesCardMenu custodes_card_menu
     UnitMovementSelection on_unit_selected_to_move
     OrksMovementAbilities orks_movement_abilities
     OrksOffboardSupportSelection choose_orks_offboard_support

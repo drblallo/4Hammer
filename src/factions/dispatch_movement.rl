@@ -3,7 +3,9 @@ import factions.orks.psychic
 import factions.orks.queries
 import factions.orks.recovery
 import factions.orks.transports
+import factions.custodes.detachments
 import factions.custodes.movement
+import factions.custodes.stratagems
 
 # Calculation/event-specific contracts for any army implementation. Queries
 # are pure; appenders mutate only their initialized output. Actions borrow
@@ -110,14 +112,20 @@ fun on_reserve_arrival(Board board, UnitID source):
 # This is the whole round-policy result, not just an extra permission; core
 # separately validates entry capacity, eligibility and placement.
 fun faction_ingress_round_allowed(Board board, Unit unit) -> Bool:
-    return orks_ingress_round_allowed(board, unit)
+    return orks_ingress_round_allowed(board, unit) or custodes_first_round_ingress(board, unit)
+
+# Whether a rule of the other player keeps this unit from arriving where it
+# is set up (core p69). Pure; the distances of the core are checked besides.
+fun faction_blocks_arrival(Board board, Unit candidate) -> Bool:
+    return custodes_blocks_arrival(board, candidate)
 
 # After both armies deploy, resolve permitted prebattle redeploy/withdrawal
 # choices with their source limits and bank permissions. Core owns normal
 # deployment order. Preserve model identity/history through moves, allocate
 # only required new identities, and restore incoming decision ownership.
-fun faction_prebattle_redeploy(Board board) -> OrksKaptinRedeploy:
-    return orks_kaptin_redeploy(board)
+act faction_prebattle_redeploy(ctx Board board) -> PrebattleRedeploy:
+    subaction*(board) orks_redeploy = orks_kaptin_redeploy(board)
+    subaction*(board) custodes_redeploy = castellans_mark_redeploy(board)
 
 # Resolve extension battle-formation choices before shared attachments and
 # deployment. Splits/transfers must preserve model/equipment/use provenance and
@@ -130,8 +138,11 @@ fun faction_prebattle_formations(Board board) -> OrksKommandoFormations:
 # before placement and selection-history capture. Record accepted permissions
 # with their source lifetime; they waive only their specified gates. No applicable
 # choice returns completed. This does not execute or complete the selected move.
-fun on_move_kind_selected(Board board, UnitID actor, MovementKind kind) -> OrksMoveMode:
-    return orks_move_mode(board, actor, kind)
+act on_move_kind_selected(ctx Board board, frm UnitID actor, frm MovementKind kind) -> MoveKindSelection:
+    subaction*(board) orks_choice = orks_move_mode(board, actor, kind)
+    if kind == MovementKind::ordered_retreat or kind == MovementKind::desperate_escape:
+        board.shared_actions.custodes_card_menu = custodes_card_menu(board, actor, CustodesMoment::fall_back_selected, actor)
+        subaction*(board) board.shared_actions.custodes_card_menu
 
 # Resolve reactions to mover selecting Fall Back before the final forced-
 # escape check and hazard rolls. mover is the falling-back battlefield unit;
@@ -166,7 +177,7 @@ fun register_faction_cargo_passives(Board board):
 # contributes only where its rule permits. Pure; no distances from cargo and
 # no objective/mission mutation (core pp52/64; appendix01.02.04).
 fun append_objective_control_effects(Board board, Objective objective, Model carrier, Bool player, ObjectiveControlEffects effects):
-    effects.additional_control = effects.additional_control.value + orks_bunka_passenger_control(board, objective, carrier, player)
+    effects.additional_control = effects.additional_control.value + orks_bunka_passenger_control(board, objective, carrier, player) + custodes_objective_bonus(board, carrier, player)
 
 # Resolve passenger options before disembark placement/decline. passenger
 # indexes embarked_units; carrier is the already resolved CarrierLocation.
@@ -174,6 +185,7 @@ fun append_objective_control_effects(Board board, Objective objective, Model car
 # keep that bank slot valid until core transfers it. Do not place passengers
 # or complete a Movement activation on core's behalf.
 fun before_disembark(Board board, UnitID passenger, CarrierLocation carrier) -> OrksDisembarkSelection:
+    grant_combat_deployment(board, passenger, carrier)
     return orks_disembark_selection(board, passenger, carrier)
 
 # During phase-retained cleanup, resolve extension casualty returns for reserve
@@ -224,8 +236,10 @@ fun on_move_attempt_finished(Board board, UnitID id):
 # before core's optional embarkation. Complete each nested action using shared
 # procedures, preserving caller context and valid identities through bank/death
 # changes. Do not re-enter an already active shared Move/Attack frame.
-fun on_move_finished(Board board, UnitID id) -> OrksAfterMove:
-    return orks_after_move(board, id)
+act on_move_finished(ctx Board board, frm UnitID id) -> MoveFinished:
+    subaction*(board) orks_answers = orks_after_move(board, id)
+    if has_live_model(board[id]):
+        subaction*(board) custodes_answers = custodes_after_move(board, id)
 
 # Peer menu beside core Movement-phase activations. Construct without Board
 # mutation, even when no input is enabled. Set started on acceptance, then
@@ -246,7 +260,7 @@ fun faction_charge_traversal(Unit original, MovementGeometryPolicy policy):
 # replacement_slot uses true to prevent recycling that UNIT's retired battlefield
 # slot. No roll or revival occurs here; false adds no reservation.
 fun faction_casualty_has_pending_return(Board board, Unit unit, ModelID archive) -> Bool:
-    return orks_surly_casualty_valid(board, unit, archive)
+    return orks_surly_casualty_valid(board, unit, archive) or ancient_casualty_valid(board, unit, archive) or superior_casualty_valid(board, unit, archive)
 
 # Reset extension-owned per-unit transient/usage state on a NEW replacement
 # working copy, whose unit identity is already fresh. Core owns common history,
@@ -276,6 +290,7 @@ fun append_charge_roll_effects(Unit unit, ChargeRollEffects effects):
 # A reroll permission does not bypass the one-reroll rule (core pp16/37).
 fun append_charge_roll_effects(Board board, Unit unit, ChargeRollEffects effects):
     append_orks_charge_roll_effects(board, unit, effects)
+    append_custodes_charge_effects(board, unit, effects)
     effects.reroll = effects.reroll or custodes_rerolls_moves(unit)
 
 # Advance has its own roll boundary and output. Contributions are evaluated
@@ -283,6 +298,7 @@ fun append_charge_roll_effects(Board board, Unit unit, ChargeRollEffects effects
 # their arithmetic after rerolls (core p32; appendix02.02.01).
 fun append_advance_roll_effects(Board board, Unit unit, AdvanceRollEffects effects):
     append_orks_advance_roll_effects(board, unit, effects)
+    append_custodes_advance_effects(unit, effects)
     effects.reroll = effects.reroll or custodes_rerolls_moves(unit)
 
 # Calculate only waivers associated with this selected movement kind. Core
@@ -290,6 +306,7 @@ fun append_advance_roll_effects(Board board, Unit unit, AdvanceRollEffects effec
 # that event. No grants, costs or movement are committed here (pp32-33/36/58).
 fun append_selected_move_permissions(Board board, Unit unit, MovementKind kind, SelectedMovePermissions permissions):
     append_orks_selected_move_permissions(board, unit, kind, permissions)
+    append_custodes_move_permissions(board, unit, kind, permissions)
 
 # Additional choices after movement selection but before choosing its kind.
 # Construction/legality polling changes nothing. Accepted costs/grants finish
@@ -308,3 +325,32 @@ fun before_charge_declaration(Board board, UnitID actor) -> OrksMoveSelection:
 fun append_escape_roll_effects(Board board, Unit unit, EscapeRollEffects effects):
     append_orks_escape_roll_effects(board, unit, effects)
     append_custodes_escape_roll_effects(board, unit, effects)
+
+# How many inches the models of this unit can move when it piles in, or
+# consolidates: 3 unless a rule says otherwise (core p38/42). Pure.
+fun faction_melee_move_limit(Board board, Unit unit, Bool consolidate) -> Int:
+    return custodes_melee_move_limit(board, unit, consolidate)
+
+# Whether the unit can choose a consolidation mode that its position does not
+# impose: `objective` asks about that mode, otherwise about any. Pure.
+fun faction_free_consolidation(Unit unit, Bool objective) -> Bool:
+    return custodes_free_consolidation(unit, objective)
+
+# Choices of the player of a unit when it declares a charge, before the roll;
+# when it is selected to pile in or consolidate, before the kind of move is
+# known; and when it has arrived from reserves in its own Movement phase.
+# Each finishes at once when there is nothing to choose.
+fun on_charge_declared(Board board, UnitID source) -> CustodesCardMenu:
+    return custodes_card_menu(board, source, CustodesMoment::charge_declared, source)
+
+fun before_melee_move(Board board, UnitID source, Bool consolidate) -> CustodesCardMenu:
+    if consolidate:
+        return custodes_card_menu(board, source, CustodesMoment::consolidation_selected, source)
+    return custodes_card_menu(board, source, CustodesMoment::pile_in_selected, source)
+
+fun on_ingress_finished(Board board, EntityIdentity arrived) -> CustodesCardMenu:
+    let slot : UnitID
+    let found = board.find_unit(arrived)
+    if found >= 0:
+        slot = found
+    return custodes_card_menu(board, slot, CustodesMoment::arrived, slot)
