@@ -234,7 +234,7 @@ fun<A> needs_name(A order) -> Bool:
         return true
     if order is GameChooseMobMentalitySource or order is GameChooseSupremeKunninUnit or order is GameRemoveOrksMusterUnit or order is GameRemoveCustodesUnit or order is GameFactionCounteroffensive or order is GameProsecuteUnit:
         return true
-    if order is GameAttachUnit or order is GameSelectNeuralDisruptionTarget or order is GamePlunder or order is GameCleanse:
+    if order is GameAttachUnit or order is GameSelectNeuralDisruptionTarget or order is GamePlunder or order is GameCleanse or order is GameOperate:
         return true
     return false
 
@@ -271,6 +271,37 @@ fun secondary_text(SecondaryMission card) -> String:
     if card == SecondaryMission::secure_no_mans_land:
         return "Secure no man's land"s
     return readable(to_string(card))
+
+fun primary_of(Game game, Bool player) -> PrimaryMission:
+    return game.board.missions.primary[int(player)].mission
+
+# the primary mission as its card names it
+fun primary_text(PrimaryMission mission) -> String:
+    if mission == PrimaryMission::destroyers_wrath:
+        return "Destroyer's wrath"s
+    return readable(to_string(mission))
+
+# the action that units can do for a primary mission
+fun operation_text(PrimaryMission mission) -> String:
+    if mission == PrimaryMission::death_trap:
+        return "Booby trap the terrain"s
+    if mission == PrimaryMission::smoke_and_mirrors:
+        return "Set up a decoy"s
+    if mission == PrimaryMission::locate_and_deny or mission == PrimaryMission::extract_relic:
+        return "Sweep with sensors"s
+    if mission == PrimaryMission::triangulation:
+        return "Triangulate"s
+    if mission == PrimaryMission::surveil_the_foe:
+        return "Surveil an enemy"s
+    if mission == PrimaryMission::gather_intel:
+        return "Extract intelligence"s
+    if mission == PrimaryMission::secure_asset:
+        return "Secure the asset"s
+    if mission == PrimaryMission::vital_link:
+        return "Maintain control"s
+    if mission == PrimaryMission::sabotage:
+        return "Sabotage"s
+    return primary_text(mission)
 
 fun source_text(Game game, Int event) -> String:
     ref board = game.board
@@ -668,6 +699,10 @@ fun<A> plain_text(Game game, A order) -> String:
         return "Choose another unit"s
     if order is GameFinishOrksRoster:
         return "Finish the army"s
+    if order is GameFinishCondemning:
+        return "Condemn no other unit"s
+    if order is GameFinishConsecrating:
+        return "Consecrate nothing more now"s
     if order is GameNormalMove:
         return "Normal move"s
     return order_name(s(type_name(A)))
@@ -762,6 +797,9 @@ fun<A> order_of(Game game, A action) -> Order:
     if action is GameAttachUnit:
         order.text = "Attach "s + name_in(game, Bank::reserves, action.attach_source.get()) + " to "s + name_in(game, Bank::reserves, action.attach_target.get())
         return order
+    if action is GameOperate:
+        order.text = operation_text(primary_of(game, game.board.current_player)) + ": "s + name_in(game, Bank::battlefield, action.operator.get())
+        return order
     if action is GameSelectNeuralDisruptionTarget:
         order.text = name_in(game, Bank::battlefield, action.source.get()) + " disrupts "s + name_in(game, Bank::battlefield, action.target.get())
         return order
@@ -793,8 +831,10 @@ fun<A> order_of(Game game, A action) -> Order:
     return order
 
 fun<A> takes_place(A action) -> Bool:
+    if action is GameChooseSite:
+        return true
     for field of action:
-        if field is BoardPosition:
+        if field is BoardPosition or field is TerrainAreaIndex:
             return true
     return false
 

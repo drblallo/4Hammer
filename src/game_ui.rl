@@ -144,7 +144,8 @@ cls Side:
     String faction
     Int points
     String commands
-    # the points of the secondary missions, and those that can be scored
+    String primary
+    # the points of the missions, and the secondary ones that can be scored
     String scored
     Vector<String> missions
     Bool second
@@ -167,7 +168,8 @@ fun side(Game game, Bool player) -> Side:
         if hand.active[i]:
             out.missions.append(secondary_text(card))
     if game.board.missions.enabled:
-        out.scored = to_string(hand.points.value) + " from secondary missions"s
+        out.primary = primary_text(primary_of(game, player))
+        out.scored = to_string(game.board.missions.primary[int(player)].points.value) + " primary, "s + to_string(hand.points.value) + " secondary"s
     out.decides = !game.is_done() and game.board.current_decision_maker == player
     if has_started(game) or has_units(game, player):
         out.faction = faction_text(game.board.players_faction[int(player)])
@@ -267,6 +269,16 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         say(out, "Choose the layout"s, "Each has other terrain, objectives and deployment zones."s)
     else if chooses_disposition(game):
         say(out, "Force disposition"s, "What does the army fight for? Those of both armies decide the primary missions and the layouts."s)
+    else if chooses_area(game):
+        say(out, primary_text(primary_of(game, game.board.current_decision_maker)), area_advice(game))
+    else if chooses_site(game):
+        say(out, primary_text(primary_of(game, game.board.current_decision_maker)), "Click the objective."s)
+    else if surveils(game):
+        say(out, "Surveil the foe"s, "Click the enemy unit that this one observes."s)
+    else if condemns(game):
+        say(out, "Punishment"s, "Click up to three enemy units to condemn: destroying them scores until your next turn."s)
+    else if can game.finish_consecrating():
+        say(out, "Consecrate"s, "Click a unit that consecrates the objective near it."s)
     else if can game.choose_secondary_approach(true):
         say(out, "Secondary missions"s, "Two fixed cards for the whole battle, or two new cards in each of your turns?"s)
     else if fixes_secondary(game):
@@ -362,6 +374,46 @@ fun chooses_disposition(Game game) -> Bool:
     let disposition : ForceDisposition
     for value in enumerate(disposition):
         if can game.choose_disposition(value):
+            return true
+    return false
+
+fun chooses_area(Game game) -> Bool:
+    let area : TerrainAreaIndex
+    for value in enumerate(area):
+        if can game.choose_area(value):
+            return true
+    return false
+
+fun area_advice(Game game) -> String:
+    if !has_started(game):
+        return "Click the terrain where you leave an operation marker."s
+    let mission = primary_of(game, game.board.current_player)
+    if mission == PrimaryMission::death_trap:
+        return "Click the terrain that the unit booby traps."s
+    if mission == PrimaryMission::vanguard_operation:
+        return "Click the terrain where the unit works."s
+    return "Click the terrain to remove its operation marker."s
+
+fun chooses_site(Game game) -> Bool:
+    let site : ObjectiveIndex
+    for value in enumerate(site):
+        if can game.choose_site(value):
+            return true
+    return false
+
+fun surveils(Game game) -> Bool:
+    let unit : UnitID
+    for value in enumerate(unit):
+        if can game.surveil_unit(value):
+            return true
+    return false
+
+fun condemns(Game game) -> Bool:
+    if can game.finish_condemning():
+        return true
+    let unit : UnitID
+    for value in enumerate(unit):
+        if can game.condemn_unit(value):
             return true
     return false
 
@@ -641,6 +693,10 @@ fun card_of(Unit unit) -> UnitCard:
         add_note(done, "charged"s)
     if unit.has_fought:
         add_note(done, "fought"s)
+    if unit.history.condemned:
+        add_note(done, "condemned"s)
+    if unit.history.surveilled:
+        add_note(done, "surveilled"s)
     if done.size() != 0:
         out.models = out.models + ", "s + done
     if unit.models.size() == 0:
@@ -779,6 +835,54 @@ fun area_shape(ShownArea shown) -> Vector<Pixel>:
         out.append(table_pixel(shown.area.corners[i].x.value, shown.area.corners[i].y.value))
     return out
 
+# The middle of the first part of a terrain area. That of all its parts can be
+# beside the terrain.
+fun area_spot(Game game, Int area) -> Pixel:
+    let at : Pixel
+    for i in range(4):
+        let corner = table_pixel(game.board.terrain_areas[area].corners[i].x.value, game.board.terrain_areas[area].corners[i].y.value)
+        at.x = at.x + corner.x / 4
+        at.y = at.y + corner.y / 4
+    return at
+
+# An operation marker of the primary mission of a player. Two of them can be
+# at the same place, one for each player.
+cls Marker:
+    Pixel at
+    Bool second
+    # how many are there, when there is more than one
+    String count
+
+fun marker(Pixel at, Bool second, Int count) -> Marker:
+    let out : Marker
+    out.at = at
+    out.at.x = at.x - 11 + 22 * int(second)
+    out.second = second
+    if count > 1:
+        out.count = to_string(count)
+    return out
+
+fun markers(Game game) -> Vector<Marker>:
+    ref board = game.board
+    let out : Vector<Marker>
+    for player in range(2):
+        ref hand = board.missions.primary[player]
+        for i in range(board.objective_count()):
+            if hand.objective_markers[i].value > 0:
+                let below = objective_at(game, i)
+                below.y = below.y + 22
+                out.append(marker(below, bool(player), hand.objective_markers[i].value))
+        for i in range(board.terrain_areas.size()):
+            if hand.area_markers[i]:
+                out.append(marker(area_spot(game, i), bool(player), 1))
+    return out
+
+fun marker_at(Game game, Int shown) -> Pixel:
+    return markers(game)[shown].at
+
+fun is_of_second_marker(Marker marker) -> Bool:
+    return marker.second
+
 # The border of the zone where a player deploys. That of the attacker is as in
 # deployment_maps.rl, and that of the defender opposite to it.
 fun zone_shape(DeploymentMap map_kind, Bool attacker) -> Vector<Pixel>:
@@ -900,6 +1004,15 @@ using UnitName = When<is_second_player,
     Style<Sizes{font: 15, weight: bold, color: Rgb{r: 168, g: 204, b: 255}}, Computed<unit_text, Small>>
 >
 
+using MarkerCount = Style<Sizes{font: 14, weight: bold, color: white}, Field<"count">>
+using MarkerFace = When<is_of_second_marker,
+    Boxed<Area{width: 18, height: 18, radius: 4, color: Rgb{r: 150, g: 44, b: 52}, border: Rgb{r: 255, g: 176, b: 172}, centered: true}, MarkerCount>,
+    Boxed<Area{width: 18, height: 18, radius: 4, color: Rgb{r: 34, g: 78, b: 150}, border: Rgb{r: 168, g: 204, b: 255}, centered: true}, MarkerCount>
+>
+
+# over the models, which can cover the middle of an area
+using PlaceMark = Layers<Ring<Circle{radius: 16, width: 6, color: Rgb{r: 20, g: 26, b: 34}}>, Ring<Circle{radius: 15, width: 4, color: Rgb{r: 134, g: 226, b: 140}}>>
+
 using Dot = Ring<Circle{radius: 3, color: Rgb{r: 126, g: 178, b: 134}}>
 fun on_square(type A) -> type:
     return ActionSpotsAt<A, square_at, Dot>
@@ -931,6 +1044,9 @@ using Table = Layers<
     Computed<halos, PlacedAt<halo_at, StackAtPoint, HaloMark>>,
     Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Unmarked<Models>>>>,
     Field<"board", Field<"units", PlacedAt<name_at, UnitName>>>,
+    Computed<markers, PlacedAt<marker_at, MarkerFace>>,
+    ActionSpotsAt<GameChooseArea, area_spot, PlaceMark>,
+    ActionSpotsAt<GameChooseSite, objective_at, PlaceMark>,
     Computed<many_choices, Boxed<Area{padding: 24}, Wrap<910, Field<"list", List<ChoiceButton>>>>>
 >
 
@@ -962,6 +1078,7 @@ using SideCard = Column<
         Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Column<Caption<"victory points">, Field<"commands">>>
     >,
     Style<Sizes{font: 14, gap: 3, color: Rgb{r: 146, g: 156, b: 176}}, Column<
+        Style<Sizes{font: 16, weight: bold, color: Rgb{r: 226, g: 210, b: 160}}, Field<"primary">>,
         Field<"scored">,
         Style<Sizes{font: 15, gap: 3, color: Rgb{r: 226, g: 210, b: 160}}, Field<"missions", List<Label<Text{}>>>>
     >>
@@ -980,7 +1097,7 @@ using Legend = Boxed<Area{padding: 8}, Style<Sizes{font: 15, gap: 8, color: Rgb{
     Boxed<Area{padding: 5}, Dot>, Boxed<Area{width: 110}, Caption<"legal place">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 134, g: 226, b: 140}}>>, Boxed<Area{width: 150}, Caption<"can act, or acts">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 255, g: 190, b: 70}}>>, Boxed<Area{width: 150}, Caption<"can be a target">>,
-    Caption<"Grey: dense terrain. Green: light terrain. Yellow, blue or red border: an objective. Lines: every 4 inches.">
+    Caption<"Grey: dense terrain. Green: light. Colored border: objective. Square: operation marker. Lines: 4 inches.">
 >>>
 
 using Heading = Row<
