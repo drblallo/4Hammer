@@ -1,10 +1,12 @@
-# Tables and secondary missions of the Warhammer Event Companion
+# Tables and missions of the Warhammer Event Companion
 
 Source: https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/
 
 A whole game (`play()` in [full_game.rl](../src/full_game.rl)) is on a table of
-44 by 60 inches. After the armies the first player chooses the battlefield and
-one of its three layouts, and then each player its secondary missions.
+44 by 60 inches. After the armies each player chooses the force disposition of
+its army. The two decide the primary mission of each player and which three
+layouts there are. The first player chooses one, and then each player its
+secondary missions.
 
 ## The table
 
@@ -23,10 +25,51 @@ one of its three layouts, and then each player its secondary missions.
   in the picture and are one area have the same number in `joined`.
 - Terrain is as in [the report about it](terrain-objectives.md): an area gives
   cover and hides, and neither stops a model nor blocks a line of sight.
-- The rules find the layouts from the force dispositions of the armies. The
-  first player chooses the pair here.
 - A `Board` that a test or an example builds has no layout: it keeps the four
   markers, and strips of 5 inches as deployment zones (`open_table`).
+
+## Force dispositions and primary missions
+
+[primary_missions.rl](../src/primary_missions.rl) has the 25 missions, one for
+each disposition against each other one, so that the players have different
+missions unless both chose the same disposition.
+
+- `choose_disposition` offers those of the detachments of the army. An army
+  without detachments, as those that are ready to play, can take any.
+- Points are given by themselves, so there is nothing to claim: in the own
+  Command phase from the second to the fourth round, at the end of turns, and
+  at the end of the battle. The limits are 45 in the battle and 15 in a round;
+  what the end of the battle gives is in no round.
+
+| When | What happens | Actions |
+| --- | --- | --- |
+| Before the first turn | Locate and Deny: five terrain areas get a marker | `choose_area` |
+| Start of the own turn | Punishment: from one to three enemy units are condemned | `condemn_unit`, `finish_condemning` |
+| Own Shooting phase | The action of the mission, by a unit that can start one | `operate`, and then `choose_site`, `choose_area` or `surveil_unit` when there is more than one |
+| End of the own turn | A sensor sweep removes a marker; Consecrate marks objectives | `choose_area`, `consecrate_with`, `choose_site`, `finish_consecrating` |
+
+The missions with an action are Death Trap (booby trap), Smoke and Mirrors
+(decoy), Locate and Deny and Extract Relic (sensor sweep), Triangulation,
+Surveil the Foe, Gather Intel, Secure Asset, Vital Link, Vanguard Operation and
+Sabotage. Those of Death Trap and Surveil the Foe complete at once, and the
+others at the end of the turn, if the unit is still able to and controls its
+objective.
+
+What a mission needs to remember is in two places: `board.missions.primary` has
+the markers and points of each player, and `UnitHistory` where a unit started
+the turn, if it is condemned or surveilled, and when it last destroyed one.
+Whatever moves a unit calls `mission_move_ended`, and what destroys one
+`record_mission_kill`.
+
+What the text leaves open, or is simpler here:
+
+- A terrain area is within a territory when a part of it is, so one over the
+  middle is within both.
+- Units in reserve that are destroyed because they did not arrive in time are
+  not counted as destroyed in a turn.
+- A unit of Surveil the Foe that ends a move near several markers removes all of
+  them. To disembark and to arrive from reserves are moves here.
+- When a unit is in reach of only one objective or area, it is not asked which.
 
 ## Secondary missions
 
@@ -60,7 +103,6 @@ What the text leaves open, or is simpler here:
 
 ## Not implemented
 
-The primary missions and their twists: the points of the four markers of the old
-mission, 5 for each objective held in the Command phase, still are the primary
-score. There are no rolls for the attacker and for the first turn: the first
-player defends and has the first turn.
+There are no rolls for the attacker and for the first turn: the first player
+defends and has the first turn. It also chooses its disposition before the
+second one, which sees it. The companion has no twists.

@@ -2162,3 +2162,29 @@ random players until the deployment. The frame audit passes 171 actions and 71
 slots, and the boundary audit has no errors.
 
 Not run for this batch: the gym check and the sanitized fuzzer.
+
+## Primary missions of the Event Companion —2026-12-23
+
+Done: force dispositions, which the detachments of an army allow and which
+decide the battlefield in place of a free choice, and the 25 primary missions
+with their actions, operation markers and limits. The points for the four
+markers of the old mission are gone. [The guide](doc/event-companion.md) has
+the actions and the choices made where the text is open. State and observation
+schemas are 53, action schema 33, next state 54.
+
+The interface names the primary mission of each player with its points, draws
+operation markers on the table, and takes the terrain area or the objective of
+an action as a click on it. It also drew terrain areas up to 5 inches beside
+their place, which the rules did not: `tests/test_ui.py` now checks it.
+
+Not done: the rolls for the attacker and the first turn, and choosing
+dispositions at the same time.
+
+Evidence: the 1,402 rule tests pass, 28 of them new. Each of the 25 pairs of
+dispositions was played to the end by random legal decisions, and so were 6 games with armies made of
+single units. 13 states saved during three more games are the same after they
+are restored. `tests/test_ui.py` found a click for every decision in the games
+of seeds 1 to 3. The frame audit passes 175 actions and 71 slots, and the
+boundary audit has no errors.
+
+Not run for this batch: the gym check and the sanitized fuzzer.

@@ -128,7 +128,6 @@ The full-game composition, abbreviated from `full_game.rl`, is:
 @classes
 act play() -> Game:
     frm board : Board
-    board.mission_scoring = MissionScoringMode::legacy_four_markers
     board.shared_actions.pick_army = pick_army(board, false)
     subaction*(board) board.shared_actions.pick_army
     board.shared_actions.pick_army = pick_army(board, true)

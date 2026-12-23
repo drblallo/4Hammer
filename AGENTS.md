@@ -192,7 +192,7 @@ Implement terrain areas only. The user supplied the visibility approximation: as
 
 Read [the task-8 report](doc/terrain-objectives.md). Task 8 is complete within the user-adjusted area-only scope. Use `terrain_rules.rl` for per-model eligibility, Hidden/detection, unit visibility and cover. Area intersections give partial obscuration; they do not block physical visibility or movement. Hidden depends on actual ranged attacks this/previous turn; call `record_ranged_attacks` when resolving real attacks, not on selection/skip. Ignores Cover must check ability presence: legacy parameter-based lookups miss parameterless rules. Other affected consumers remain mandatory task-12 fixes.
 
-Use Board's configured/default objective points and transactional `link_objective_terrain_areas`; do not silently choose among overlapping areas. Objective control is a stored phase/turn boundary snapshot, with secured loss only at phase end. `unit_controls_objective` distinguishes unit eligibility from army ownership. Terrain range uses base membership; fallback markers use closest-part 3/5 range. Keep mission scoring explicit: a bare Board scores nothing, while `full_game.rl` selects the legacy four-marker fixture. Its layout/faction securing grants are not supplied new-edition mission/datasheet authority. Keep the four objective slots and up to 16 bounded areas until explicitly extending configuration capacity; preserve default Board field initialization.
+Use Board's configured/default objective points and transactional `link_objective_terrain_areas`; do not silently choose among overlapping areas. Objective control is a stored phase/turn boundary snapshot, with secured loss only at phase end. `unit_controls_objective` distinguishes unit eligibility from army ownership. Terrain range uses base membership; fallback markers use closest-part 3/5 range. Keep mission scoring explicit: a bare Board scores nothing, and only `full_game.rl` enables missions. Its layout/faction securing grants are not supplied new-edition mission/datasheet authority. Keep the four objective slots and up to 16 bounded areas until explicitly extending configuration capacity; preserve default Board field initialization.
 
 Current validation: **144 PASS, 3 XFAIL, 0 XPASS**; CTest **149 entries** including two compile fixtures and three expected-failure skips. State/observation schemas **7**, action schema **3**; earlier counts are historical. Fresh native/Godot bindings pass terrain/Hidden/secured-control saves and existing selectors/deployment/Command tests. Remaining discrepancy assertions are mandatory task-9 fixes. Task 6 remains deferred; **task 9 is next**. Task 17 must provide area configuration/rendering and supplied mission/faction data. Physical features and exact LOS remain deferred by user instruction.
 
@@ -960,7 +960,7 @@ A Custodes stratagem used on a unit at one of its steps goes through the one
 `CustodesTimingRule`s. Do not name a parameter with a Python keyword such as
 `from`: the generated wrapper does not load.
 
-## Tables and secondary missions —2026-12-23
+## Tables and missions —2026-12-23
 
 Read [the guide](doc/event-companion.md). The table is 44 by 60 inches; ask the
 deployment map (`wholly_in_zone`, `distance_to_zone`, `is_in_territory`) and
@@ -975,4 +975,10 @@ crashes on a write to `let a = [1, 2]`, though the interpreter accepts it.
 While working on a few tests use the interpreter, and then run all of them
 compiled: `rlc-test tests/baseline.rl -i src --interpret -k "missions|layouts"`.
 
-Schemas: state and observation 52, action 32, next state 53.
+A mission needs three calls from the engine, all in place: `mission_move_ended`
+after anything that moves or places a unit, `record_mission_loss` after a model
+dies, and `record_mission_kill` when a unit destroyed another. A new kind of
+move has to call the first. Primary points are given by the rules and not
+claimed by the player.
+
+Schemas: state and observation 53, action 33, next state 54.

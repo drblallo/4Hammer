@@ -149,8 +149,7 @@ selects the legacy four-marker fixture.
 | `placed_objectives` | `LinearlyDistributedInt<0, 7>` | Objectives of the layout; 0 for the four markers of a table without one. |
 | `battlefield`, `layout_letter` | enums | The chosen layout, when there are placed objectives. |
 | `deployment_map` | `DeploymentMap` | The deployment zones and territories; `open_table` without a layout. |
-| `missions` | `MissionState` | Secondary missions: the cards, points and losses of each player, and the mission actions of this turn. See [the guide](event-companion.md). |
-| `mission_scoring` | `MissionScoringMode` | none on a bare Board; public play explicitly enables legacy_four_markers. |
+| `missions` | `MissionState` | Primary and secondary missions: the disposition, cards, points, markers and losses of each player, and the mission actions of this turn. See [the guide](event-companion.md). |
 | `oath_of_moment_target` | `UnitID` | Target unit slot for the retained legacy Oath rule; not a general source-effect target field. |
 | `has_used_insane_bravery` | `Bool[2]` | Per-player battle-long use; a new turn does not refund it. |
 | `has_used_shadow_in_the_warp` | `Bool[2]` | Per-player battle-long use of that retained faction rule. |
@@ -482,6 +481,13 @@ turn-local, others preserve deployment/battle history as noted below.
 | `move_kind` | `MovementKind` | Recorded movement mode; stationary is the enum default, but actual eligibility also checks setup and path history. |
 | `made_move_this_turn` | `Bool` | Completed movement history for turn-local effects; reset each turn. |
 | `started_turn_on_objective` | `Bool` | In range of an objective when the turn started, for the card Overwhelming Force. |
+| `started_turn_on_central_objective` | `Bool` | The same for the central objective, for the primary mission Secure Asset. |
+| `started_turn_in_areas` | `Bool[16]` | The terrain areas it was in when the turn started, for Death Trap and Search and Scour. |
+| `left_battlefield` | `Bool` | It embarked or went to reserves since the turn started; for a condemned unit this scores Punishment, as its destruction does. |
+| `condemned` | `Bool` | Chosen by the opponent with Punishment, until the opponent's next turn. |
+| `surveilled` | `Bool` | Observed by the opponent with Surveil the Foe. |
+| `last_kill_turn` | `TurnStamp` | The last turn in which it destroyed an enemy unit. |
+| `consecrates` | `Bool` | It destroyed a unit and has consecrated no objective since, for Consecrate. |
 | `advanced_this_turn` | `Bool` | Advance history for turn-local shooting/charge restrictions. |
 | `advance_allows_charge` | `Bool` | Permission captured when that Advance was selected, even if a grant later changes. |
 | `fell_back_this_turn` | `Bool` | Fall-back history; separate source permissions may waive particular restrictions. |
