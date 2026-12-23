@@ -179,3 +179,23 @@ tracked extraction. The Orks source-boundary audit does not certify every army.
 No faction-neutral constructor catalog, rendering integration, coordinate
 migration, custom init/drop or valid-action discovery optimization is included.
 [ROADMAP.md](../ROADMAP.md) owns completed validation and these follow-ups.
+
+## Hooks added with the detachments of the Custodes
+
+| Hook | Called when | What it answers |
+| --- | --- | --- |
+| `faction_extra_attacks`, `faction_target_strength` | A weapon is gathered against its target | Attacks and Strength added against that target |
+| `faction_no_snap_shooting` | A target of snap shooting is checked | Whether the unit cannot be chosen |
+| `faction_lets_shoot` | A unit without a way to shoot is checked | Whether a choice at its selection gives it one |
+| `faction_blocks_arrival` | A place for an ingress is checked | Whether the unit cannot arrive there |
+| `faction_melee_move_limit` | A unit piles in or consolidates | How many inches, 3 by default |
+| `faction_free_consolidation` | The mode of a consolidation is chosen | Whether the unit can choose one its position does not impose |
+| `faction_forces_shock_test` | After the tests of the Battle-shock step | Whether the unit tests once more, at -1 |
+| `faction_next_fighter_valid`, `pay_faction_next_fighter` | Next to Counteroffensive | Which unit can be the next to fight, and its price |
+| `on_charge_declared` | Before the charge roll | A choice of the player who charges |
+| `before_melee_move` | Before a pile-in or consolidation | A choice of the player who moves |
+| `on_ingress_finished` | A unit has arrived in its Movement phase | A choice of its player |
+
+`on_attack_target_selected`, `on_move_kind_selected`, `on_move_finished`,
+`on_unit_destroyed` and `faction_prebattle_redeploy` are now actions that ask
+the two armies one after the other.

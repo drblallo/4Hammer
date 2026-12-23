@@ -2106,8 +2106,7 @@ by kind of wound, a re-roll of a single die, a die turned into a 6, the shock
 disembark, and hooks for the start of a round and of the Command phase.
 State and observation schemas are 49, action schema 29, next state 50.
 
-**Next: the 13 detachments**, with their enhancements and stratagems. The
-simplifications are listed in
+The simplifications are listed in
 [the faction document](doc/factions/custodes/README.md).
 
 Evidence: the 1,284 rule tests pass. The statistics, 94 weapon rows, sizes and
@@ -2125,3 +2124,22 @@ for a place to disembark, and the two profiles of the Killa Jet.
 Not done: the web page was not run again, nor the gym check. The sanitized
 fuzzer was built before the last fixes: both preserved inputs and four of eight
 inputs of 1,200 actions passed, and it has not explored inputs of its own.
+
+## Adeptus Custodes, detachments —2026-12-23
+
+Done: the 13 detachments, with their rules, 29 enhancements and upgrades and 38
+stratagems. State and observation schemas are 51, action schema 31, next
+state 52. The new hooks are at the end of
+[the hook guide](doc/ability-hooks.md), and the simplifications in
+[the faction document](doc/factions/custodes/README.md).
+
+**Next: the missions and the terrain** of the Warhammer Event Companion.
+
+Evidence: the 1,345 rule tests pass on the final sources, and 19 whole games of
+random legal decisions (21,164 actions) reach their end on them. Before the last
+fix `tests/test_ui.py` passed with seeds 1 and 2. A random game found that a
+unit able to shoot only with Advanced Stabilisers could spend its one stratagem
+on another card and stop the game; it is fixed, with a test. The frame audit
+passes 164 actions and 69 slots, and the boundary audit has no errors.
+
+Not run for this batch: the web page, the gym check and the sanitized fuzzer.

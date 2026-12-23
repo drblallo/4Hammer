@@ -944,15 +944,20 @@ item, and do not claim all editor flows or other armies are certified.
 
 The user asked for every datasheet that is not Forge World; the seven Legends
 are therefore included. Read [the faction document](doc/factions/custodes/README.md)
-for what is missing and simplified, and
-[the module map](src/factions/custodes/README.md). The 13 detachments are the
-next batch. The previous Custodes army was removed at the user's request.
+for what is simplified, and
+[the module map](src/factions/custodes/README.md). The 13 detachments are
+done, with their enhancements and stratagems. The previous Custodes army was removed at the user's request.
 
 Two armies are now installed. Dispatch queries call both adapters; actions with
 choices of both are composed in the dispatch module. Rule codes and
 `DatasheetCode` are one space shared by all factions: Custodes use rules 250 to
-276 and the datasheet codes that follow those of the Orks. Name the source of
+283, 362 to 399 (300 and the value of a stratagem) and 431 to 459, and the datasheet codes that follow those of the Orks. Name the source of
 an effect with `living_component`, since the identity of an attached unit is
 that of its bodyguard, which may be dead.
 
-Schemas: state and observation 49, action 29, next state 50.
+A Custodes stratagem used on a unit at one of its steps goes through the one
+`custodes_card_menu`, called with a `CustodesMoment`; those between steps are
+`CustodesTimingRule`s. Do not name a parameter with a Python keyword such as
+`from`: the generated wrapper does not load.
+
+Schemas: state and observation 51, action 31, next state 52.
