@@ -199,13 +199,25 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
     let out : Advice
     let state = game.board.current_state.value
     if can game.pick_strike_force_octavious():
-        say(out, "Pick an army"s, "Each player leads one of these armies, or orks with units of their own."s)
+        say(out, "Pick an army"s, "Each player leads one of these armies, ready or gathered unit by unit."s)
     else if can game.finish_detachment_selection() or chooses_detachment(game):
         say(out, "Choose detachments"s, "Each gives rules to the army."s)
     else if can game.finish_orks_roster() or chooses_datasheet(game):
         say(out, "Gather the army"s, "Add up to 16 units, and then finish."s)
     else if can game.cancel_orks_muster_unit():
         say(out, "Equip the unit"s, "Choose its size and weapons, and then add it."s)
+    else if can game.finish_custodes_roster() or musters_custodes(game):
+        say(out, "Gather the army"s, "Add up to 16 units with their weapons, and then finish. The Warlord has to be a character of the Custodes."s)
+    else if can game.take_custodes_wargear(true):
+        say(out, "Equip the unit"s, "Does it take this wargear?"s)
+    else if sizes_custodes(game):
+        say(out, "Equip the unit"s, "Choose how many models it has."s)
+    else if arms_custodes(game):
+        say(out, "Equip the unit"s, "Choose the weapon of each model, one after the other."s)
+    else if can game.finish_custodes_reactions():
+        say(out, "React to the shots"s, "Click a unit that was hurt to move it."s)
+    else if can game.decline_shunter_ingress() or can game.decline_swift_ingress():
+        say(out, "Ingress"s, "Click a marked place for the unit."s)
     else if can game.finish_orks_options():
         say(out, "Enhancements"s, "Give them to characters, or go on without."s)
     else if can game.cancel_orks_option() or can game.cancel_orks_option_bearer():
@@ -303,6 +315,24 @@ fun chooses_detachment(Game game) -> Bool:
         if can game.choose_orks_detachment(value):
             return true
     return false
+
+fun musters_custodes(Game game) -> Bool:
+    let sheet : CustodesDatasheet
+    for value in enumerate(sheet):
+        if can game.choose_custodes_unit(value):
+            return true
+    return false
+
+fun sizes_custodes(Game game) -> Bool:
+    let size : BInt<1, 11>
+    for value in enumerate(size):
+        if can game.choose_custodes_size(value):
+            return true
+    return false
+
+fun arms_custodes(Game game) -> Bool:
+    let option : BInt<0, 4>
+    return can game.choose_custodes_weapon(option)
 
 fun chooses_datasheet(Game game) -> Bool:
     let sheet : OrksDatasheet
@@ -659,6 +689,8 @@ using Table = Layers<
     on_square(GameScoutSetupAt),
     on_square(GameIngressAt),
     on_square(GameShadowsIngressAt),
+    on_square(GameSwiftIngressAt),
+    on_square(GameShunterIngressAt),
     on_square(GamePlaceAt),
     on_square(GamePlaceReturnedModel),
     on_square(GameMoveTo),

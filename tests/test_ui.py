@@ -26,7 +26,9 @@ from rlc.pygame_ui.base import (
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 # how many times each kind of decision is checked for unreachable actions
 CHECKS = 3
-CUSTOM = "Orks, with your own units"
+# the armies made of single units, and the ready ones of the other games
+CUSTOM = ["Orks, with your own units", "Adeptus Custodes, with your own units"]
+READY = ["Adeptus Custodes", "Morgrim's Butchas"]
 # the buttons that end a phase or refuse an occasion, which are clicked less
 # often so that more of the game is played
 ENDS = "(Done|End|Finish|Skip|No|Nothing|Pass|Cancel|Restart|Go on|Keep)\\b"
@@ -108,6 +110,12 @@ class Table:
         buttons = self.state.module.choices(self.state.state)
         return [as_text(order.text) for order in items(buttons.list)]
 
+    def pick(self):
+        """The army to choose now, once for each player."""
+        if self.picks and self.picks[0] in self.orders():
+            return self.picks.pop(0)
+        return None
+
     def click(self, rng, wanted=None):
         """Clicks a widget that is not covered by another one, and returns
         what it was. The one labeled wanted is preferred."""
@@ -171,16 +179,15 @@ def main():
             table = Table(program, module.build(), seed)
             rng = random.Random(seed)
             # every other game with armies made of single units
-            for _ in range(2 if seed % 2 == 0 else 0):
-                made[table.click(rng, CUSTOM)] += 1
-                table.frame()
+            armies = CUSTOM if seed % 2 == 0 else READY
+            table.picks = armies[::-1] if seed % 4 < 2 else list(armies)
             while not table.state.is_done():
                 kinds = frozenset(str(a).split()[0] for a in table.state.legal_actions)
                 if checked[kinds] < CHECKS:
                     checked[kinds] += 1
                     for action in table.unreachable():
                         failures.append(f"no click for {action}")
-                made[table.click(rng)] += 1
+                made[table.click(rng, table.pick())] += 1
                 table.frame()
             score = [table.state.state.board.score[i].value for i in range(2)]
             print(f"game {seed}: finished, score {score[0]} - {score[1]}", flush=True)

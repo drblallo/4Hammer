@@ -192,6 +192,8 @@ fun<A> bank_of(Game game, A order) -> Bank:
         return Bank::reserves
     if order is GameChooseOrksOptionUnit or order is GameChooseWarlordUnit or order is GameRemoveOrksMusterUnit or order is GameAttachUnit:
         return Bank::reserves
+    if order is GameRemoveCustodesUnit or order is GameChooseSwiftUnit:
+        return Bank::reserves
     if order is GameSelectDisembarkingUnit or order is GameChooseEmergencyPassenger or order is GameSelectFiringDeckPassenger or order is GameChoosePilinOutPassenger:
         return Bank::embarked
     if order is GameChooseOrksOffboardUnit or order is GameChooseOffboardDreadUnit or order is GameChooseMakariUnit:
@@ -230,7 +232,7 @@ fun<A> needs_name(A order) -> Bool:
         return true
     if order is GameChooseOrksPackageSource or order is GameChooseOrksAttackReactionUnit or order is GameChooseOrksMoveReactionUnit:
         return true
-    if order is GameChooseMobMentalitySource or order is GameChooseSupremeKunninUnit or order is GameRemoveOrksMusterUnit:
+    if order is GameChooseMobMentalitySource or order is GameChooseSupremeKunninUnit or order is GameRemoveOrksMusterUnit or order is GameRemoveCustodesUnit:
         return true
     if order is GameAttachUnit or order is GameSelectNeuralDisruptionTarget:
         return true
@@ -268,7 +270,7 @@ fun group_text(Game game, Int group) -> String:
         out = out + ", "s + to_string(groups[group].invulnerable.value) + "+ invulnerable"s
     return out
 
-fun<A> choice_text(A order, Bool value) -> String:
+fun<A> choice_text(Game game, A order, Bool value) -> String:
     if order is GameKeepIt:
         return yes_no(value, "Keep it"s, "Roll again"s)
     if order is GameAdvance:
@@ -315,10 +317,53 @@ fun<A> choice_text(A order, Bool value) -> String:
         return yes_no(value, "Split into two units of five"s, "Keep them together"s)
     if order is GameChooseSplitBombSquig:
         return yes_no(value, "Bomb squig with the first five"s, "Bomb squig with the others"s)
+    if order is GameTakeCustodesWargear:
+        let wargear = s(custodes_extra_label(game.board.custodes_muster_sheet, game.board.custodes_muster_extra.value))
+        return yes_no(value, wargear, "Without it"s)
+    if order is GameUseSalvus:
+        return yes_no(value, "Ka'tah Salvus: ignore what makes the shots worse"s, "No ka'tah"s)
+    if order is GameUseRendax:
+        return yes_no(value, "Ka'tah Rendax: lethal hits on monsters and vehicles"s, "No ka'tah"s)
+    if order is GameUseCalistus:
+        return yes_no(value, "Ka'tah Calistus: move through all models"s, "No ka'tah"s)
+    if order is GameUseNoFoeShallStand:
+        return yes_no(value, "No Foe Shall Stand: lethal hits and ignores cover, once in the battle"s, "Keep it"s)
+    if order is GameUseDisintegrationBeams:
+        return yes_no(value, "Disintegration Beams: devastating wounds, once in the battle"s, "Keep it"s)
+    if order is GameUseMobileHunter:
+        return yes_no(value, "Move up to D6 inches, without charging later"s, "Stay here"s)
     if order is GameChooseAssaultDisembark:
         return yes_no(value, "Assault disembark: may charge"s, "Rapid disembark: cannot charge"s)
     let name = order_name(s(type_name(A)))
     return yes_no(value, name, "Not "s + readable(name))
+
+# what each rule of the Custodes does, with its name
+fun custodes_rule_text(CustodesTimingRule rule) -> String:
+    if rule == CustodesTimingRule::sword_of_the_throne:
+        return "Sword of the Throne: choose the champion's mark"s
+    if rule == CustodesTimingRule::conservai:
+        return "Ka'tah Conservai: act even if engaged or shocked"s
+    if rule == CustodesTimingRule::dacatarai:
+        return "Ka'tah Dacatarai: re-roll 1s to hit in melee"s
+    if rule == CustodesTimingRule::kaptaris:
+        return "Ka'tah Kaptaris: -1 to be hit in melee"s
+    if rule == CustodesTimingRule::cascade_mine:
+        return "Neutronium Cascade Mine: mortal wounds within 3 inches"s
+    if rule == CustodesTimingRule::shackle_attacks:
+        return "Moment Shackle: 3 more attacks for Trajann"s
+    if rule == CustodesTimingRule::shackle_save:
+        return "Moment Shackle: 3+ invulnerable save for Trajann"s
+    if rule == CustodesTimingRule::teleport_shunter:
+        return "Teleport-shunter: set the unit up elsewhere"s
+    if rule == CustodesTimingRule::purity_of_execution:
+        return "Purity of Execution: detect an enemy within 18 inches"s
+    if rule == CustodesTimingRule::sweeping_advance:
+        return "Sweeping Advance: move after the fight"s
+    if rule == CustodesTimingRule::take_wing:
+        return "Take Wing: go into reserve"s
+    if rule == CustodesTimingRule::ancient_revival:
+        return "Unyielding Ancient: roll to stand up again"s
+    return "Swift Ruin: free Rapid Ingress"s
 
 fun<A> enum_order_text(Game game, A order) -> String:
     ref board = game.board
@@ -326,6 +371,10 @@ fun<A> enum_order_text(Game game, A order) -> String:
         return orks_active_muster_field_label(board, order.field)
     if order is GameChooseOrksDetachment:
         return "Detachment: "s + readable(to_string(order.detachment))
+    if order is GameUseCustodesRule:
+        return custodes_rule_text(order.custodes_rule)
+    if order is GameChooseCustodesUnit:
+        return s(order.custodes_sheet.label())
     if order is GameChooseOrksMusterUnit:
         return readable(to_string(order.sheet))
     if order is GameChooseShootingKind:
@@ -380,6 +429,14 @@ fun<A> number_text(Game game, A order) -> String:
         return "Hit "s + group_text(game, order.group.value)
     if order is GameSelectReroll:
         return "Roll a "s + to_string(order.original.value) + " again"s
+    if order is GameTurnIntoSix:
+        return "Turn a "s + to_string(order.turned.value) + " into a 6, once in the battle"s
+    if order is GameChooseCustodesSize:
+        if order.models.value == 1:
+            return "1 model"s
+        return to_string(order.models.value) + " models"s
+    if order is GameChooseCustodesWeapon:
+        return s(custodes_main_label(board.custodes_muster_sheet, order.weapon_option.value))
     if order is GameChooseOrksMusterValue:
         return orks_active_muster_value_label(board, order.value.value)
     if order is GameUseDutyAndHonour:
@@ -408,6 +465,20 @@ fun<A> plain_text(Game game, A order) -> String:
         return "Vengeful Brethren"s
     if order is GamePickCustomOrks:
         return "Orks, with your own units"s
+    if order is GamePickAdeptusCustodes:
+        return "Adeptus Custodes"s
+    if order is GamePickCustomCustodes:
+        return "Adeptus Custodes, with your own units"s
+    if order is GameFinishCustodesRoster:
+        return "Finish the army"s
+    if order is GameDeclineShunterIngress or order is GameDeclineSwiftIngress:
+        return "Keep the unit in reserve"s
+    if order is GameDeclineSaturationVolleys:
+        return "Suppress nobody"s
+    if order is GameDeclineSanctifiedFlames:
+        return "Shock nobody"s
+    if order is GameFinishCustodesReactions:
+        return "No reaction"s
     if order is GameNoDefensiveStratagem or order is GameNoOffensiveStratagem:
         return "No stratagem"s
     if order is GameEndMove:
@@ -440,7 +511,7 @@ fun<A> unit_order_name(A order) -> String:
         return "Smokescreen (1 CP)"s
     if order is GameOverwatch:
         return "Overwatch (1 CP)"s
-    if order is GameRemoveOrksMusterUnit:
+    if order is GameRemoveOrksMusterUnit or order is GameRemoveCustodesUnit:
         return "Remove"s
     if order is GameUseOrksDatasheetMovement or order is GameUseOrksMovementSupport:
         return "Ability"s
@@ -537,7 +608,7 @@ fun<A> order_of(Game game, A action) -> Order:
             order.unit = unit_of_model(game, action)
             order.model = field.get()
         else if field is Bool:
-            order.text = choice_text(action, field)
+            order.text = choice_text(game, action, field)
         else if field is Enum:
             order.text = enum_order_text(game, action)
         else:
