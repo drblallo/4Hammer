@@ -807,9 +807,13 @@ using SidePanel = Column<
     Unmarked<Style<Sizes{gap: 6}, Row<
         Boxed<Area{width: 190}, When<first_has_reserves, FirstReserves>>,
         Boxed<Area{width: 187}, When<second_has_reserves, SecondReserves>>
-    >>>,
-    ComputedFor<unit_card, Boxed<Area{width: 384, padding: 14, radius: 10, color: Rgb{r: 28, g: 33, b: 43}}, CardText>, Selected<"looked">>
+    >>>
 >
+
+# beside the mouse, while it is over a model or a unit in reserve
+using UnitTooltip = Tooltip<"looked", ComputedFor<unit_card,
+    Boxed<Area{width: 384, padding: 14, radius: 10, color: Rgb{r: 28, g: 33, b: 43}, border: Rgb{r: 90, g: 102, b: 126}}, CardText>,
+    Selected<"looked">>>
 
 map scene_element:
     for<T, Int N> CheckedVector<T, N> -> T
@@ -831,7 +835,8 @@ map to_scene:
             Boxed<Area{padding: 24, radius: 12, color: Rgb{r: 28, g: 36, b: 34}}, Table>,
             Legend
         >,
-        Boxed<Area{width: 384, height: 700}, SidePanel>
+        Boxed<Area{width: 384, height: 700}, SidePanel>,
+        UnitTooltip
     >>
 
 map simulation_events:
