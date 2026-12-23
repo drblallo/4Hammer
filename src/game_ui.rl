@@ -458,14 +458,24 @@ fun second_die(Game game) -> Int { can game.keep_it(true) and rolls_pair(game) }
 fun exists(Game game, UnitID unit) -> Bool:
     return is_on_table(game, unit.get())
 
-fun attacker_text(Game game) -> String { is_attacking(game) and exists(game, game.board.attack_info.source_unit_id) }:
-    return unit_text(game.board[game.board.attack_info.source_unit_id])
+# While weapons are chosen the last attack is still the one before, and there
+# is no target yet.
+fun chooses_weapons(Game game) -> Bool:
+    return !game.is_done() and game.board.current_state.value == CurrentStateDescription::select_weapon.value
 
-fun target_text(Game game) -> String { is_attacking(game) and exists(game, game.board.attack_info.target_unit_id) }:
+fun attacking_unit(Game game) -> UnitID:
+    if chooses_weapons(game):
+        return game.board.attack.source
+    return game.board.attack_info.source_unit_id
+
+fun attacker_text(Game game) -> String { is_attacking(game) and exists(game, attacking_unit(game)) }:
+    return unit_text(game.board[attacking_unit(game)])
+
+fun target_text(Game game) -> String { is_attacking(game) and !chooses_weapons(game) and exists(game, game.board.attack_info.target_unit_id) }:
     return unit_text(game.board[game.board.attack_info.target_unit_id])
 
 # the weapon that rolls
-fun attack_weapon(Game game) -> WeaponLine { is_attacking(game) and game.board.current_state.value != CurrentStateDescription::none.value and game.board.current_state.value != CurrentStateDescription::select_weapon.value }:
+fun attack_weapon(Game game) -> WeaponLine { is_attacking(game) and game.board.current_state.value != CurrentStateDescription::none.value and !chooses_weapons(game) }:
     return weapon_line(game.board.attack_info.source)
 
 # What is drawn under the base of each model on the table.
@@ -491,8 +501,8 @@ fun halos(Game game) -> Vector<Halo>:
             let halo : Halo
             halo.radius = base_radius(game.board.units[unit].models[model]) + 5
             if attacks:
-                halo.acts = unit == game.board.attack_info.source_unit_id.get()
-                halo.is_target = !halo.acts and unit == game.board.attack_info.target_unit_id.get()
+                halo.acts = unit == attacking_unit(game).get()
+                halo.is_target = !halo.acts and !chooses_weapons(game) and unit == game.board.attack_info.target_unit_id.get()
             else if moving:
                 halo.acts = unit == game.board.moving_unit.get()
             if find_order(all, unit, model, false) != -1:
