@@ -960,4 +960,19 @@ A Custodes stratagem used on a unit at one of its steps goes through the one
 `CustodesTimingRule`s. Do not name a parameter with a Python keyword such as
 `from`: the generated wrapper does not load.
 
-Schemas: state and observation 51, action 31, next state 52.
+## Tables and secondary missions —2026-12-23
+
+Read [the guide](doc/event-companion.md). The table is 44 by 60 inches; ask the
+deployment map (`wholly_in_zone`, `distance_to_zone`, `is_in_territory`) and
+never compare y with a constant. There are up to six objectives: loop over
+`objective_count()`. A `Board` without a layout keeps the four markers and the
+5-inch strips, and has no missions, so that fixtures stay small.
+
+Call `record_mission_loss` wherever a model dies, after it did. Declare arrays
+with their type and not with a literal when they are written to: native code
+crashes on a write to `let a = [1, 2]`, though the interpreter accepts it.
+
+While working on a few tests use the interpreter, and then run all of them
+compiled: `rlc-test tests/baseline.rl -i src --interpret -k "missions|layouts"`.
+
+Schemas: state and observation 52, action 32, next state 53.

@@ -1,5 +1,8 @@
 # Terrain areas, visibility and objectives — task 8
 
+Later the areas got four corners, so that they can stand at an angle, and the
+objectives became up to six: see [the tables of the Event Companion](event-companion.md).
+
 Core authority: terrain categories, pp.46–47; cover and Hidden, pp.50–51; model/unit visibility, p.25; objective control and securing, pp.52–53; non-terrain markers, p.88; Ignores Cover, p.82; natural hit-roll boundaries, p.18. Reproduced wording in the procedural reference remains the source specification.
 
 ## User-approved abstraction

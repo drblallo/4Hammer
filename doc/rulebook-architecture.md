@@ -102,6 +102,7 @@ for completed faction cleanup and the remaining shared-engine proposals.
 | Movement and setup | [movement_geometry.rl](../src/movement_geometry.rl), [movement_rules.rl](../src/movement_rules.rl) | Paths, candidate placement, traversal, deployment/reserve searches, move eligibility and history |
 | Charges and fighting | [charge_rules.rl](../src/charge_rules.rl), [fight_rules.rl](../src/fight_rules.rl) | Charge target/path/completion predicates, Pile In/consolidation constraints and fight eligibility |
 | Terrain and objectives | [terrain_rules.rl](../src/terrain_rules.rl) | Visibility abstraction, area membership, cover, target conditions and objective/action eligibility |
+| Tables and missions | [deployment_maps.rl](../src/deployment_maps.rl), [battle_layouts.rl](../src/battle_layouts.rl), [missions.rl](../src/missions.rl), [mission_state.rl](../src/mission_state.rl) | Deployment zones, the 45 layouts and the secondary missions; see [the guide](event-companion.md) |
 | Core stratagems and actions | [core_stratagem_rules.rl](../src/core_stratagem_rules.rl) | Core effect eligibility and phase-local action permissions; shared CP payment is on `Board` |
 | Transport and borrowed weapons | [transport_rules.rl](../src/transport_rules.rl), [firing_deck_rules.rl](../src/firing_deck_rules.rl) | Carrier/passenger links, embark/disembark setup, capacity, emergency setup and Firing Deck selections |
 | Orks datasheets | [datasheets.rl](../src/factions/orks/datasheets.rl) | All54 current factories, checked composition/equipment, printed metadata and attachment permissions |
@@ -216,10 +217,11 @@ The project requires authored persistent numeric game/frame values to use `BInt`
 
 | Representation | Current domain | Purpose |
 | --- | --- | --- |
-| `BoardPosition` storage | x 0–43, y 0–29 | Whole-inch model anchors and the existing Godot payload/getters |
-| Enumerated `BoardPosition` inputs | x 1–43, y 1–29 | 1,247 candidates; positive-size bases cannot fit centered on zero edges |
+| `BoardPosition` storage | x 0–43, y 0–59 | Whole-inch model anchors and the existing Godot payload/getters |
+| Enumerated `BoardPosition` inputs | x 1–43, y 1–59 | 2,537 candidates; positive-size bases cannot fit centered on zero edges |
 | `StoredGridPoint` | Whole-inch x/y plus z 0–30 | Persisted movement paths |
-| `StoredTerrainPoint` | x 0–44, y 0–30, z 0–30 | Terrain corners, including outer edges |
+| `StoredTerrainPoint` | x 0–44, y 0–60, z 0–30 | Corners of solid terrain, including outer edges |
+| `TerrainCorner` | x 0–44, y 0–60 | The four corners of a terrain area, which can stand at an angle |
 | `GeometryPoint` and float calculations | Reconstructed physical precision | Temporary base distances, intersections and path measurements |
 
 There is no z-coordinate action. Model elevation and terrain/path metadata retain their bounded domains. Physical calculations can reconstruct micrometre coordinates and use local floats while actual saved positions remain quads. `ModelHistory` stores bounded squared horizontal segment lengths plus vertical distance, then computes square roots on demand; it does not persist a float distance cache.

@@ -144,8 +144,12 @@ selects the legacy four-marker fixture.
 | `selected_passenger_bank` | `UnitID` | Despite the name, an index into embarked_units for the current Firing Deck selection, not a SourceBank enum. |
 | `selected_passenger_model` | `ModelID` | Passenger model index in that selected unit; context for borrowed weapon choices. |
 | `terrain_geometry` | `TerrainGeometryVector` | Configured grid-aligned solid supports/blockers used by movement geometry; separate from area visibility categories. |
-| `terrain_areas` | `TerrainAreaVector` | Terrain-area bounds and category flags used by cover/partial-obscuring rules. |
-| `objectives` | `Objective[4]` | Four marker/area configurations with boundary-updated control and securing state. |
+| `terrain_areas` | `TerrainAreaVector` | Terrain areas of four corners each, with the category flags used by cover/partial-obscuring rules. |
+| `objectives` | `Objective[6]` | Marker/area configurations with boundary-updated control and securing state. `objective_count()` tells how many there are. |
+| `placed_objectives` | `LinearlyDistributedInt<0, 7>` | Objectives of the layout; 0 for the four markers of a table without one. |
+| `battlefield`, `layout_letter` | enums | The chosen layout, when there are placed objectives. |
+| `deployment_map` | `DeploymentMap` | The deployment zones and territories; `open_table` without a layout. |
+| `missions` | `MissionState` | Secondary missions: the cards, points and losses of each player, and the mission actions of this turn. See [the guide](event-companion.md). |
 | `mission_scoring` | `MissionScoringMode` | none on a bare Board; public play explicitly enables legacy_four_markers. |
 | `oath_of_moment_target` | `UnitID` | Target unit slot for the retained legacy Oath rule; not a general source-effect target field. |
 | `has_used_insane_bravery` | `Bool[2]` | Per-player battle-long use; a new turn does not refund it. |
@@ -477,6 +481,7 @@ turn-local, others preserve deployment/battle history as noted below.
 | `consolidation_fight_pending` | `PhaseStamp` | Fight eligibility granted by the specific consolidation follow-up; consumed by the fight runner. |
 | `move_kind` | `MovementKind` | Recorded movement mode; stationary is the enum default, but actual eligibility also checks setup and path history. |
 | `made_move_this_turn` | `Bool` | Completed movement history for turn-local effects; reset each turn. |
+| `started_turn_on_objective` | `Bool` | In range of an objective when the turn started, for the card Overwhelming Force. |
 | `advanced_this_turn` | `Bool` | Advance history for turn-local shooting/charge restrictions. |
 | `advance_allows_charge` | `Bool` | Permission captured when that Advance was selected, even if a grant later changes. |
 | `fell_back_this_turn` | `Bool` | Fall-back history; separate source permissions may waive particular restrictions. |
@@ -1079,6 +1084,7 @@ Board owns their lifetime.
 | `OrksPsychicUsage.budget` | `RoundResourceBudget` | Shared level-based round expenditure for the unit's supported psychic abilities |
 | `OrksPsychicUsage.roar_phase` | `PhaseStamp` | Last Roar use, with zero/serial+1 history convention |
 | `OrksPsychicUsage.visions_phase` | `PhaseStamp` | Last Visions use under the same convention |
+| `Objective.expansion` | `Bool` | One of the expansion objectives of the layout |
 | `Objective.home` | `ObjectiveHome` | Explicit mission designation: none/army_0/army_1; not inferred from marker number |
 | `Objective.position` | `BoardPosition` | Configured whole-inch marker position where custom_position is true |
 | `Objective.custom_position` | `Bool` | Use the stored point instead of the legacy default marker point |
@@ -1091,9 +1097,9 @@ Sources: [units.rl](../src/units.rl), [board.rl](../src/board.rl) and
 [types.rl](../src/factions/orks/types.rl). Use
 `objective_range_definition`/`model_in_objective_range` for a query against the
 configured/default marker or linked area. Reading a raw position alone omits
-that policy. Both terrain collections use lower/upper `StoredTerrainPoint`
-corners; terrain areas have exposed/light/dense flags, while movement geometry
-has a blocks_movement flag. These are distinct uses of terrain data.
+that policy. Terrain areas have four `corners` on the ground, exposed/light/dense
+flags and `joined`, the same number for the parts of one area. Movement geometry
+uses lower/upper `StoredTerrainPoint` corners and has a blocks_movement flag. These are distinct uses of terrain data.
 
 ## Finding a property in Godot
 

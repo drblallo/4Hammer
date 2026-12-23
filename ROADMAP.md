@@ -2133,8 +2133,6 @@ state 52. The new hooks are at the end of
 [the hook guide](doc/ability-hooks.md), and the simplifications in
 [the faction document](doc/factions/custodes/README.md).
 
-**Next: the missions and the terrain** of the Warhammer Event Companion.
-
 Evidence: the 1,345 rule tests pass on the final sources, and 19 whole games of
 random legal decisions (21,164 actions) reach their end on them. Before the last
 fix `tests/test_ui.py` passed with seeds 1 and 2. A random game found that a
@@ -2143,3 +2141,24 @@ on another card and stop the game; it is fixed, with a test. The frame audit
 passes 164 actions and 69 slots, and the boundary audit has no errors.
 
 Not run for this batch: the web page, the gym check and the sanitized fuzzer.
+
+## Tables and secondary missions of the Event Companion —2026-12-23
+
+Done: the table of 44 by 60 inches, the 45 terrain layouts with their
+objectives and six deployment maps, terrain areas at an angle, and the 18
+secondary missions, fixed and tactical. [The guide](doc/event-companion.md) has
+the choices made where the text is open. State and observation schemas are 52,
+action schema 32, next state 53.
+
+**Not done: the 25 primary missions and their twists**, and the rolls for the
+attacker and the first turn.
+
+Evidence: the 1,375 rule tests pass, 23 of them about the missions, and one
+checks that all layouts look the same from both sides. 7 whole games of random
+legal decisions (11,414 actions) reach their end, 14 states saved during three
+more are the same after they are restored, and `tests/test_ui.py` finds a click
+for every decision in two whole games. The web page was built and played by two
+random players until the deployment. The frame audit passes 171 actions and 71
+slots, and the boundary audit has no errors.
+
+Not run for this batch: the gym check and the sanitized fuzzer.
