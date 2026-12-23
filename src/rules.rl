@@ -1052,7 +1052,7 @@ fun declared_attack_info(Board board, UnitID source, UnitID target, DeclaredWeap
     info.characteristics_known = true
     info.engaged_hit_penalties = 0
     info.plunging_fire = plunging_fire_applies(board, source, model, target, info.source.range() > 0)
-    info.target_has_cover = info.source.range() > 0 and (target_info.target_has_cover or smoke_cover_applies(board, board[source][model], target) or unit_has_benefit_of_cover(board, board[source][model], board[target]) or (info.shooting_kind == ShootingKind::indirect and info.has_weapon_rule(board, WeaponRuleKind::indirect_fire)))
+    info.target_has_cover = info.source.range() > 0 and (target_info.target_has_cover or unit_has_stealth(board, target) or smoke_cover_applies(board, board[source][model], target) or unit_has_benefit_of_cover(board, board[source][model], board[target]) or (info.shooting_kind == ShootingKind::indirect and info.has_weapon_rule(board, WeaponRuleKind::indirect_fire)))
     info.indirect_stationary_visible = !board[source].has_run and !board[source].history.was_set_up_this_turn and board[source].history.move_kind == MovementKind::stationary and stationary_this_turn(board[source]) and friendly_unit_sees_target(board, source, target)
     let cq = info.has_weapon_rule(board, WeaponRuleKind::pistol) or info.has_weapon_rule(board, WeaponRuleKind::close_quarters)
     let cq_exception = cq and board[source].is_engaged_with(board[target])
@@ -2062,7 +2062,8 @@ act fight_step(ctx Board board, frm Bool start_first) -> FightStep:
     board.current_decision_maker = previous_owner
 
 # Phase-wide moves resolve all active-player choices before opponent choices
-# (pp.38/42). Engaging consolidation queues every newly engaged, unfought enemy
+# (pp.38/42). Engaging and, as updated in 12.08, ongoing consolidation queue
+# every engaged, unfought enemy
 # for the opponent's mandatory response, even if it becomes unengaged later.
 act melee_move_step(ctx Board board, frm Bool consolidate) -> MeleeMoveStep:
     frm mover = board.current_player
@@ -2080,7 +2081,7 @@ act melee_move_step(ctx Board board, frm Bool consolidate) -> MeleeMoveStep:
                     subaction*(board) board.shared_actions.melee_move
                     frm moving_completed_snapshot_1 = board.shared_actions.melee_move.completed
                     frm moving_kind_snapshot_1 = board.shared_actions.melee_move.kind
-                    if consolidate and moving_completed_snapshot_1 and moving_kind_snapshot_1 == MeleeMoveKind::engaging:
+                    if consolidate and moving_completed_snapshot_1 and (moving_kind_snapshot_1 == MeleeMoveKind::engaging or moving_kind_snapshot_1 == MeleeMoveKind::ongoing):
                         for i in range(board.units.size()):
                             if board[i].owned_by_player1 != mover and !board[i].has_fought and board[source].is_engaged_with(board[i]):
                                 board[i].history.consolidation_fight_pending = board.phase_serial.value + 1
@@ -2340,13 +2341,21 @@ act movement(ctx Board board, frm UnitID id, frm Bool use_the_gilded_spear) -> M
                         if board[id][i].keywords[k] == Keyword::mobile:
                             board[id][i].keywords.erase(k)
                         k = k - 1
-            if player_move_completed_snapshot_8:
-                act roll(Dice mobile_hazard)
-                if mobile_hazard.value == 1:
-                    board[id].battle_socked = true
         if player_move_completed_snapshot_8:
             record_move(board, id, kind)
-            if kind == MovementKind::desperate_escape and !board[id].battle_socked:
+            # 24.35 as updated: a 1 after moving as MOBILE is D3 mortal
+            # wounds, no longer Battle-shock.
+            # https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Core-Abilities
+            if mobile:
+                act roll(Dice mobile_hazard)
+                if mobile_hazard.value == 1:
+                    board.shared_actions.evaluate_random_stat = evaluate_random_stat(dice_stat(3))
+                    subaction* board.shared_actions.evaluate_random_stat
+                    frm mobile_wounds : CombatCounter
+                    mobile_wounds = board.shared_actions.evaluate_random_stat.result.value
+                    board.shared_actions.resolve_mortal_wounds = resolve_mortal_wounds(board, id, id, false, mobile_wounds)
+                    subaction*(board) board.shared_actions.resolve_mortal_wounds
+            if kind == MovementKind::desperate_escape and !board[id].battle_socked and has_live_model(board[id]):
                 board.shared_actions.battle_shock_test = battle_shock_test(board, board[id], false, false)
                 subaction*(board, board[id]) board.shared_actions.battle_shock_test
         else:

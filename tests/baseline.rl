@@ -2568,13 +2568,16 @@ fun test_hidden_current_previous_turn_and_never_fired() -> Bool:
     board.start_turn_history()
     return model_is_hidden(board, board[0], board[0][0])
 
-# p.50: Hidden belongs to qualifying models in dense areas; light is insufficient.
+# 13.09 as updated: light and dense areas both hide qualifying models, exposed
+# ones never do.
 fun test_hidden_dense_category_and_individual_keyword() -> Bool:
     let board = geometry_fixture()
     let area = terrain_area(4, 4, 6, 6, false)
-    area.light = true
     board.terrain_areas.append(area)
     if model_is_hidden(board, board[0], board[0][0]):
+        return false
+    board.terrain_areas[0].light = true
+    if !model_is_hidden(board, board[0], board[0][0]):
         return false
     board.terrain_areas[0].dense = true
     board[0][0].keywords.clear()
@@ -3838,8 +3841,9 @@ fun test_movement11_super_heavy_walker_traversal() -> Bool:
     board[1][0].keywords.append(Keyword::titanic)
     return !waypoint_valid(board, board[0], path, board_position(11, 5), MovementKind::normal, 0, -1, false)
 
-# p.85: temporary MOBILE ends with the move, and its end roll shocks on 1.
-fun test_movement11_walker_mobile_lifetime_and_shock() -> Bool:
+# 24.35 as updated: temporary MOBILE ends with the move, and a 1 on its end roll
+# inflicts D3 mortal wounds instead of Battle-shock.
+fun test_movement11_walker_mobile_lifetime_and_mortals() -> Bool:
     let board = movement11_fixture()
     board[0][0].abilities.append(AbilityKind::super_heavy_walker)
     let sequence = movement(board, unit_id(0), false)
@@ -3850,8 +3854,101 @@ fun test_movement11_walker_mobile_lifetime_and_shock() -> Bool:
     sequence.move_to(board, board_position(6, 5))
     if board[0][0].has_keyword(Keyword::mobile):
         return false
+    let before = board[0][0].wounds_left()
     sequence.roll(board, attack_test_die(1))
-    return sequence.is_done() and board[0].battle_socked
+    if sequence.is_done() or (can sequence.quantity(board, attack_test_die(4))):
+        return false
+    sequence.quantity(board, attack_test_die(1))
+    if can sequence.select_mortal_model(board, damage_test_model(0)):
+        sequence.select_mortal_model(board, damage_test_model(0))
+    return sequence.is_done() and !board[0].battle_socked and board[0][0].wounds_left() == before - 1
+
+# 17.01 as updated: MONSTER/VEHICLE models cross ordinary enemies in normal and
+# advance moves, never enemy MONSTER/VEHICLE models or in other moves.
+fun test_core_errata_vehicle_crosses_enemies() -> Bool:
+    let board = movement11_fixture()
+    let enemy = board[0]
+    enemy[0].abilities.clear()
+    enemy.owned_by_player1 = true
+    enemy[0].position = board_position(8, 5)
+    board.units.append(enemy)
+    let path : ModelPath
+    path.model = 0
+    if waypoint_valid(board, board[0], path, board_position(11, 5), MovementKind::normal, 0, -1, false):
+        return false
+    board[0][0].keywords.append(Keyword::vehicle)
+    if !waypoint_valid(board, board[0], path, board_position(11, 5), MovementKind::normal, 0, -1, false):
+        return false
+    if !waypoint_valid(board, board[0], path, board_position(11, 5), MovementKind::advance, 0, -1, false):
+        return false
+    if waypoint_valid(board, board[0], path, board_position(11, 5), MovementKind::ordered_retreat, 0, -1, false):
+        return false
+    board[1][0].keywords.append(Keyword::monster)
+    return !waypoint_valid(board, board[0], path, board_position(11, 5), MovementKind::normal, 0, -1, false)
+
+# 24.33 (p.85) and 24.18 as updated: Stealth is cover, not a hit penalty, needs
+# every model, and Ignores Cover does nothing against it.
+fun test_core_errata_stealth_is_cover_and_beats_ignores_cover() -> Bool:
+    let board = attack_declaration_fixture()
+    let info = orks17c2b_info(board, 0)
+    if info.target_has_cover:
+        return false
+    board[1][0].abilities.append(AbilityKind::stealth)
+    info = orks17c2b_info(board, 0)
+    if !info.target_has_cover or info.total_hit_modifier() != 0 or effective_attack_skill(board, info) != info.source.skill() + 1:
+        return false
+    info.selected_weapon_rules.append(weapon_rule(WeaponRuleKind::ignore_cover))
+    if attack_ignores_cover(board, info) or effective_attack_skill(board, info) != info.source.skill() + 1:
+        return false
+    let second = board[1][0]
+    second.identity = 0
+    second.abilities.clear()
+    second.position = board_position(10, 6)
+    board[1].models.append(second)
+    board.identify_units()
+    return attack_ignores_cover(board, info) and !orks17c2b_info(board, 0).target_has_cover
+
+# 12.08 as updated: an ongoing consolidation also forces engaged enemies that
+# have not fought to fight.
+fun test_core_errata_ongoing_consolidation_forces_response() -> Bool:
+    let board = fight14_fixture()
+    board[1][0].position.x = 7
+    board[0].history.fight_eligible_phase = board.phase_serial.value + 1
+    board[0].has_fought = true
+    let sequence = melee_move_step(board, true)
+    sequence.select_melee_unit(board, unit_id(0))
+    if !(can sequence.finish_melee_move(board)):
+        return false
+    sequence.finish_melee_move(board)
+    return board.current_decision_maker and (can sequence.select_consolidation_fighter(board, unit_id(1))) and !(can sequence.finish_melee_step(board))
+
+# 18.05 as updated: passengers surrounded by enemies are set up engaged; with
+# an unengaged place left they take that instead.
+fun test_core_errata_emergency_disembark_engaged_fallback() -> Bool:
+    let board = transport16_fixture()
+    embark_battlefield_unit(board, unit_id(1), unit_id(0), damage_test_model(0))
+    board.embarked_units[0].models.resize(1)
+    let guard = make_infernus_squad()
+    guard.owned_by_player1 = true
+    guard.models.resize(1)
+    for y in range(5):
+        for x in range(5):
+            if x != 2 or y != 2:
+                let other = guard
+                other[0].position = board_position(2 + x * 4, 2 + y * 4)
+                board.units.append(other)
+    board.identify_units()
+    let carrier = find_passenger_carrier(board, board.embarked_units[0].embarked_transport)
+    let original = board.embarked_units[0]
+    let candidate : Unit
+    arrange_emergency_survivors(board, original, candidate, carrier, -1)
+    if candidate.models.size() != 1 or !model_engaged_with_enemies(board, candidate, 0):
+        return false
+    board.units.resize(2)
+    board[1].models.clear()
+    let free : Unit
+    arrange_emergency_survivors(board, original, free, carrier, -1)
+    return free.models.size() == 1 and !model_engaged_with_enemies(board, free, 0)
 
 # Supplied 02.02.03: determine entire unit's random M once on selection;
 # characteristic determination cannot use Command Re-roll (p.56).

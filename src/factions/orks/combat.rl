@@ -152,8 +152,6 @@ fun append_orks_attack_effects(Board board, UnitID source, UnitID target, Declar
             info.attack_hit_modifiers.append(rule_modifier(ModifierOperation::add, unit_rule_effect(board, unit, RuleEffectKind::hit_plus_one)))
         if unit_rule_effect(board, victim, RuleEffectKind::all_wound_protection) > 0 or (unit_rule_effect(board, victim, RuleEffectKind::strong_wound_protection) > 0 and info.attack_strength() > info.target_toughness.value):
             info.attack_wound_modifiers.append(rule_modifier(ModifierOperation::add, -1))
-        if victim.all_have_ability(AbilityKind::stealth):
-            info.attack_hit_modifiers.append(rule_modifier(ModifierOperation::add, -1))
         info.fail_hits_up_to_three = unit_rule_effect(board, victim, RuleEffectKind::fail_hits_one_to_three) > 0
         if unit_rule_effect(board, victim, RuleEffectKind::lifted) > 0:
             info.target_has_cover = false

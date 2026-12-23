@@ -312,17 +312,25 @@ fun scouts_distance(Unit unit) -> Int:
 fun movement_policy(Unit unit, Model model, MovementKind kind, Bool skies) -> MovementGeometryPolicy:
     let policy : MovementGeometryPolicy
     policy.traverse_enemies = kind == MovementKind::desperate_escape
+    # 17.01 as updated: MONSTER/VEHICLE models cross enemies in normal and
+    # advance moves, except enemy MONSTER/VEHICLE models.
+    # https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Moving-Monsters-and-Vehicles-17.01
+    if (kind == MovementKind::normal or kind == MovementKind::advance) and (model.has_keyword(Keyword::monster) or model.has_keyword(Keyword::vehicle)):
+        policy.traverse_enemies = true
+        policy.exclude_monster_vehicle = true
     # Big Mek Shokk-boosta crosses all models, without granting terrain/FLY.
     # https://wahapedia.ru/wh40k11ed/factions/orks/Big-Mek
     faction_prepare_movement_policy(unit, kind, policy)
     if unit.has_ability(AbilityKind::super_heavy_walker) and (kind == MovementKind::normal or kind == MovementKind::advance or kind == MovementKind::ordered_retreat or kind == MovementKind::desperate_escape):
         policy.traverse_enemies = true
         policy.exclude_titanic = !(kind == MovementKind::desperate_escape)
+        policy.exclude_monster_vehicle = false
     if skies and model.has_keyword(Keyword::fly):
         policy.traverse_enemies = true
         policy.traverse_terrain = true
         policy.free_vertical_movement = true
         policy.exclude_titanic = false
+        policy.exclude_monster_vehicle = false
     faction_finish_movement_policy(kind, policy)
     return policy
 

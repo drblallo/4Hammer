@@ -16,7 +16,9 @@ fun model_is_hidden(Board board, Unit unit, Model model) -> Bool:
     if unit.history.last_ranged_attack_turn > 0 and unit.history.last_ranged_attack_turn >= board.turn_serial.value:
         return false
     for i in range(board.terrain_areas.size()):
-        if board.terrain_areas[i].dense and board.model_in_terrain_area(model, i):
+        # 13.09 as updated: light and dense areas both hide a model.
+        # https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Hidden-13.09
+        if (board.terrain_areas[i].dense or board.terrain_areas[i].light) and board.model_in_terrain_area(model, i):
             return true
     return false
 
@@ -101,8 +103,14 @@ fun unit_has_benefit_of_cover(Board board, Model observer, Unit target) -> Bool:
 # Ignores Cover is a presence-only ability (p.82), with no numeric parameter.
 # Legacy parameter lookups cannot detect parameterless weapon rules. Check
 # intrinsic, unit-granted and attack-granted rules without inventing a value.
+# The updated 24.18 gives it no effect against a unit with Stealth.
+# https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Core-Abilities
 fun attack_ignores_cover(Board board, AttackSequenceInfo info) -> Bool:
-    return info.has_weapon_rule(board, WeaponRuleKind::ignore_cover)
+    return info.has_weapon_rule(board, WeaponRuleKind::ignore_cover) and !unit_has_stealth(board, info.target_unit_id)
+
+# 24.33 (p.85): Stealth needs every living model of the target to have it.
+fun unit_has_stealth(Board board, UnitID target) -> Bool:
+    return target.get() < board.units.size() and board[target].all_have_ability(AbilityKind::stealth)
 
 # Cover worsens ranged BS by one (p.50), not saves or hit-roll modifiers.
 # Torrent/no-hit-roll and melee skill remain unchanged; Ignores Cover cancels

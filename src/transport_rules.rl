@@ -144,7 +144,7 @@ fun find_passenger_carrier(Board board, EntityIdentity identity) -> CarrierLocat
 
 # The explicit predicate supports search and final setup with the same kernel
 # (18.04–18.05 p.65), without using stale passenger-bank coordinates.
-fun transport_model_position_valid(Board board, Unit candidate, Int member, Model carrier, DisembarkMode mode, Int ignored_slot, Int placed) -> Bool:
+fun transport_model_position_valid(Board board, Unit candidate, Int member, Model carrier, DisembarkMode mode, Int ignored_slot, Int placed, Bool engaged) -> Bool:
     ref passenger = candidate[member]
     let inches = 3
     if mode == DisembarkMode::combat or mode == DisembarkMode::emergency:
@@ -160,6 +160,8 @@ fun transport_model_position_valid(Board board, Unit candidate, Int member, Mode
                 if model_bases_overlap(passenger, board[other_unit][other_model]):
                     return false
                 if board[other_unit].owned_by_player1 != candidate.owned_by_player1 and board[other_unit][other_model].is_alive() and passenger.is_engaged_with(board[other_unit][other_model]):
+                    if engaged:
+                        continue
                     if !(mode == DisembarkMode::combat):
                         return false
                     if !carrier.is_engaged_with(board[other_unit][other_model]):
@@ -175,12 +177,12 @@ fun transport_model_position_valid(Board board, Unit candidate, Int member, Mode
 # General coherence and each model's setup constraints are checked only on
 # complete formations (pp.14/65). Rapid copies the carrier's actual ingress
 # restrictions, never the passenger's own Deep Strike permission.
-fun transport_setup_valid(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot) -> Bool:
+fun transport_setup_valid(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Bool engaged) -> Bool:
     if !location.found or location.reserve or candidate.empty() or !candidate.is_coherent():
         return false
     ref carrier = board[location.unit][location.model]
     for passenger_index in range(candidate.models.size()):
-        if !transport_model_position_valid(board, candidate, passenger_index, carrier, mode, ignored_slot, candidate.models.size()):
+        if !transport_model_position_valid(board, candidate, passenger_index, carrier, mode, ignored_slot, candidate.models.size(), engaged):
             return false
     if mode == DisembarkMode::rapid and board[location.unit].history.ingress_turn == board.turn_serial.value + 1:
         if !separated_from_enemies(board, candidate, ignored_slot, 8):
@@ -191,13 +193,17 @@ fun transport_setup_valid(Board board, Unit candidate, CarrierLocation location,
                     return false
     return true
 
+# Every disembark but an emergency one must end unengaged by the mode's rules.
+fun transport_setup_valid(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot) -> Bool:
+    return transport_setup_valid(board, candidate, location, mode, ignored_slot, false)
+
 # Exact finite grid search tests existence, so Tactical is not falsely denied
 # because one rectangular preset fails (18.04 p.65). This ordinary function
 # recursion does not create recursive action frames. Same-size models may be
 # ordered lexically because their placement permissions are identical here.
-fun search_transport_setup(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Int depth) -> Bool:
+fun search_transport_setup(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Int depth, Bool engaged) -> Bool:
     if depth == candidate.models.size():
-        return transport_setup_valid(board, candidate, location, mode, ignored_slot)
+        return transport_setup_valid(board, candidate, location, mode, ignored_slot, engaged)
     ref carrier = board[location.unit][location.model]
     let old_position = candidate[depth].position
     let old_elevation = candidate[depth].geometry.elevation
@@ -231,12 +237,16 @@ fun search_transport_setup(Board board, Unit candidate, CarrierLocation location
                     if grid_y * BOARD_WIDTH + grid_x <= candidate[depth - 1].position.y.value * BOARD_WIDTH + candidate[depth - 1].position.x.value:
                         continue
                 candidate[depth].position = make_board_position(grid_x, grid_y)
-                if transport_model_position_valid(board, candidate, depth, carrier, mode, ignored_slot, depth) and search_transport_setup(board, candidate, location, mode, ignored_slot, depth + 1):
+                if transport_model_position_valid(board, candidate, depth, carrier, mode, ignored_slot, depth, engaged) and search_transport_setup(board, candidate, location, mode, ignored_slot, depth + 1, engaged):
                     result = true
     if !result:
         candidate[depth].position = old_position
         candidate[depth].geometry.elevation = old_elevation
     return result
+
+# Unengaged search used by every mode but the emergency fallback (18.04 p.65).
+fun search_transport_setup(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Int depth) -> Bool:
+    return search_transport_setup(board, candidate, location, mode, ignored_slot, depth, false)
 
 # Owning candidate staging has one exit for sanitizer-safe cleanup. All
 # arithmetic is temporary; persisted positions stay bounded quads (p.65).
@@ -372,15 +382,15 @@ fun all_models_selected(Unit unit, Bool[MAX_UNIT_MODELS] selected) -> Bool:
 fun disembark_model_input_valid(Board board, Unit unit, CarrierLocation carrier, DisembarkMode mode, Int ignored, ModelID model, BoardPosition point) -> Bool:
     let candidate = unit
     candidate[model].position = point
-    let valid = transport_model_position_valid(board, candidate, model.get(), board[carrier.unit][carrier.model], mode, ignored, 0)
+    let valid = transport_model_position_valid(board, candidate, model.get(), board[carrier.unit][carrier.model], mode, ignored, 0, false)
     return valid
 
 # Emergency placement must keep every model that can be set up. Search the
 # largest coherent subset when the whole unit cannot fit, so a bad preset or
 # model order cannot destroy an otherwise placeable unit (18.05 p.65).
-fun search_emergency_subset(Board board, Unit original, Unit candidate, CarrierLocation carrier, Int ignored, Int desired, Int next, Int selected) -> Bool:
+fun search_emergency_subset(Board board, Unit original, Unit candidate, CarrierLocation carrier, Int ignored, Int desired, Int next, Int selected, Bool engaged) -> Bool:
     if selected == desired:
-        return search_transport_setup(board, candidate, carrier, DisembarkMode::emergency, ignored, 0)
+        return search_transport_setup(board, candidate, carrier, DisembarkMode::emergency, ignored, 0, engaged)
     if original.models.size() - next < desired - selected:
         return false
     let result = false
@@ -388,11 +398,21 @@ fun search_emergency_subset(Board board, Unit original, Unit candidate, CarrierL
     while original_index < original.models.size() and !result:
         candidate.models.append(original[original_index])
         candidate.models.back().off_battlefield = false
-        result = search_emergency_subset(board, original, candidate, carrier, ignored, desired, original_index + 1, selected + 1)
+        result = search_emergency_subset(board, original, candidate, carrier, ignored, desired, original_index + 1, selected + 1, engaged)
         if !result:
             candidate.models.pop()
         original_index = original_index + 1
     return result
+
+# Emergency setup prefers places outside every enemy's engagement range
+# (3.04 p.13; 18.05 as updated).
+fun model_engaged_with_enemies(Board board, Unit candidate, Int member) -> Bool:
+    for other_unit in range(board.units.size()):
+        if !board[other_unit].off_battlefield and board[other_unit].owned_by_player1 != candidate.owned_by_player1:
+            for other_model in range(board[other_unit].models.size()):
+                if board[other_unit][other_model].is_alive() and candidate[member].is_engaged_with(board[other_unit][other_model]):
+                    return true
+    return false
 
 # The closest possible endpoint is evaluated with other final bases fixed,
 # matching the existing quad movement convention (18.05 p.65). Repeated strict
@@ -403,6 +423,7 @@ fun move_emergency_models_closer(Board board, Unit candidate, CarrierLocation ca
         improved = false
         for emergency_model in range(candidate.models.size()):
             let closest = candidate[emergency_model].distance(board[carrier.unit][carrier.model])
+            let engaged = model_engaged_with_enemies(board, candidate, emergency_model)
             let best = candidate[emergency_model].position
             let best_elevation = candidate[emergency_model].geometry.elevation
             for surface in range(board.terrain_geometry.size() + 1):
@@ -418,8 +439,12 @@ fun move_emergency_models_closer(Board board, Unit candidate, CarrierLocation ca
                             continue
                         candidate[emergency_model].position = make_board_position(close_x, close_y)
                         let distance = candidate[emergency_model].distance(board[carrier.unit][carrier.model])
-                        if distance < closest and transport_setup_valid(board, candidate, carrier, DisembarkMode::emergency, ignored):
+                        # An unengaged place beats any engaged one, then the
+                        # nearest wins; other models may still be engaged.
+                        let now_engaged = model_engaged_with_enemies(board, candidate, emergency_model)
+                        if ((engaged and !now_engaged) or (engaged == now_engaged and distance < closest)) and transport_setup_valid(board, candidate, carrier, DisembarkMode::emergency, ignored, true):
                             closest = distance
+                            engaged = now_engaged
                             best = candidate[emergency_model].position
                             best_elevation = candidate[emergency_model].geometry.elevation
                             improved = true
@@ -436,7 +461,13 @@ fun arrange_emergency_survivors(Board board, Unit original, Unit candidate, Carr
     let found = false
     while desired > 0 and !found:
         candidate.models.clear()
-        found = search_emergency_subset(board, original, candidate, carrier, ignored, desired, 0, 0)
+        found = search_emergency_subset(board, original, candidate, carrier, ignored, desired, 0, 0, false)
+        # 18.05 as updated: a model that cannot stay unengaged is set up
+        # engaged rather than destroyed.
+        # https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Transports
+        if !found:
+            candidate.models.clear()
+            found = search_emergency_subset(board, original, candidate, carrier, ignored, desired, 0, 0, true)
         if !found:
             desired = desired - 1
     if !found:
