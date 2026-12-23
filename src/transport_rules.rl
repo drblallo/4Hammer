@@ -197,56 +197,96 @@ fun transport_setup_valid(Board board, Unit candidate, CarrierLocation location,
 fun transport_setup_valid(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot) -> Bool:
     return transport_setup_valid(board, candidate, location, mode, ignored_slot, false)
 
-# Exact finite grid search tests existence, so Tactical is not falsely denied
-# because one rectangular preset fails (18.04 p.65). This ordinary function
-# recursion does not create recursive action frames. Same-size models may be
-# ordered lexically because their placement permissions are identical here.
-fun search_transport_setup(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Int depth, Bool engaged) -> Bool:
-    if depth == candidate.models.size():
-        return transport_setup_valid(board, candidate, location, mode, ignored_slot, engaged)
+# How many squares one search for a setup can try. Packing the bases of a unit
+# around a transport takes exponential time in the crowded cases, and this is
+# asked each time that the legal choices are listed.
+const SETUP_SEARCH_LIMIT = 50000
+
+# A place that a base of this size can take, whatever the rest of its unit does.
+cls SetupSquare:
+    BoardPosition position
+    Int elevation
+    Float base_radius
+
+# The places of every size of base of the unit, lowest and first ones first.
+fun setup_squares(Board board, Unit unit, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Bool engaged) -> Vector<SetupSquare>:
+    let squares : Vector<SetupSquare>
     ref carrier = board[location.unit][location.model]
-    let old_position = candidate[depth].position
-    let old_elevation = candidate[depth].geometry.elevation
-    let result = false
     let radius = 6
     if mode == DisembarkMode::rapid or mode == DisembarkMode::tactical or mode == DisembarkMode::assault or mode == DisembarkMode::shock:
         radius = 3
     let reach = radius + int(carrier.base_radius_micrometres() / float(MICROMETRES_PER_INCH)) + 1
-    for height in range(board.terrain_geometry.size() + 1):
-        if result:
-            break
-        let elevation = 0
-        if height > 0:
-            elevation = board.terrain_geometry[height - 1].upper.z.value
-        if abs(elevation - carrier.geometry.elevation.value) > radius:
+    let candidate = unit
+    for member in range(candidate.models.size()):
+        let listed = false
+        for earlier in range(member):
+            listed = listed or candidate[earlier].base_radius_micrometres() == candidate[member].base_radius_micrometres()
+        if listed:
             continue
-        candidate[depth].geometry.elevation = elevation
-        for grid_y in range(min(BOARD_HEIGHT, carrier.position.y.value + reach + 1)):
-            if grid_y < max(1, carrier.position.y.value - reach):
+        for height in range(board.terrain_geometry.size() + 1):
+            let elevation = 0
+            if height > 0:
+                elevation = board.terrain_geometry[height - 1].upper.z.value
+            if abs(elevation - carrier.geometry.elevation.value) > radius:
                 continue
-            if result:
-                break
-            for grid_x in range(min(BOARD_WIDTH, carrier.position.x.value + reach + 1)):
-                if grid_x < max(1, carrier.position.x.value - reach):
+            candidate[member].geometry.elevation = elevation
+            for grid_y in range(min(BOARD_HEIGHT, carrier.position.y.value + reach + 1)):
+                if grid_y < max(1, carrier.position.y.value - reach):
                     continue
-                if result:
-                    break
-                # Equal footprints have identical spatial constraints; avoid
-                # equivalent permutations without restricting heterogeneous bases.
-                if depth > 0 and candidate[depth].base_radius_micrometres() == candidate[depth - 1].base_radius_micrometres() and candidate[depth].geometry.elevation == candidate[depth - 1].geometry.elevation:
-                    if grid_y * BOARD_WIDTH + grid_x <= candidate[depth - 1].position.y.value * BOARD_WIDTH + candidate[depth - 1].position.x.value:
+                for grid_x in range(min(BOARD_WIDTH, carrier.position.x.value + reach + 1)):
+                    if grid_x < max(1, carrier.position.x.value - reach):
                         continue
-                candidate[depth].position = make_board_position(grid_x, grid_y)
-                if transport_model_position_valid(board, candidate, depth, carrier, mode, ignored_slot, depth, engaged) and search_transport_setup(board, candidate, location, mode, ignored_slot, depth + 1, engaged):
-                    result = true
-    if !result:
-        candidate[depth].position = old_position
-        candidate[depth].geometry.elevation = old_elevation
-    return result
+                    candidate[member].position = make_board_position(grid_x, grid_y)
+                    if transport_model_position_valid(board, candidate, member, carrier, mode, ignored_slot, 0, engaged):
+                        let square : SetupSquare
+                        square.position = candidate[member].position
+                        square.elevation = elevation
+                        square.base_radius = candidate[member].base_radius_micrometres()
+                        squares.append(square)
+    return squares
+
+# Searches the grid for a setup of the whole unit, so that Tactical is not
+# denied because one rectangular preset fails (18.04 p.65). It gives up, as if
+# there were no room, when the steps left reach zero. Models of the same size
+# are interchangeable, so they are placed in the order of the squares.
+fun search_setup_squares(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Bool engaged, Vector<SetupSquare> squares, Int depth, Int first, Int steps) -> Bool:
+    if depth == candidate.models.size():
+        # the whole check costs much more than a square
+        steps = steps - 100
+        return transport_setup_valid(board, candidate, location, mode, ignored_slot, engaged)
+    let old_position = candidate[depth].position
+    let old_elevation = candidate[depth].geometry.elevation
+    let radius = candidate[depth].base_radius_micrometres()
+    let next = 0
+    if depth > 0 and radius == candidate[depth - 1].base_radius_micrometres():
+        next = first
+    while next < squares.size() and steps > 0:
+        steps = steps - 1
+        let index = next
+        next = next + 1
+        if squares[index].base_radius != radius:
+            continue
+        candidate[depth].position = squares[index].position
+        candidate[depth].geometry.elevation = squares[index].elevation
+        let free = true
+        for placed in range(depth):
+            if free and model_bases_overlap(candidate[depth], candidate[placed]):
+                free = false
+        if free and search_setup_squares(board, candidate, location, mode, ignored_slot, engaged, squares, depth + 1, next, steps):
+            return true
+    candidate[depth].position = old_position
+    candidate[depth].geometry.elevation = old_elevation
+    return false
+
+fun search_transport_setup(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Bool engaged) -> Bool:
+    let squares = setup_squares(board, candidate, location, mode, ignored_slot, engaged)
+    let steps = SETUP_SEARCH_LIMIT
+    let found = search_setup_squares(board, candidate, location, mode, ignored_slot, engaged, squares, 0, 0, steps)
+    return found
 
 # Unengaged search used by every mode but the emergency fallback (18.04 p.65).
-fun search_transport_setup(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot, Int depth) -> Bool:
-    return search_transport_setup(board, candidate, location, mode, ignored_slot, depth, false)
+fun search_transport_setup(Board board, Unit candidate, CarrierLocation location, DisembarkMode mode, Int ignored_slot) -> Bool:
+    return search_transport_setup(board, candidate, location, mode, ignored_slot, false)
 
 # Owning candidate staging has one exit for sanitizer-safe cleanup. All
 # arithmetic is temporary; persisted positions stay bounded quads (p.65).
@@ -255,7 +295,7 @@ fun transport_has_setup(Board board, Unit passenger, CarrierLocation carrier, Di
     mark_unit_offboard(candidate, false)
     let result = false
     if carrier.found and !carrier.reserve:
-        result = search_transport_setup(board, candidate, carrier, mode, ignored_slot, 0)
+        result = search_transport_setup(board, candidate, carrier, mode, ignored_slot)
     return result
 
 # Same-phase embark and carrier Advance/Fall Back prohibit ordinary exit;
@@ -390,18 +430,19 @@ fun disembark_model_input_valid(Board board, Unit unit, CarrierLocation carrier,
 
 # Emergency placement must keep every model that can be set up. Search the
 # largest coherent subset when the whole unit cannot fit, so a bad preset or
-# model order cannot destroy an otherwise placeable unit (18.05 p.65).
-fun search_emergency_subset(Board board, Unit original, Unit candidate, CarrierLocation carrier, Int ignored, Int desired, Int next, Int selected, Bool engaged) -> Bool:
+# model order cannot destroy an otherwise placeable unit (18.05 p.65). The
+# subsets of one size share the steps, since there can be millions of them.
+fun search_emergency_subset(Board board, Unit original, Unit candidate, CarrierLocation carrier, Int ignored, Int desired, Int next, Int selected, Bool engaged, Vector<SetupSquare> squares, Int steps) -> Bool:
     if selected == desired:
-        return search_transport_setup(board, candidate, carrier, DisembarkMode::emergency, ignored, 0, engaged)
+        return search_setup_squares(board, candidate, carrier, DisembarkMode::emergency, ignored, engaged, squares, 0, 0, steps)
     if original.models.size() - next < desired - selected:
         return false
     let result = false
     let original_index = next
-    while original_index < original.models.size() and !result:
+    while original_index < original.models.size() and !result and steps > 0:
         candidate.models.append(original[original_index])
         candidate.models.back().off_battlefield = false
-        result = search_emergency_subset(board, original, candidate, carrier, ignored, desired, original_index + 1, selected + 1, engaged)
+        result = search_emergency_subset(board, original, candidate, carrier, ignored, desired, original_index + 1, selected + 1, engaged, squares, steps)
         if !result:
             candidate.models.pop()
         original_index = original_index + 1
@@ -460,17 +501,21 @@ fun move_emergency_models_closer(Board board, Unit candidate, CarrierLocation ca
 fun arrange_emergency_survivors(Board board, Unit original, Unit candidate, CarrierLocation carrier, Int ignored):
     candidate = original
     mark_unit_offboard(candidate, false)
+    let squares = setup_squares(board, candidate, carrier, DisembarkMode::emergency, ignored, false)
+    let engaged_squares = setup_squares(board, candidate, carrier, DisembarkMode::emergency, ignored, true)
     let desired = original.models.size()
     let found = false
     while desired > 0 and !found:
         candidate.models.clear()
-        found = search_emergency_subset(board, original, candidate, carrier, ignored, desired, 0, 0, false)
+        let steps = SETUP_SEARCH_LIMIT
+        found = search_emergency_subset(board, original, candidate, carrier, ignored, desired, 0, 0, false, squares, steps)
         # 18.05 as updated: a model that cannot stay unengaged is set up
         # engaged rather than destroyed.
         # https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Transports
         if !found:
             candidate.models.clear()
-            found = search_emergency_subset(board, original, candidate, carrier, ignored, desired, 0, 0, true)
+            steps = SETUP_SEARCH_LIMIT
+            found = search_emergency_subset(board, original, candidate, carrier, ignored, desired, 0, 0, true, engaged_squares, steps)
         if !found:
             desired = desired - 1
     if !found:

@@ -2450,7 +2450,7 @@ act disembark(ctx Board board, frm UnitID passenger_bank, frm Bool reactive) -> 
             act use_legal_disembark_setup() {transport_has_setup(board, board[passenger_slot], carrier_location, mode, passenger_slot.get())}
                 candidate = board[passenger_slot]
                 mark_unit_offboard(candidate, false)
-                assert(search_transport_setup(board, candidate, carrier_location, mode, passenger_slot.get(), 0), "validated setup search failed")
+                assert(search_transport_setup(board, candidate, carrier_location, mode, passenger_slot.get()), "validated setup search failed")
                 complete = true
             act disembark_at(BoardPosition position) {transport_preset_valid(board, board[passenger_slot], carrier_location, mode, passenger_slot.get(), position)}
                 candidate = board[passenger_slot]

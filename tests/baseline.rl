@@ -6694,6 +6694,24 @@ fun test_transport16_mode_priority_and_exact_grid_search() -> Bool:
     record_move(board, unit_id(0), MovementKind::normal)
     return required_disembark_mode(board, board.embarked_units[0], carrier) == DisembarkMode::rapid and transport_has_setup(board, board.embarked_units[0], carrier, DisembarkMode::rapid, -1)
 
+# More models than the 3 inches around the transport can hold must be told
+# apart in a moment, not after trying every arrangement of them.
+fun test_transport16_crowded_setup_is_refused_quickly() -> Bool:
+    let board = transport16_fixture()
+    embark_battlefield_unit(board, unit_id(1), unit_id(0), damage_test_model(0))
+    board.begin_phase(BattlePhase::movement)
+    let carrier = find_passenger_carrier(board, board.embarked_units[0].embarked_transport)
+    let squad = board.embarked_units[0]
+    while squad.models.size() < 6:
+        let another = squad[0]
+        squad.models.append(another)
+    if !(required_disembark_mode(board, squad, carrier) == DisembarkMode::tactical):
+        return false
+    while squad.models.size() < 20:
+        let extra = squad[0]
+        squad.models.append(extra)
+    return required_disembark_mode(board, squad, carrier) == DisembarkMode::combat
+
 # p.65: Rapid copies actual carrier ingress restrictions, not passenger Deep Strike.
 fun test_transport16_rapid_inherits_carrier_ingress_rules() -> Bool:
     let board = transport16_fixture()
