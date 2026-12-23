@@ -52,53 +52,197 @@ fun shown_at(Unit unit, Int model) -> Pixel:
     at.x = at.x + before * step
     return at
 
+# ---- where names and mission markers fit
+#
+# They are placed one after the other, each at the first of some places around
+# its own that covers no base, dot of an objective, or text placed before it.
+# With no such place, it goes where it covers the least.
+
 # about the pixels of a letter of a name
-const LETTER = 8
-const NAME_HEIGHT = 15
+const LETTER = 6
+# half of the height of a name, and of the side of a marker
+const HALF_NAME = 8
+const HALF_MARKER = 10
+# how many times farther from the unit a name can go
+const NAME_RINGS = 6
 
-fun half_width(Unit unit) -> Int:
-    return unit_text(unit).size() * LETTER / 2
+# How bad it is to cover something. The wounds in the middle of a base matter
+# more than its border.
+const COVERS_BASE = 1
+const COVERS_DOT = 1
+const COVERS_TEXT = 4
+const COVERS_WOUNDS = 8
 
-# Above the middle of the models of a unit, and inside the table: a unit at
-# its upper edge has the name below.
-fun name_over(Unit unit) -> Pixel:
-    let left = BOARD_HEIGHT * SQUARE
-    let right = 0
-    let top = BOARD_WIDTH * SQUARE
-    let bottom = 0
-    for i in range(unit.models.size()):
-        if !unit.models[i].is_alive() or unit.models[i].off_battlefield:
-            continue
-        let at = shown_at(unit, i)
-        left = min(left, at.x)
-        right = max(right, at.x)
-        top = min(top, at.y - base_radius(unit.models[i]))
-        bottom = max(bottom, at.y + base_radius(unit.models[i]))
-    let half = half_width(unit)
-    let out : Pixel
-    out.x = max(half, min((left + right) / 2, BOARD_HEIGHT * SQUARE - half))
-    out.y = top - 13
-    if out.y < NAME_HEIGHT / 2:
-        out.y = bottom + 13
+# something on the table that a text can cover, a circle when round
+cls Obstacle:
+    Pixel at
+    Int half_width
+    Int half_height
+    Bool round
+    Int weight
+
+fun obstacle(Pixel at, Int half_width, Int half_height, Int weight) -> Obstacle:
+    let out : Obstacle
+    out.at = at
+    out.half_width = half_width
+    out.half_height = half_height
+    out.weight = weight
     return out
 
-# the name of a unit moves up while it covers that of an earlier one
-fun name_at(Game game, Int unit) -> Pixel { is_on_table(game, unit) }:
-    let names : Vector<Pixel>
-    for i in range(unit + 1):
-        ref shown = game.board.units[i]
-        let at = name_over(shown)
-        let j = 0
-        while j < i:
-            let apart = half_width(shown) + half_width(game.board.units[j])
-            let covers = is_on_table(game, i) and is_on_table(game, j) and abs(names[j].x - at.x) < apart and abs(names[j].y - at.y) < NAME_HEIGHT
-            if covers and at.y >= NAME_HEIGHT:
-                at.y = names[j].y - NAME_HEIGHT
-                j = 0
-            else:
-                j = j + 1
-        names.append(at)
-    return names[unit]
+fun round_obstacle(Pixel at, Int radius, Int weight) -> Obstacle:
+    let out = obstacle(at, radius, radius, weight)
+    out.round = true
+    return out
+
+# how bad it is to put a rectangle with its middle at a place, 0 when nothing
+# is covered
+fun cover_cost(Vector<Obstacle> obstacles, Pixel at, Int half_width, Int half_height) -> Int:
+    let cost = 0
+    for i in range(obstacles.size()):
+        ref other = obstacles[i]
+        let across = half_width + other.half_width - abs(other.at.x - at.x)
+        let down = half_height + other.half_height - abs(other.at.y - at.y)
+        if across <= 0 or down <= 0:
+            continue
+        if other.round:
+            # from the middle of the circle to the nearest point of the rectangle
+            let x = max(0, abs(other.at.x - at.x) - half_width)
+            let y = max(0, abs(other.at.y - at.y) - half_height)
+            if x * x + y * y >= other.half_width * other.half_width:
+                continue
+        cost = cost + other.weight * min(across, 2 * half_width) * min(down, 2 * half_height)
+    return cost
+
+fun is_inside(Pixel at, Int half_width, Int half_height) -> Bool:
+    if at.x < half_width or at.x > BOARD_HEIGHT * SQUARE - half_width:
+        return false
+    return at.y >= half_height and at.y <= BOARD_WIDTH * SQUARE - half_height
+
+# the bases with their wounds, and the dots of the objectives
+fun table_obstacles(Game game) -> Vector<Obstacle>:
+    let out : Vector<Obstacle>
+    for unit in range(game.board.units.size()):
+        for model in range(game.board.units[unit].models.size()):
+            if is_placed(game, unit, model):
+                let at = shown_at(game.board.units[unit], model)
+                out.append(round_obstacle(at, rim_radius(game.board.units[unit].models[model]), COVERS_BASE))
+                out.append(obstacle(at, 9, 7, COVERS_WOUNDS))
+    if game.board.placed_objectives.value > 0:
+        for i in range(game.board.objective_count()):
+            if game.board.objectives[i].terrain_objective:
+                out.append(round_obstacle(objective_at(game, i), 9, COVERS_DOT))
+    return out
+
+# the name of a unit on the table
+cls ShownName:
+    Pixel at
+    String text
+    Bool second
+    # whether it covers nothing
+    Bool free
+    # when it is not beside its unit, a line goes from it to the nearest model
+    Bool away
+    Pixel line_start
+    Pixel line_end
+
+# The places of a name, the best first: above the unit, below it, and beside
+# it, then the corners between them, and all of these farther away.
+fun name_places(Pixel first, Pixel last, Int half) -> Vector<Pixel>:
+    let out : Vector<Pixel>
+    let middle = max(half, min((first.x + last.x) / 2, BOARD_HEIGHT * SQUARE - half))
+    for ring in range(NAME_RINGS):
+        let gap = 5 + ring * (2 * HALF_NAME)
+        for place in range(8):
+            let at : Pixel
+            at.x = middle
+            at.y = (first.y + last.y) / 2
+            if place == 0 or place == 4 or place == 5:
+                at.y = first.y - gap - HALF_NAME
+            if place == 1 or place == 6 or place == 7:
+                at.y = last.y + gap + HALF_NAME
+            if place == 2 or place == 4 or place == 6:
+                at.x = last.x + gap + half
+            if place == 3 or place == 5 or place == 7:
+                at.x = first.x - gap - half
+            if is_inside(at, half, HALF_NAME):
+                out.append(at)
+    return out
+
+# the name of a unit, that is then an obstacle for the later ones
+fun place_name(Vector<Obstacle> obstacles, Unit unit) -> ShownName:
+    # the corners of a rectangle around the models
+    let first : Pixel
+    first.x = BOARD_HEIGHT * SQUARE
+    first.y = BOARD_WIDTH * SQUARE
+    let last : Pixel
+    for i in range(unit.models.size()):
+        if unit.models[i].is_alive() and !unit.models[i].off_battlefield:
+            let at = shown_at(unit, i)
+            let radius = rim_radius(unit.models[i])
+            first.x = min(first.x, at.x - radius)
+            first.y = min(first.y, at.y - radius)
+            last.x = max(last.x, at.x + radius)
+            last.y = max(last.y, at.y + radius)
+    let out : ShownName
+    out.text = unit_text(unit)
+    out.second = unit.owned_by_player1
+    let half = out.text.size() * LETTER / 2
+    let places = name_places(first, last, half)
+    let best = -1
+    for i in range(places.size()):
+        if best == 0:
+            continue
+        let cost = cover_cost(obstacles, places[i], half, HALF_NAME)
+        if best == -1 or cost < best:
+            best = cost
+            out.at = places[i]
+    out.free = best == 0
+    obstacles.append(obstacle(out.at, half, HALF_NAME, COVERS_TEXT))
+    # farther than the first places around the unit
+    let left = max(first.x - out.at.x - half, out.at.x - half - last.x)
+    let above = max(first.y - out.at.y - HALF_NAME, out.at.y - HALF_NAME - last.y)
+    out.away = max(left, above) > 5
+    let nearest = -1
+    for i in range(unit.models.size()):
+        if unit.models[i].is_alive() and !unit.models[i].off_battlefield:
+            let at = shown_at(unit, i)
+            let edge : Pixel
+            edge.x = max(out.at.x - half, min(at.x, out.at.x + half))
+            edge.y = max(out.at.y - HALF_NAME, min(at.y, out.at.y + HALF_NAME))
+            let distance = (at.x - edge.x) * (at.x - edge.x) + (at.y - edge.y) * (at.y - edge.y)
+            if nearest == -1 or distance < nearest:
+                nearest = distance
+                out.line_start = edge
+                out.line_end = at
+    return out
+
+# one for each unit on the table, around the mission markers
+fun names(Game game) -> Vector<ShownName>:
+    let obstacles = table_obstacles(game)
+    place_markers(obstacles, game)
+    let out : Vector<ShownName>
+    for unit in range(game.board.units.size()):
+        if is_on_table(game, unit):
+            out.append(place_name(obstacles, game.board.units[unit]))
+    return out
+
+fun name_at(Game game, Int shown) -> Pixel:
+    return names(game)[shown].at
+
+fun is_of_second_name(ShownName name) -> Bool:
+    return name.second
+
+fun line_corner(Game game, Int shown) -> Pixel:
+    return corner(game, 0)
+
+# a triangle as thin as a line, or nothing
+fun name_line(ShownName name) -> Vector<Pixel>:
+    let out : Vector<Pixel>
+    if name.away:
+        out.append(name.line_start)
+        out.append(name.line_end)
+        out.append(name.line_end)
+    return out
 
 # the units are drawn from the corner of the table, where their models are
 fun corner(Game game, Int unit) -> Pixel:
@@ -877,8 +1021,40 @@ fun markers(Game game) -> Vector<Marker>:
                 out.append(marker(area_spot(game, i), bool(player), 1))
     return out
 
+# The markers beside the bases that stand on their places. Each is then an
+# obstacle for what is placed later.
+fun place_markers(Vector<Obstacle> obstacles, Game game) -> Vector<Marker>:
+    let out = markers(game)
+    for i in range(out.size()):
+        let home = out[i].at
+        let best = -1
+        for ring in range(6):
+            for place in range(8):
+                # around the home of the marker, below it first
+                let at = home
+                if place == 0 or place == 4 or place == 5:
+                    at.y = home.y + ring * 10
+                if place == 1 or place == 6 or place == 7:
+                    at.y = home.y - ring * 10
+                if place == 2 or place == 4 or place == 6:
+                    at.x = home.x + ring * 10
+                if place == 3 or place == 5 or place == 7:
+                    at.x = home.x - ring * 10
+                if best == 0 or !is_inside(at, HALF_MARKER, HALF_MARKER):
+                    continue
+                let cost = cover_cost(obstacles, at, HALF_MARKER, HALF_MARKER)
+                if best == -1 or cost < best:
+                    best = cost
+                    out[i].at = at
+        obstacles.append(obstacle(out[i].at, HALF_MARKER, HALF_MARKER, COVERS_TEXT))
+    return out
+
+fun shown_markers(Game game) -> Vector<Marker>:
+    let obstacles = table_obstacles(game)
+    return place_markers(obstacles, game)
+
 fun marker_at(Game game, Int shown) -> Pixel:
-    return markers(game)[shown].at
+    return shown_markers(game)[shown].at
 
 fun is_of_second_marker(Marker marker) -> Bool:
     return marker.second
@@ -999,9 +1175,15 @@ using HaloMark = Layers<
     When<can_be_target, Disc<halo_radius, Circle{width: 2, color: Rgb{r: 255, g: 190, b: 70}}, Unseen>>
 >
 
-using UnitName = When<is_second_player,
-    Style<Sizes{font: 15, weight: bold, color: Rgb{r: 255, g: 176, b: 172}}, Computed<unit_text, Small>>,
-    Style<Sizes{font: 15, weight: bold, color: Rgb{r: 168, g: 204, b: 255}}, Computed<unit_text, Small>>
+using UnitName = When<is_of_second_name,
+    Style<Sizes{font: 15, weight: bold, color: Rgb{r: 255, g: 176, b: 172}}, Field<"text", Small>>,
+    Style<Sizes{font: 15, weight: bold, color: Rgb{r: 168, g: 204, b: 255}}, Field<"text", Small>>
+>
+
+# from a name that is not beside its unit, under the bases
+using NameLine = When<is_of_second_name,
+    Polygon<name_line, Stroke{width: 2, color: Rgb{r: 200, g: 138, b: 136}}>,
+    Polygon<name_line, Stroke{width: 2, color: Rgb{r: 132, g: 160, b: 200}}>
 >
 
 using MarkerCount = Style<Sizes{font: 14, weight: bold, color: white}, Field<"count">>
@@ -1041,10 +1223,11 @@ using Table = Layers<
     on_square(GameMeleeWaypoint),
     on_square(GameDisembarkAt),
     on_square(GamePlaceDisembarkingModel),
+    Computed<names, PlacedAt<line_corner, StackAtPoint, NameLine>>,
     Computed<halos, PlacedAt<halo_at, StackAtPoint, HaloMark>>,
     Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Unmarked<Models>>>>,
-    Field<"board", Field<"units", PlacedAt<name_at, UnitName>>>,
-    Computed<markers, PlacedAt<marker_at, MarkerFace>>,
+    Computed<names, PlacedAt<name_at, UnitName>>,
+    Computed<shown_markers, PlacedAt<marker_at, MarkerFace>>,
     ActionSpotsAt<GameChooseArea, area_spot, PlaceMark>,
     ActionSpotsAt<GameChooseSite, objective_at, PlaceMark>,
     Computed<many_choices, Boxed<Area{padding: 24}, Wrap<910, Field<"list", List<ChoiceButton>>>>>

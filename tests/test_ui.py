@@ -170,6 +170,39 @@ def check_terrain(table):
     assert set.intersection(*places), "the terrain is not drawn where it is"
 
 
+def widgets(node, value):
+    """All that is drawn now, with the value that each shows."""
+    yield node, value
+    for child, part in getattr(node, "shown", ()):
+        yield from widgets(child, part)
+
+
+def crowded_names(table):
+    """The names of units that cover a base or another name, though the rules
+    of the interface found them a free place, and how many had none."""
+    # the outermost widget of each name; the lines to the units have no size
+    drawn = {}
+    for node, value in widgets(table.root, table.state.state):
+        if hasattr(value, "line_start") and node.rect.width:
+            drawn.setdefault(id(value), (value, node.rect))
+    names = list(drawn.values())
+    bases = [node.rect for node in table.ctx.targets if len(node.indices) == 2 and node.rect.width == node.rect.height]
+    assert bases or not names, "no base was found"
+    problems = []
+    for name, rect in names:
+        # the space over and under the letters is not seen
+        seen = rect.inflate(-2, 13 - rect.height)
+        for base in bases:
+            x = max(seen.left, min(base.centerx, seen.right)) - base.centerx
+            y = max(seen.top, min(base.centery, seen.bottom)) - base.centery
+            if name.free and x * x + y * y < (base.width // 2 - 1) ** 2:
+                problems.append(f"the name {as_text(name.text)} covers a base")
+        for other, place in names:
+            if other is not name and name.free and other.free and seen.colliderect(place.inflate(-2, 13 - place.height)):
+                problems.append(f"the name {as_text(name.text)} covers {as_text(other.text)}")
+    return problems, len(names), sum(not name.free for name, _ in names)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--games", type=int, default=2)
@@ -190,6 +223,7 @@ def main():
     check_table(module)
     pygame.font.init()
     made, checked, failures = Counter(), Counter(), []
+    named = unplaced = 0
     if options.program:
         game = Program(options.program)
     else:
@@ -206,6 +240,9 @@ def main():
                 if not seen_terrain and table.state.state.board.terrain_areas.size():
                     check_terrain(table)
                     seen_terrain = True
+                problems, count, crowded = crowded_names(table)
+                failures += problems
+                named, unplaced = named + count, unplaced + crowded
                 kinds = frozenset(str(a).split()[0] for a in table.state.legal_actions)
                 if checked[kinds] < CHECKS:
                     checked[kinds] += 1
@@ -217,6 +254,8 @@ def main():
             print(f"game {seed}: finished, score {score[0]} - {score[1]}", flush=True)
     print(f"{sum(made.values())} clicks on {len(made)} labels, {sum(checked.values())} decisions checked")
     print("  " + ", ".join(sorted(made)))
+    print(f"{named} names of units drawn, {unplaced} without a free place")
+    assert named, "no name of a unit was found"
     for failure in sorted(set(failures)):
         print("FAIL:", failure)
     sys.exit(1 if failures else 0)

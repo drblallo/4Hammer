@@ -2188,3 +2188,20 @@ of seeds 1 to 3. The frame audit passes 175 actions and 71 slots, and the
 boundary audit has no errors.
 
 Not run for this batch: the gym check and the sanitized fuzzer.
+
+## Names of units that cover nothing —2026-12-23
+
+Done: the interface puts the name of each unit, and each operation marker, at
+the first free place around its own: one that covers no base, no dot of an
+objective, and no name or marker placed before it. A name that is not beside
+its unit has a line to it. Without a free place it goes where it covers the
+least, and the wounds on a base count most. `names` and `place_markers` in
+`src/game_ui.rl` do this; the rules did not change.
+
+`tests/test_ui.py` checks after every click that no name with a free place
+covers a base or another name.
+
+Evidence: `tests/test_ui.py` finished the games of seeds 1 to 3 without a
+failure, and drew 64,786 names, all with a free place. The browser page was
+built and shows the same. The rule tests were not run again, since only the
+interface changed.
