@@ -189,7 +189,7 @@ fun transport_setup_valid(Board board, Unit candidate, CarrierLocation location,
             return false
         if !board[location.unit].history.ingress_used_deep_strike:
             for ingress_model in range(candidate.models.size()):
-                if !model_in_edge_strip(candidate[ingress_model]) or (board.current_round < 2 and model_distance_to_home_zone(candidate[ingress_model], !candidate.owned_by_player1) == 0.0):
+                if !model_in_edge_strip(candidate[ingress_model]) or (board.current_round < 2 and board.distance_to_zone(candidate[ingress_model], !candidate.owned_by_player1) == 0.0):
                     return false
     return true
 
@@ -562,7 +562,7 @@ fun transport_scouts_distance(Board board, Unit unit) -> Int:
     let own_distance = scouts_distance(unit)
     if own_distance > 0:
         return own_distance
-    if !unit.has_keyword(Keyword::dedicated_transport) or !unit_in_home_zone(unit, unit.owned_by_player1):
+    if !unit.has_keyword(Keyword::dedicated_transport) or !unit_in_home_zone(board, unit, unit.owned_by_player1):
         return 0
     let shared = 0
     let found_passenger = false

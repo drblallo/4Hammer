@@ -130,7 +130,7 @@ fun melee_objective_distance(Board board, Model model, Int objective) -> Float:
     if definition.terrain_objective:
         if definition.area_id.value >= board.terrain_areas.size():
             return 1000000000.0
-        return movement_float_max(0.0, sqrt(point_area_distance_squared(float(point.x.value), float(point.y.value), board.terrain_areas[definition.area_id.value])) - model.base_radius_micrometres()) / float(MICROMETRES_PER_INCH)
+        return movement_float_max(0.0, sqrt(board.area_distance_squared(model, definition.area_id.value)) - model.base_radius_micrometres()) / float(MICROMETRES_PER_INCH)
     let dx = float((model.position.x.value - definition.position.x.value) * MICROMETRES_PER_INCH)
     let dy = float((model.position.y.value - definition.position.y.value) * MICROMETRES_PER_INCH)
     let horizontal = movement_float_max(0.0, sqrt(dx * dx + dy * dy) - model.base_radius_micrometres() - 20000.0)
@@ -140,7 +140,7 @@ fun melee_objective_distance(Board board, Model model, Int objective) -> Float:
 # Objective consolidation is allowed only after mandatory enemy modes are
 # excluded and the chosen objective is within 3 inches of a live base (p.42).
 fun melee_objective_valid(Board board, Unit original, Int objective) -> Bool:
-    if objective < 0 or objective >= 4:
+    if objective < 0 or objective >= board.objective_count():
         return false
     for i in range(original.models.size()):
         if original[i].is_alive() and melee_objective_distance(board, original[i], objective) <= 3.0:
@@ -166,7 +166,7 @@ fun consolidation_mode_valid(Board board, Unit original, MeleeMoveKind kind) -> 
     if kind == MeleeMoveKind::pile_in or kind == MeleeMoveKind::ongoing or !faction_free_consolidation(original, kind == MeleeMoveKind::objective):
         return false
     if kind == MeleeMoveKind::objective:
-        for objective in range(4):
+        for objective in range(board.objective_count()):
             if melee_objective_valid(board, original, objective):
                 return true
         return false
@@ -291,14 +291,14 @@ fun melee_better_endpoint(Board board, Unit original, Unit candidate, UnitID sou
 # Borrowed candidate is restored by the owning caller; no owning early-return
 # staging can leak during repeated action legality checks (pp.38/42).
 fun melee_endpoint_search(Board board, Unit original, Unit candidate, UnitID source, ModelID model, MeleeMoveKind kind, Bool[MAX_UNIT_COUNT] targets, UnitID approach, Int objective) -> Bool:
-    let distances : Float[1320]
-    let potential : Bool[1320]
-    let visited : Bool[1320]
+    let distances : Float[BOARD_SQUARES]
+    let potential : Bool[BOARD_SQUARES]
+    let visited : Bool[BOARD_SQUARES]
     let any = false
     let start = original[model].geometry_position()
     let policy : MovementGeometryPolicy
     let limit = float(faction_melee_move_limit(board, original, kind != MeleeMoveKind::pile_in) * MICROMETRES_PER_INCH)
-    for i in range(1320):
+    for i in range(BOARD_SQUARES):
         distances[i] = 1000000000.0
         let position = make_board_position(i / BOARD_HEIGHT, i % BOARD_HEIGHT)
         let end = geometry_point(position.x.value * MICROMETRES_PER_INCH, position.y.value * MICROMETRES_PER_INCH, start.z.value)
@@ -313,10 +313,10 @@ fun melee_endpoint_search(Board board, Unit original, Unit candidate, UnitID sou
                     return true
     if !any:
         return false
-    for iteration in range(1320):
+    for iteration in range(BOARD_SQUARES):
         let next = -1
         let nearest = 1000000000.0
-        for i in range(1320):
+        for i in range(BOARD_SQUARES):
             if !visited[i] and distances[i] <= limit and distances[i] < nearest:
                 nearest = distances[i]
                 next = i
@@ -326,7 +326,7 @@ fun melee_endpoint_search(Board board, Unit original, Unit candidate, UnitID sou
         if potential[next]:
             return true
         let point = geometry_point((next / BOARD_HEIGHT) * MICROMETRES_PER_INCH, (next % BOARD_HEIGHT) * MICROMETRES_PER_INCH, start.z.value)
-        for i in range(1320):
+        for i in range(BOARD_SQUARES):
             if !visited[i]:
                 let end = geometry_point((i / BOARD_HEIGHT) * MICROMETRES_PER_INCH, (i % BOARD_HEIGHT) * MICROMETRES_PER_INCH, start.z.value)
                 let distance = nearest + horizontal_length(point, end)

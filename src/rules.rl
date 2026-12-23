@@ -1569,14 +1569,14 @@ act timing_oath_of_moment(ctx Board board) -> TimingOathOfMoment:
 act timing_objective_stratagem(ctx Board board) -> TimingObjectiveStratagem:
     board.current_state = CurrentStateDescription::use_duty_and_honour
     actions:
-        act use_duty_and_honour(frm BInt<0, 4> objective) {
+        act use_duty_and_honour(frm ObjectiveIndex objective) {
             board.players_faction[int(board.current_player)] == Faction::strike_force_octavius,
             board.get_objective_controller(objective.value) == int(board.current_player),
             board.can_use_strat(board.current_player, Stratagem::duty_and_honour)
         }
             board.commit_stratagem(board.current_player, Stratagem::duty_and_honour)
             board.grant_secured_objective(objective.value, board.current_player)
-        act use_pheromone_trail(frm BInt<0, 4> phero_objective) {
+        act use_pheromone_trail(frm ObjectiveIndex phero_objective) {
             board.players_faction[int(board.current_player)] == Faction::insidious_infiltrators,
             board.get_objective_controller(phero_objective.value) == int(board.current_player),
             board.can_use_strat(board.current_player, Stratagem::pheromone_trace)
@@ -1934,7 +1934,7 @@ act melee_move(ctx Board board, frm UnitID source, frm Bool consolidate, frm Boo
             board.current_decision_maker = original.owned_by_player1
             act choose_consolidation_mode(MeleeMoveKind mode) {consolidation_mode_valid(board, original, mode)}
             kind = mode
-    frm objective : BInt<0, 4>
+    frm objective : ObjectiveIndex
     frm targets : Bool[MAX_UNIT_COUNT]
     frm approaches : UnitID[MAX_UNIT_MODELS]
     frm selected : Bool[MAX_UNIT_MODELS]
@@ -1949,7 +1949,7 @@ act melee_move(ctx Board board, frm UnitID source, frm Bool consolidate, frm Boo
         actions:
             act cancel_melee_move()
                 finished = true
-            act choose_melee_objective(BInt<0, 4> objective_id) {melee_objective_valid(board, original, objective_id.value)}
+            act choose_melee_objective(ObjectiveIndex objective_id) {melee_objective_valid(board, original, objective_id.value)}
                 objective = objective_id
     else:
         if kind == MeleeMoveKind::ongoing or (kind == MeleeMoveKind::pile_in and board.is_in_melee(original)):
@@ -2660,9 +2660,7 @@ act attach_leaders(ctx Board board) -> AttachLeaderStep:
 fun deployment_position_valid(Board board, BoardPosition position, Bool current_player, Bool infiltrates) -> Bool:
     if infiltrates:
         return true
-    if current_player:
-        return position.y.value <= 5
-    return position.y.value >= BOARD_HEIGHT - 5
+    return depth_in_zone(board.deployment_map, current_player, inches(float(position.x.value)), inches(float(position.y.value))) >= 0.0
 
 # Friendly whole units may start inside an explicitly permitted transport
 # model in Declare Battle Formations (18.01 p.64), before reserve selection.
@@ -2752,7 +2750,7 @@ act resolve_scouts(ctx Board board) -> ResolveScouts:
             actions:
                 act finish_scouts()
                     finished = true
-                act select_scout_unit(frm UnitID scout) {scout.get() < board.units.size(), board[scout].owned_by_player1 == player, !board[scout].history.scouts_resolved, transport_scouts_distance(board, board[scout]) > 0, unit_in_home_zone(board[scout], player)}
+                act select_scout_unit(frm UnitID scout) {scout.get() < board.units.size(), board[scout].owned_by_player1 == player, !board[scout].history.scouts_resolved, transport_scouts_distance(board, board[scout]) > 0, unit_in_home_zone(board, board[scout], player)}
                     board[scout].pending_move_kind = MovementKind::scout
                     frm distance : StatModifier
                     distance = transport_scouts_distance(board, board[scout])

@@ -185,14 +185,14 @@ fun charge_better_endpoint_exists(Board board, Unit original, Unit candidate, Un
 # Borrowed staging avoids owning-copy cleanup in the graph's early returns;
 # caller restores its endpoint before continuing (pp.12/37).
 fun charge_endpoint_search(Board board, Unit original, Unit candidate, UnitID source, ModelID model, Bool[MAX_UNIT_COUNT] targets, Int maximum, Bool skies, Int goal) -> Bool:
-    let distances : Float[1320]
-    let possible : Bool[1320]
+    let distances : Float[BOARD_SQUARES]
+    let possible : Bool[BOARD_SQUARES]
     let any_possible = false
-    let visited : Bool[1320]
+    let visited : Bool[BOARD_SQUARES]
     let moving = original[model].geometry_position()
     let policy = charge_policy(original[model], skies)
     let limit = float(maximum * MICROMETRES_PER_INCH)
-    for i in range(1320):
+    for i in range(BOARD_SQUARES):
         distances[i] = 1000000000.0
         let position = make_board_position(i / BOARD_HEIGHT, i % BOARD_HEIGHT)
         let endpoint = geometry_point(position.x.value * MICROMETRES_PER_INCH, position.y.value * MICROMETRES_PER_INCH, moving.z.value)
@@ -208,10 +208,10 @@ fun charge_endpoint_search(Board board, Unit original, Unit candidate, UnitID so
         return false
     let origin = original[model].position.x.value * BOARD_HEIGHT + original[model].position.y.value
     distances[origin] = 0.0
-    for iteration in range(1320):
+    for iteration in range(BOARD_SQUARES):
         let next = -1
         let nearest = 1000000000.0
-        for i in range(1320):
+        for i in range(BOARD_SQUARES):
             if !visited[i] and distances[i] <= limit and distances[i] < nearest:
                 next = i
                 nearest = distances[i]
@@ -222,7 +222,7 @@ fun charge_endpoint_search(Board board, Unit original, Unit candidate, UnitID so
         if possible[next]:
             return true
         let start = geometry_point(position.x.value * MICROMETRES_PER_INCH, position.y.value * MICROMETRES_PER_INCH, moving.z.value)
-        for i in range(1320):
+        for i in range(BOARD_SQUARES):
             if !visited[i]:
                 let finish = geometry_point((i / BOARD_HEIGHT) * MICROMETRES_PER_INCH, (i % BOARD_HEIGHT) * MICROMETRES_PER_INCH, moving.z.value)
                 let distance = nearest + horizontal_length(start, finish)

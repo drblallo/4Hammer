@@ -1175,7 +1175,7 @@ fun secure_orks_gretchin_objectives(Board board, SourceInstance instance):
     if !location.found or location.bank.value != SourceBank::battlefield.value:
         return
     board.update_objective_control(true)
-    for objective in range(4):
+    for objective in range(board.objective_count()):
         if board.unit_controls_objective(board[location.unit.value], objective):
             board.grant_secured_objective(objective, instance.owner)
 

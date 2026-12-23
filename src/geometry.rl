@@ -8,7 +8,7 @@ import state_types
 const MICROMETRES_PER_INCH = 25400
 const MAX_ELEVATION = 762001
 const MAX_GEOMETRY_X = 1117601
-const MAX_GEOMETRY_Y = 762001
+const MAX_GEOMETRY_Y = 1524001
 using GeometryX = LinearlyDistributedInt<0, MAX_GEOMETRY_X>
 using GeometryY = LinearlyDistributedInt<0, MAX_GEOMETRY_Y>
 using Elevation = LinearlyDistributedInt<0, MAX_ELEVATION>
@@ -21,9 +21,9 @@ cls GeometryPoint:
     Elevation z
 
 # Terrain corners include the board edges; these are the smallest whole-quad
-# storage domains for 44x30 extents, not physical-precision action inputs.
+# storage domains for 44x60 extents, not physical-precision action inputs.
 const MAX_TERRAIN_X = 45
-const MAX_TERRAIN_Y = 31
+const MAX_TERRAIN_Y = 61
 using TerrainCoordinateX = LinearlyDistributedInt<0, MAX_TERRAIN_X>
 using TerrainCoordinateY = LinearlyDistributedInt<0, MAX_TERRAIN_Y>
 
@@ -43,7 +43,7 @@ cls StoredTerrainPoint:
 # Integer terrain corners are on-grid by representation; validate raw parsed
 # bounds before accepting saved geometry (p.12 / user storage requirement).
 fun geometry_point_on_grid(StoredTerrainPoint point) -> Bool:
-    return point.x.value >= 0 and point.x.value < MAX_TERRAIN_X and point.y.value >= 0 and point.y.value < MAX_TERRAIN_Y and point.z.value >= 0 and point.z.value <= BOARD_HEIGHT
+    return point.x.value >= 0 and point.x.value < MAX_TERRAIN_X and point.y.value >= 0 and point.y.value < MAX_TERRAIN_Y and point.z.value >= 0 and point.z.value <= MAX_GRID_ELEVATION
 
 cls ModelGeometry:
     # Explicit user-provided Use-model circular hull proxy;0 uses source base.
@@ -54,14 +54,48 @@ cls ModelGeometry:
     # Unknown hull/multipart dimensions remain unsupported.
     Bool unsupported_footprint
 
-# User-approved task-8 abstraction: areas only, with category flags for mixed
-# areas (pp.46–47). No physical features/openings or continuous positions.
+# A corner of a terrain area, on a whole inch.
+cls TerrainCorner:
+    TerrainCoordinateX x
+    TerrainCoordinateY y
+
+# An area of terrain without its features, which stand anywhere in it: four
+# corners in the order of its boundary, and what kinds of features it has
+# (core 13.01, 13.05). Areas that touch can be a single one, as the layouts of
+# the event companion show with an icon: those have the same joined number,
+# and 0 is for an area by itself.
+# https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/#Terrain-Layouts
 cls TerrainArea:
-    StoredTerrainPoint lower
-    StoredTerrainPoint upper
+    TerrainCorner[4] corners
     Bool exposed
     Bool light
     Bool dense
+    LinearlyDistributedInt<0, 17> joined
+
+    # The corner in micrometres, as the positions of the models.
+    fun corner_x(Int corner) -> Float:
+        return float(self.corners[corner % 4].x.value * MICROMETRES_PER_INCH)
+
+    fun corner_y(Int corner) -> Float:
+        return float(self.corners[corner % 4].y.value * MICROMETRES_PER_INCH)
+
+    fun set_corner(Int corner, Int x, Int y):
+        assert(x >= 0 and x <= BOARD_WIDTH and y >= 0 and y <= BOARD_HEIGHT, "terrain corner out of the table")
+        self.corners[corner].x = x
+        self.corners[corner].y = y
+
+# An area with the given corners, in the order of its boundary.
+fun terrain_area(Int x0, Int y0, Int x1, Int y1, Int x2, Int y2, Int x3, Int y3) -> TerrainArea:
+    let area : TerrainArea
+    area.set_corner(0, x0, y0)
+    area.set_corner(1, x1, y1)
+    area.set_corner(2, x2, y2)
+    area.set_corner(3, x3, y3)
+    return area
+
+# An upright rectangle between two opposite corners.
+fun rectangular_area(Int left, Int top, Int right, Int bottom) -> TerrainArea:
+    return terrain_area(left, top, right, top, right, bottom, left, bottom)
 
 using TerrainAreaVector = CheckedVector<TerrainArea, 16>
 
@@ -187,25 +221,50 @@ fun segment_terrain_distance_squared(Float ax, Float ay, Float bx, Float by, Ter
 fun geometry_point_on_grid(GeometryPoint point) -> Bool:
     return point.x.value % MICROMETRES_PER_INCH == 0 and point.y.value % MICROMETRES_PER_INCH == 0 and point.z.value % MICROMETRES_PER_INCH == 0
 
-# Terrain areas are agreed horizontal boundaries, distinct from physical solids
-# (pp.46–47). Rectangular whole-quad areas are the currently supported shape.
+# How far a point is to one side of an edge of the area: positive on one side,
+# negative on the other one and 0 on the line of the edge.
+fun side_of_edge(Float x, Float y, TerrainArea area, Int edge) -> Float:
+    let ax = area.corner_x(edge)
+    let ay = area.corner_y(edge)
+    return (area.corner_x(edge + 1) - ax) * (y - ay) - (area.corner_y(edge + 1) - ay) * (x - ax)
+
+# An area has corners on the table that turn all in one direction, so that it
+# has an inside, and at least a kind of features (core 13.01, 13.05).
 fun valid_terrain_area(TerrainArea area) -> Bool:
-    return geometry_point_on_grid(area.lower) and geometry_point_on_grid(area.upper) and (area.lower.z.value * MICROMETRES_PER_INCH) == 0 and (area.upper.z.value * MICROMETRES_PER_INCH) == 0 and (area.lower.x.value * MICROMETRES_PER_INCH) < (area.upper.x.value * MICROMETRES_PER_INCH) and (area.lower.y.value * MICROMETRES_PER_INCH) < (area.upper.y.value * MICROMETRES_PER_INCH) and (area.exposed or area.light or area.dense)
+    let turns = 0
+    for corner in range(4):
+        ref point = area.corners[corner]
+        if point.x.value < 0 or point.x.value >= MAX_TERRAIN_X or point.y.value < 0 or point.y.value >= MAX_TERRAIN_Y:
+            return false
+    for corner in range(4):
+        let turn = side_of_edge(area.corner_x(corner + 2), area.corner_y(corner + 2), area, corner)
+        if turn > 0.0:
+            turns = turns + 1
+        if turn < 0.0:
+            turns = turns - 1
+    return abs(turns) == 4 and area.joined.value >= 0 and area.joined.value < 17 and (area.exposed or area.light or area.dense)
+
+# Whether two areas of the table count as one.
+fun is_same_area(TerrainAreaVector areas, Int first, Int second) -> Bool:
+    return first == second or (areas[first].joined.value != 0 and areas[first].joined == areas[second].joined)
 
 # Closest-part area distance tests base intersection (p.9; user's Within
 # definition), rather than testing only a model's centre.
 fun point_area_distance_squared(Float x, Float y, TerrainArea area) -> Float:
-    let dx = 0.0
-    let dy = 0.0
-    if x < float((area.lower.x.value * MICROMETRES_PER_INCH)):
-        dx = float((area.lower.x.value * MICROMETRES_PER_INCH)) - x
-    else if x > float((area.upper.x.value * MICROMETRES_PER_INCH)):
-        dx = x - float((area.upper.x.value * MICROMETRES_PER_INCH))
-    if y < float((area.lower.y.value * MICROMETRES_PER_INCH)):
-        dy = float((area.lower.y.value * MICROMETRES_PER_INCH)) - y
-    else if y > float((area.upper.y.value * MICROMETRES_PER_INCH)):
-        dy = y - float((area.upper.y.value * MICROMETRES_PER_INCH))
-    return dx * dx + dy * dy
+    let above = false
+    let below = false
+    for edge in range(4):
+        let side = side_of_edge(x, y, area, edge)
+        above = above or side > 0.0
+        below = below or side < 0.0
+    if !(above and below):
+        return 0.0
+    let result = point_segment_distance_squared(x, y, area.corner_x(0), area.corner_y(0), area.corner_x(1), area.corner_y(1))
+    for edge in range(3):
+        let distance = point_segment_distance_squared(x, y, area.corner_x(edge + 1), area.corner_y(edge + 1), area.corner_x(edge + 2), area.corner_y(edge + 2))
+        if distance < result:
+            result = distance
+    return result
 
 # Objective/terrain points are associated with areas by their agreed boundary
 # (pp.46/52); category flags do not manufacture a physical blocking feature.
@@ -230,7 +289,7 @@ cls StoredGridPoint:
 
     # Validate externally parsed raw values before reconstructing geometry.
     fun valid() -> Bool:
-        return self.x.value >= 0 and self.x.value < BOARD_WIDTH and self.y.value >= 0 and self.y.value < BOARD_HEIGHT and self.z.value >= 0 and self.z.value <= BOARD_HEIGHT
+        return self.x.value >= 0 and self.x.value < BOARD_WIDTH and self.y.value >= 0 and self.y.value < BOARD_HEIGHT and self.z.value >= 0 and self.z.value <= MAX_GRID_ELEVATION
 
     # Reconstruct a calculation value without enlarging the stored domains.
     fun as_geometry_point() -> GeometryPoint:

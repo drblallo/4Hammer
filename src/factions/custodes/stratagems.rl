@@ -360,7 +360,7 @@ act custodes_attack_targeted(ctx Board board, frm UnitID source, frm UnitID targ
 # Victory Before Death secures an objective that the destroyed unit held and
 # that no enemy but Aircraft is near.
 fun victory_objective_valid(Board board, Unit unit, Model casualty, Int objective) -> Bool:
-    if objective < 0 or objective >= 4 or board.get_objective_controller(objective) != unit.owner_id():
+    if objective < 0 or objective >= board.objective_count() or board.get_objective_controller(objective) != unit.owner_id():
         return false
     let definition = board.objective_range_definition(objective)
     if !board.model_in_objective_range(casualty, definition):
@@ -377,7 +377,7 @@ fun victory_objective_valid(Board board, Unit unit, Model casualty, Int objectiv
 fun victory_before_death_available(Board board, Unit unit, Model casualty) -> Bool:
     if !unit.has_keyword(Keyword::grav_assault) or !board.can_target_strat(unit.owned_by_player1, Stratagem::custodes_victory_before_death, unit):
         return false
-    for objective in range(4):
+    for objective in range(board.objective_count()):
         if victory_objective_valid(board, unit, casualty, objective):
             return true
     return false
@@ -389,7 +389,7 @@ act custodes_unit_destroyed(ctx Board board, ctx Model casualty, frm PendingDest
     board.current_decision_maker = board[event.unit].owned_by_player1
     actions:
         act decline_victory_before_death()
-        act victory_before_death(BInt<0, 4> objective) {victory_objective_valid(board, board[event.unit], casualty, objective.value)}
+        act victory_before_death(ObjectiveIndex objective) {victory_objective_valid(board, board[event.unit], casualty, objective.value)}
             board.commit_stratagem(board[event.unit].owned_by_player1, Stratagem::custodes_victory_before_death, board[event.unit])
             board.grant_secured_objective(objective.value, board[event.unit].owned_by_player1)
     board.current_decision_maker = victory_owner

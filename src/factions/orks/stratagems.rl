@@ -24,7 +24,7 @@ fun orks_support_card_valid(Board board, UnitID source, Stratagem card, Bool own
 # Only an objective currently controlled by the selected unit can be secured.
 # Marker control itself uses the core stored control snapshot (p52).
 fun orks_controlled_objective(Board board, UnitID source) -> Bool:
-    for objective in range(4):
+    for objective in range(board.objective_count()):
         if board.unit_controls_objective(board[source], objective):
             return true
     return false
@@ -49,7 +49,7 @@ act use_orks_support_card(ctx Board board, frm UnitID source, frm Stratagem card
         act choose_mob_mentality_target(frm UnitID mob) {orks_support_target(board, source, mob, card)}
         grant_orks_effect(board, source, mob, 300 + card.value, RuleEffectKind::automatic_shock_success, 1, SourceDuration::phase, invalid_entity_identity())
     if card == Stratagem::orks_dubious_restraint:
-        act choose_orks_secured_objective(BInt<0, 4> objective) {board.unit_controls_objective(board[source], objective.value)}
+        act choose_orks_secured_objective(ObjectiveIndex objective) {board.unit_controls_objective(board[source], objective.value)}
         board.grant_secured_objective(objective.value, board[source].owned_by_player1)
     if card == Stratagem::orks_delicious_eating_squigs:
         frm healed : Bool[MAX_UNIT_COUNT]

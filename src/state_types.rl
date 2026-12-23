@@ -4,9 +4,9 @@ import bounded_arg
 
 # These are storage schemas, not edition or mission identifiers. Finite action
 # domains remain separate from bounded storage and persistent identities.
-const STATE_SCHEMA_VERSION = 51
-const ACTION_SCHEMA_VERSION = 31
-const OBSERVATION_SCHEMA_VERSION = 51
+const STATE_SCHEMA_VERSION = 52
+const ACTION_SCHEMA_VERSION = 32
+const OBSERVATION_SCHEMA_VERSION = 52
 
 # Compatibility metadata for save/replay/ML callers; no tabletop rule defines this version.
 fun get_state_schema_version() -> Int:
@@ -143,7 +143,7 @@ fun<T, Int capacity> size_as_observation_tensor(CheckedVector<T, capacity> obj) 
 # Nonnegative bounds keep generated Python/Godot names valid in RLC 0.4.14.
 const MAX_ENTITY_IDENTITIES = 16384
 const MAX_IDENTITY_SEQUENCE = 16385
-const NEXT_STATE_SCHEMA_VERSION = 52
+const NEXT_STATE_SCHEMA_VERSION = 53
 const MAX_PHASE_SERIAL = 64
 const MAX_TURN_SERIAL = 16
 const MAX_PHASE_STAMP = 65
@@ -244,7 +244,9 @@ cls UnitHistory:
 # Keep exact grid segment lengths as bounded squared horizontal distances;
 # floats are calculated on demand and are never persisted (user requirement).
 const MAX_MOVEMENT_SEGMENTS = 128
-const MAX_HORIZONTAL_SQUARE = 2691 # 43^2 + 29^2 + 1, the supported grid diagonal.
+const MAX_HORIZONTAL_SQUARE = 5331 # 43^2 + 59^2 + 1, the supported grid diagonal.
+# the highest point of a model or of terrain, in inches
+const MAX_GRID_ELEVATION = 30
 const MAX_VERTICAL_DISTANCE = 3841 # 128 supported segments times 30 inches, plus one.
 using HorizontalSquare = LinearlyDistributedInt<0, MAX_HORIZONTAL_SQUARE>
 using VerticalDistance = LinearlyDistributedInt<0, MAX_VERTICAL_DISTANCE>
@@ -258,7 +260,7 @@ cls ModelHistory:
     # Every straight segment contributes its length (p.12); rotations do not.
     # Store integer grid data, not rounded floating totals (user requirement).
     fun record_movement_segment(Int dx, Int dy, Int dz):
-        assert(abs(dx) < BOARD_WIDTH and abs(dy) < BOARD_HEIGHT and abs(dz) <= BOARD_HEIGHT, "movement segment outside supported grid")
+        assert(abs(dx) < BOARD_WIDTH and abs(dy) < BOARD_HEIGHT and abs(dz) <= MAX_GRID_ELEVATION, "movement segment outside supported grid")
         if dx != 0 or dy != 0 or dz != 0:
             let square : HorizontalSquare
             square = dx * dx + dy * dy

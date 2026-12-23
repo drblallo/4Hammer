@@ -2306,10 +2306,8 @@ fun test_14_02_tied_objective_uncontrolled() -> Bool:
 # Rule 09.06, p.33. D6=5 must provide the complete five-inch increment.
 
 # Area fixture uses whole-inch boundaries and explicit categories (pp.46–47).
-fun terrain_area(Int x1, Int y1, Int x2, Int y2, Bool dense) -> TerrainArea:
-    let area : TerrainArea
-    area.lower = geometry_point(x1 * MICROMETRES_PER_INCH, y1 * MICROMETRES_PER_INCH, 0)
-    area.upper = geometry_point(x2 * MICROMETRES_PER_INCH, y2 * MICROMETRES_PER_INCH, 0)
+fun plain_area(Int x1, Int y1, Int x2, Int y2, Bool dense) -> TerrainArea:
+    let area = rectangular_area(x1, y1, x2, y2)
     area.dense = dense
     area.exposed = !dense
     return area
@@ -2339,7 +2337,7 @@ fun test_objective_marker_base_and_height_boundaries() -> Bool:
 # pp.52/88: the whole terrain area is the objective, without a marker's height cap.
 fun test_terrain_objective_uses_area_and_base_intersection() -> Bool:
     let board : Board
-    board.terrain_areas.append(terrain_area(9, 9, 15, 15, true))
+    board.terrain_areas.append(plain_area(9, 9, 15, 15, true))
     board.set_objective_position(0, board_position(10, 10))
     if !board.link_objective_terrain_areas():
         return false
@@ -2452,7 +2450,7 @@ fun test_objective_phase_and_turn_control_hooks() -> Bool:
 # rejects malformed areas and dangling links, and preserves schema compatibility.
 fun test_objective_and_area_save_integrity() -> Bool:
     let state = play()
-    state.board.terrain_areas.append(terrain_area(9, 9, 15, 15, true))
+    state.board.terrain_areas.append(plain_area(9, 9, 15, 15, true))
     state.board.set_objective_position(0, board_position(10, 10))
     state.board.link_objective_terrain_areas()
     state.board.objectives[0].controller = ObjectiveController::army_1
@@ -2464,13 +2462,13 @@ fun test_objective_and_area_save_integrity() -> Bool:
     if set_state(restored, to_string(state)):
         return false
     state.board.objectives[0].area_id = 0
-    state.board.terrain_areas[0].upper = state.board.terrain_areas[0].lower
+    state.board.terrain_areas[0].corners[2] = state.board.terrain_areas[0].corners[0]
     return !set_state(restored, to_string(state)) and restored.board.objectives[0].secured_by == ObjectiveController::army_1
 
 # pp.46/52 and user's scope: only valid categorized whole-quad areas are accepted.
 fun test_terrain_area_categories_and_transactional_links() -> Bool:
     let board : Board
-    let area = terrain_area(10, 10, 14, 20, false)
+    let area = plain_area(10, 10, 14, 20, false)
     area.light = true
     area.dense = true
     if !valid_terrain_area(area):
@@ -2491,7 +2489,7 @@ fun test_terrain_area_categories_and_transactional_links() -> Bool:
 # p.9 and supplied Within: a large base can intersect an area outside its centre.
 fun test_terrain_area_membership_uses_base_and_model_keywords() -> Bool:
     let board : Board
-    board.terrain_areas.append(terrain_area(10, 10, 15, 15, false))
+    board.terrain_areas.append(plain_area(10, 10, 15, 15, false))
     let model = make_tantus()[0]
     model.position = board_position(9, 12)
     model.profile = Profile::squighog_boyz
@@ -2511,7 +2509,7 @@ fun test_area_crossing_partial_visibility_and_cover() -> Bool:
     let board = geometry_fixture()
     let target = make_tantus()
     target[0].position = board_position(20, 5)
-    board.terrain_areas.append(terrain_area(10, 4, 12, 6, true))
+    board.terrain_areas.append(plain_area(10, 4, 12, 6, true))
     if !model_visible_to_model(board, board[0][0], target, target[0]) or !model_partially_obscured(board, board[0][0], target[0]) or !unit_has_benefit_of_cover(board, board[0][0], target):
         return false
     target[0].position.y = 15
@@ -2523,7 +2521,7 @@ fun test_area_crossing_boundary_and_endpoint() -> Bool:
     let target = source
     source.position = board_position(5, 5)
     target.position = board_position(20, 5)
-    let area = terrain_area(10, 5, 12, 7, false)
+    let area = plain_area(10, 5, 12, 7, false)
     if !sight_crosses_terrain_area(source, target, area):
         return false
     source.position.y = 4
@@ -2543,10 +2541,10 @@ fun test_cover_requires_each_model_and_preserves_model_keywords() -> Bool:
     target[0].position = board_position(18, 5)
     target[1].position = board_position(18, 10)
     target[1].profile = Profile::squighog_boyz
-    board.terrain_areas.append(terrain_area(9, 4, 12, 6, false))
+    board.terrain_areas.append(plain_area(9, 4, 12, 6, false))
     if unit_has_benefit_of_cover(board, board[0][0], target):
         return false
-    board.terrain_areas.append(terrain_area(19, 10, 21, 12, false))
+    board.terrain_areas.append(plain_area(19, 10, 21, 12, false))
     if !unit_has_benefit_of_cover(board, board[0][0], target):
         return false
     target[1].keywords.clear()
@@ -2555,7 +2553,7 @@ fun test_cover_requires_each_model_and_preserves_model_keywords() -> Bool:
 # p.50: a dense-area model is hidden until it fires; the previous turn matters.
 fun test_hidden_current_previous_turn_and_never_fired() -> Bool:
     let board = geometry_fixture()
-    board.terrain_areas.append(terrain_area(4, 4, 6, 6, true))
+    board.terrain_areas.append(plain_area(4, 4, 6, 6, true))
     if !model_is_hidden(board, board[0], board[0][0]):
         return false
     board.turn_serial = 10
@@ -2572,7 +2570,7 @@ fun test_hidden_current_previous_turn_and_never_fired() -> Bool:
 # ones never do.
 fun test_hidden_dense_category_and_individual_keyword() -> Bool:
     let board = geometry_fixture()
-    let area = terrain_area(4, 4, 6, 6, false)
+    let area = plain_area(4, 4, 6, 6, false)
     board.terrain_areas.append(area)
     if model_is_hidden(board, board[0], board[0][0]):
         return false
@@ -2591,7 +2589,7 @@ fun test_hidden_detection_range_and_unit_visibility() -> Bool:
     let board = geometry_fixture()
     let target = make_tantus()
     target[0].position = board_position(22, 5)
-    board.terrain_areas.append(terrain_area(21, 4, 23, 6, true))
+    board.terrain_areas.append(plain_area(21, 4, 23, 6, true))
     if model_visible_to_model(board, board[0][0], target, target[0]):
         return false
     if !model_visible_to_model(board, board[0][0], target, target[0], 20):
@@ -2668,7 +2666,7 @@ fun test_hidden_target_rejected_by_shooting_and_overwatch() -> Bool:
     let board = timing_fixture()
     board[0].can_shoot = true
     board[1][0].position.x = 22
-    board.terrain_areas.append(terrain_area(21, 4, 23, 6, true))
+    board.terrain_areas.append(plain_area(21, 4, 23, 6, true))
     let shooting = shooting_phase(board)
     if can shooting.select_target(board, unit_id(0), unit_id(1)):
         return false
@@ -3979,9 +3977,9 @@ fun test_movement11_deployment_whole_base_boundary() -> Bool:
 fun test_movement11_infiltrator_horizontal_clearance() -> Bool:
     let board = movement11_fixture()
     board[0].owned_by_player1 = true
-    if setup_at_valid(board, board[0], board_position(5, 17), MovementKind::normal, true):
+    if setup_at_valid(board, board[0], board_position(5, 47), MovementKind::normal, true):
         return false
-    return setup_at_valid(board, board[0], board_position(5, 16), MovementKind::normal, true)
+    return setup_at_valid(board, board[0], board_position(5, 46), MovementKind::normal, true)
 
 # p.69: reserves start in round 2, wholly within the union of 6-inch edges;
 # before round 3 the opposite deployment zone is excluded, even at the side.
@@ -4189,7 +4187,7 @@ fun test_movement11_setup_searches_valid_preset_and_commits_it() -> Bool:
     if !setup_at_valid(board, board.reserve_units[0], position, MovementKind::normal, false):
         return false
     enter_from_reserves(board, unit_id(0), position, MovementKind::normal)
-    return board.reserve_units.empty() and unit_in_home_zone(board[0], true) and unit_placement_valid(board, board[0], 0, true)
+    return board.reserve_units.empty() and unit_in_home_zone(board, board[0], true) and unit_placement_valid(board, board[0], 0, true)
 
 # p.70: completing a generic out-of-phase move also consumes the phase's
 # surge eligibility; the caller need not be the Movement phase action.
@@ -4247,7 +4245,7 @@ fun test_movement11_mixed_base_preset_does_not_over_space() -> Bool:
     if !setup_at_valid(board, board.reserve_units[0], position, MovementKind::normal, false):
         return false
     enter_from_reserves(board, unit_id(0), position, MovementKind::normal)
-    return board[0].is_coherent() and unit_in_home_zone(board[0], true) and unit_placement_valid(board, board[0], 0, true)
+    return board[0].is_coherent() and unit_in_home_zone(board, board[0], true) and unit_placement_valid(board, board[0], 0, true)
 
 # pp.12/33/85: walker grants cannot revoke friendly traversal or Desperate
 # Escape's independent permission to cross all enemy models, even TITANIC.
@@ -4284,7 +4282,7 @@ fun test_movement11_mixed_row_fits_gap_between_deployed_models() -> Bool:
     if !setup_at_valid(board, board.reserve_units[0], position, MovementKind::normal, false):
         return false
     enter_from_reserves(board, unit_id(0), position, MovementKind::normal)
-    return board[2][3].position.x == 25 and unit_placement_valid(board, board[2], 2, true) and unit_in_home_zone(board[2], true)
+    return board[2][3].position.x == 25 and unit_placement_valid(board, board[2], 2, true) and unit_in_home_zone(board, board[2], true)
 
 # User direction: destroy units with no legal supported deployment. A valid
 # unit cannot take that action; rejected setup must not silently become reserves.
@@ -4440,7 +4438,7 @@ fun test_shooting12_lone_operative_per_bearer_and_custom_range() -> Bool:
 fun test_shooting12_indirect_visibility_lone_operative_and_cover() -> Bool:
     let board = shooting12_fixture()
     board[1][0].position = board_position(27, 5)
-    board.terrain_areas.append(terrain_area(26, 4, 28, 6, true))
+    board.terrain_areas.append(plain_area(26, 4, 28, 6, true))
     board[0][0].additional_weapon_rules[0].append(weapon_rule(WeaponRuleKind::indirect_fire))
     let weapon = make_declared_weapon(board, unit_id(0), 0, 0)
     if declaration_target_valid(board, unit_id(0), weapon, unit_id(1), false):
@@ -4752,7 +4750,7 @@ fun test_shooting12_deployment_prefilter_and_search_preserve_source() -> Bool:
     let original = to_string(unit)
     let result = deployment_has_position(board, unit)
     let unchanged = to_string(unit) == original
-    return result and unchanged and !setup_at_valid(board, unit, board_position(5, 5), MovementKind::normal, false) and setup_anchor_possible(unit, board_position(5, 5), MovementKind::normal, true)
+    return result and unchanged and !setup_at_valid(board, unit, board_position(5, 5), MovementKind::normal, false) and setup_anchor_possible(board, unit, board_position(5, 5), MovementKind::normal, true)
 
 # p.14 and appendix01.02.04: offboard status must not mask collisions in
 # prospective deployment search; a fully blocked home zone is unplaceable.
@@ -5569,7 +5567,7 @@ fun test_fight14_objective_consolidation_range() -> Bool:
 # pp.42/52: terrain objectives use their linked area, not marker distance.
 fun test_fight14_objective_terrain_area_distance() -> Bool:
     let board = fight14_fixture()
-    board.terrain_areas.append(terrain_area(6, 4, 12, 6, false))
+    board.terrain_areas.append(plain_area(6, 4, 12, 6, false))
     board.objectives[0].terrain_objective = true
     board.objectives[0].area_id = 0
     board.objectives[0].custom_position = true
@@ -5684,8 +5682,8 @@ fun test_fight14_malformed_phase_stamp_rejected() -> Bool:
     return !set_state(restored, text)
 
 # Four-slot objective selector matches the editor's finite numeric payload.
-fun fight14_objective(Int value) -> BInt<0, 4>:
-    let objective : BInt<0, 4>
+fun fight14_objective(Int value) -> ObjectiveIndex:
+    let objective : ObjectiveIndex
     objective = value
     return objective
 
@@ -6797,9 +6795,9 @@ fun test_transport16_passengers_share_reserve_deadline() -> Bool:
 fun test_transport16_dedicated_transport_scouts_permission() -> Bool:
     let board = transport16_fixture()
     board[0][0].keywords.append(Keyword::dedicated_transport)
-    board[0][0].position = board_position(10, 26)
-    board[1][0].position = board_position(12, 26)
-    board[1][1].position = board_position(12, 28)
+    board[0][0].position = board_position(10, 56)
+    board[1][0].position = board_position(12, 56)
+    board[1][1].position = board_position(12, 58)
     board[1][0].scout_distances.append(transport16_fixed_stat(6))
     board[1][1].scout_distances.append(transport16_fixed_stat(6))
     embark_battlefield_unit(board, unit_id(1), unit_id(0), damage_test_model(0))
@@ -9869,7 +9867,7 @@ fun test_orks17h1_squighog_circle_proxies_preserve_ovals() -> Bool:
     let unit = make_orks_squighog_boyz(1, 3)
     unit[0].position = board_position(5, 5)
     let board : Board
-    return unit[0].profile.base_size() == 90.0 and profile_base_width(unit[0].profile) == 52.0 and unit[1].profile.base_size() == 75.0 and profile_base_width(unit[1].profile) == 42.0 and profile_has_oval_base(unit[0].profile) and profile_has_oval_base(unit[1].profile) and !unit[0].geometry.unsupported_footprint and !unit[1].geometry.unsupported_footprint and model_placement_valid(board, unit[0]) and setup_at_valid(board, unit, board_position(5, 27), MovementKind::normal, false)
+    return unit[0].profile.base_size() == 90.0 and profile_base_width(unit[0].profile) == 52.0 and unit[1].profile.base_size() == 75.0 and profile_base_width(unit[1].profile) == 42.0 and profile_has_oval_base(unit[0].profile) and profile_has_oval_base(unit[1].profile) and !unit[0].geometry.unsupported_footprint and !unit[1].geometry.unsupported_footprint and model_placement_valid(board, unit[0]) and setup_at_valid(board, unit, board_position(5, 57), MovementKind::normal, false)
 
 # Literal ranges include intermediate counts; price tiers add no count rule.
 fun test_orks17h1_snagga_composition_bounds() -> Bool:
@@ -10224,7 +10222,7 @@ fun test_orks17h23_bomb_target_boundaries_and_visibility() -> Bool:
     let board = orks17h23_fixture()
     let handle = orks17h23_source(board, ORKS_BOMB_SQUIG_RULE, 1, true)
     ref instance = board.source_instances[handle.value]
-    board.terrain_areas.append(terrain_area(11, 13, 12, 15, false))
+    board.terrain_areas.append(plain_area(11, 13, 12, 15, false))
     let visible = orks_move_target_valid(board, instance, unit_id(3)) and !orks_move_target_valid(board, instance, unit_id(1)) and !orks_move_target_valid(board, instance, unit_id(2))
     board[3][0].position = board_position(25, 14)
     let distant = !orks_move_target_valid(board, instance, unit_id(3))
@@ -10532,7 +10530,13 @@ fun orks17h4_configured_game() -> Game:
         game.finish_orks_options()
     game.choose_warlord_unit(unit_id(4))
     game.choose_warlord_model(damage_test_model(0))
+    choose_test_layout(game)
     return game
+
+# the choices between the armies and the battle
+fun choose_test_layout(Game game):
+    game.choose_battlefield(Battlefield::disruption_vs_disruption)
+    game.choose_layout(LayoutLetter::a)
 
 # Source-backed starter has25 models in four units per army; no points/DP.
 fun test_orks17h4_public_current_roster_profiles() -> Bool:
@@ -14254,9 +14258,7 @@ fun test_orks17p3_burna_hidden_ignore_cover_duration() -> Bool:
     sequence.roll(board, attack_test_die(2))
     sequence.quantity(board, attack_test_die(1))
     sequence.select_mortal_model(board, damage_test_model(0))
-    let area : TerrainArea
-    area.lower = geometry_point(7 * MICROMETRES_PER_INCH, 3 * MICROMETRES_PER_INCH, 0)
-    area.upper = geometry_point(11 * MICROMETRES_PER_INCH, 7 * MICROMETRES_PER_INCH, 0)
+    let area = rectangular_area(7, 3, 11, 7)
     area.dense = true
     board.terrain_areas.append(area)
     let marked = !model_is_hidden(board, board[1], board[1][0]) and unit_rule_effect(board, board[1], RuleEffectKind::burna_mark) == 1
@@ -14295,9 +14297,7 @@ fun test_orks17p3_snikrot_hidden_and_first_round_shadows() -> Bool:
     let event = source_event(SourceEventKind::timing_window, invalid_entity_identity(), invalid_entity_identity(), invalid_entity_identity())
     event.window = TimingWindow::fight_end
     let exposed = !source_event_available(board, source, event)
-    let area : TerrainArea
-    area.lower = geometry_point(3 * MICROMETRES_PER_INCH, 3 * MICROMETRES_PER_INCH, 0)
-    area.upper = geometry_point(13 * MICROMETRES_PER_INCH, 13 * MICROMETRES_PER_INCH, 0)
+    let area = rectangular_area(3, 3, 13, 13)
     area.dense = true
     board.terrain_areas.append(area)
     let hidden = source_event_available(board, source, event)
@@ -15095,6 +15095,7 @@ fun test_orks17q_public_rosters_pending_save_and_handoff() -> Bool:
         restored.finish_orks_options()
     restored.choose_warlord_unit(unit_id(3))
     restored.choose_warlord_model(damage_test_model(0))
+    choose_test_layout(restored)
     return cannot_finish_empty and saved and handed_off and restored.board.reserve_units.size() == 5 and !restored.board.reserve_units[0].owned_by_player1 and restored.board.reserve_units[3].owned_by_player1 and valid_state_foundations(restored.board) and can restored.split_kommando_unit(false)
 
 # Shared-rule fixtures vary storage only; real unit identity, owners and
@@ -17465,7 +17466,7 @@ fun test_custodes_impenetrable_bastion() -> Bool:
     let window = resolve_timing_window(board, TimingWindow::movement_end)
     window.use_custodes_rule(board, CustodesTimingRule::impenetrable_bastion)
     window.choose_ability_unit(board, unit_id(0))
-    let first : BInt<0, 4>
+    let first : ObjectiveIndex
     window.secure_bastion(board, first)
     return board.objectives[0].secured_by.value == board.objectives[0].controller.value and board.objectives[0].secured_by.value == 1
 
@@ -17561,7 +17562,7 @@ fun test_custodes_victory_before_death() -> Bool:
     board[0][0].position = board.objective_position(0)
     board.update_objective_control(false)
     let casualty = board[0][0]
-    let first : BInt<0, 4>
+    let first : ObjectiveIndex
     if victory_before_death_available(board, board[0], casualty):
         return false
     board[0][0].suffered_wounds = board[0][0].max_wounds()
@@ -17646,3 +17647,137 @@ fun test_custodes_free_consolidation() -> Bool:
     let menu = before_melee_move(board, unit_id(0), true)
     menu.use_custodes_card(board, Stratagem::custodes_emperors_domain)
     return consolidation_mode_valid(board, board[0], MeleeMoveKind::objective)
+
+# ---- the tables of the Warhammer Event Companion
+# https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/
+
+fun layout_board(Int battlefield, Int letter) -> Board:
+    let board : Board
+    let pair : Battlefield
+    let chosen : LayoutLetter
+    pair.value = battlefield
+    chosen.value = letter
+    set_up_layout(board, pair, chosen)
+    return board
+
+# Every layout has its areas, two homes, and its objectives in their areas.
+fun test_layouts_are_complete() -> Bool:
+    for battlefield in range(15):
+        for letter in range(3):
+            let board = layout_board(battlefield, letter)
+            let homes = 0
+            let expansions = 0
+            if board.terrain_areas.size() < 15 or board.objective_count() < 5 or board.deployment_map == DeploymentMap::open_table:
+                return false
+            for index in range(board.objective_count()):
+                ref objective = board.objectives[index]
+                let at = board.objective_position(index)
+                if !objective.terrain_objective:
+                    return false
+                if objective.expansion:
+                    expansions = expansions + 1
+                if objective.home.value != ObjectiveHome::none.value:
+                    homes = homes + 1
+                    let attacker = objective.home.value == ObjectiveHome::army_1.value
+                    if depth_in_territory(board.deployment_map, attacker, inches(float(at.x.value)), inches(float(at.y.value))) <= 0.0:
+                        return false
+            if homes != 2 or (expansions != 2 and !(battlefield == 3 and letter == 0)) or !valid_state_foundations(board):
+                return false
+    return true
+
+# Both players see the same table: an area has another one opposite to it.
+fun test_layouts_are_symmetric() -> Bool:
+    for battlefield in range(15):
+        let board = layout_board(battlefield, 1)
+        for x in range(BOARD_WIDTH / 3):
+            for y in range(BOARD_HEIGHT / 3):
+                let here = 0
+                let there = 0
+                for area in range(board.terrain_areas.size()):
+                    here = here + int(point_in_terrain_area(board_position(1 + x * 3, 1 + y * 3), board.terrain_areas[area]))
+                    there = there + int(point_in_terrain_area(board_position(43 - x * 3, 59 - y * 3), board.terrain_areas[area]))
+                if here != there:
+                    return false
+    return true
+
+fun zone_depth(DeploymentMap kind, Int x, Int y) -> Float:
+    return depth_in_zone(kind, true, inches(float(x)), inches(float(y))) / inches(1.0)
+
+fun about(Float value, Float wanted) -> Bool:
+    return value > wanted - 0.001 and value < wanted + 0.001
+
+# The borders of the six maps, with the notches of three of them.
+fun test_deployment_zones() -> Bool:
+    if !about(zone_depth(DeploymentMap::dawn_of_war, 10, 50), 2.0) or !about(zone_depth(DeploymentMap::hammer_and_anvil, 40, 20), -2.0):
+        return false
+    if !about(zone_depth(DeploymentMap::crucible_of_battle, 22, 15), 0.0) or !(zone_depth(DeploymentMap::crucible_of_battle, 20, 10) > 0.0) or !(zone_depth(DeploymentMap::crucible_of_battle, 40, 10) < 0.0):
+        return false
+    # 9 inches around the centre are nobody's
+    if !about(zone_depth(DeploymentMap::search_and_destroy, 22, 20), 0.0) or !about(zone_depth(DeploymentMap::search_and_destroy, 22, 25), -4.0) or !about(zone_depth(DeploymentMap::search_and_destroy, 12, 28), 1.0 * sqrt(104.0) - 9.0) or !about(zone_depth(DeploymentMap::search_and_destroy, 25, 5), -3.0):
+        return false
+    if !about(zone_depth(DeploymentMap::sweeping_engagement, 10, 10), 4.0) or !about(zone_depth(DeploymentMap::sweeping_engagement, 5, 50), 3.0) or !about(zone_depth(DeploymentMap::sweeping_engagement, 10, 40), -2.0) or !about(zone_depth(DeploymentMap::sweeping_engagement, 5, 26), 5.0):
+        return false
+    return about(zone_depth(DeploymentMap::tipping_point, 30, 10), 2.0) and about(zone_depth(DeploymentMap::tipping_point, 10, 15), 5.0) and about(zone_depth(DeploymentMap::tipping_point, 30, 15), -3.0) and about(zone_depth(DeploymentMap::tipping_point, 19, 9), sqrt(18.0))
+
+# The defender has the opposite zone, and the territories meet in the centre.
+fun test_zones_and_territories_are_opposite() -> Bool:
+    let kind : DeploymentMap
+    for index in range(max(kind) + 1):
+        kind.value = index
+        let x = inches(9.0)
+        let y = inches(7.0)
+        let far_x = inches(35.0)
+        let far_y = inches(53.0)
+        if depth_in_zone(kind, true, x, y) != depth_in_zone(kind, false, far_x, far_y):
+            return false
+        if !about(depth_in_territory(kind, true, inches(22.0), inches(30.0)), 0.0) or !(depth_in_territory(kind, true, x, y) > 0.0) or !(depth_in_territory(kind, false, x, y) < 0.0):
+            return false
+    return true
+
+# Deployment follows the map of the layout: this one goes along the left.
+fun test_deployment_follows_the_map() -> Bool:
+    let board = movement11_fixture()
+    board.deployment_map = DeploymentMap::dawn_of_war
+    board[0].owned_by_player1 = true
+    let left = setup_at_valid(board, board[0], board_position(5, 40), MovementKind::normal, false)
+    let middle = setup_at_valid(board, board[0], board_position(20, 3), MovementKind::normal, false)
+    board[0].owned_by_player1 = false
+    return left and !middle and setup_at_valid(board, board[0], board_position(36, 20), MovementKind::normal, false)
+
+# An area turned by 45 degrees, with the corners of its rectangle out of it.
+fun test_angled_terrain_area() -> Bool:
+    let board = geometry_fixture()
+    board.units.append(make_infernus_squad())
+    let area = terrain_area(20, 10, 30, 20, 20, 30, 10, 20)
+    area.dense = true
+    if !valid_terrain_area(area):
+        return false
+    board.terrain_areas.append(area)
+    board[0][0].position = board_position(12, 12)
+    if board.model_in_terrain_area(board[0][0], 0) or !about(sqrt(board.area_distance_squared(board[0][0], 0)) / inches(1.0), sqrt(18.0)):
+        return false
+    board[1][0].position = board_position(5, 20)
+    if sight_crosses_terrain_area(board[0][0], board[1][0], area):
+        return false
+    board[1][0].position = board_position(28, 28)
+    if !sight_crosses_terrain_area(board[0][0], board[1][0], area):
+        return false
+    board[0][0].position = board_position(16, 16)
+    # corners in another order have no inside
+    let crossed = terrain_area(20, 10, 20, 30, 30, 20, 10, 20)
+    crossed.dense = true
+    return board.model_in_terrain_area(board[0][0], 0) and !valid_terrain_area(crossed)
+
+# Areas that touch and are joined are one area for the objective in them.
+fun test_joined_areas_are_one() -> Bool:
+    let board = geometry_fixture()
+    board.terrain_areas.append(plain_area(9, 12, 15, 18, true))
+    board.terrain_areas.append(plain_area(15, 12, 20, 18, true))
+    if !board.link_objective_terrain_areas():
+        return false
+    board[0][0].position = board_position(18, 15)
+    if board.model_in_objective_range(board[0][0], board.objective_range_definition(0)):
+        return false
+    board.terrain_areas[0].joined = 1
+    board.terrain_areas[1].joined = 1
+    return board.model_in_objective_range(board[0][0], board.objective_range_definition(0)) and valid_state_foundations(board)

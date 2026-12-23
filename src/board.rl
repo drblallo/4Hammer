@@ -3,6 +3,8 @@ import action_frames
 import units
 import source_effect_types
 import range
+import deployment_maps
+import mission_state
 
 # what the player is deciding or rolling for, which the interface shows. Irrelevant for everything else.
 enum CurrentStateDescription:
@@ -171,8 +173,8 @@ enum ObjectiveController:
     fun equal(ObjectiveController other) -> Bool:
         return self.value == other.value
 
-# Objectives use the existing four-slot editor domain; this is a supported
-# mission configuration capacity, not a restriction imposed by p.52.
+# The layouts of the event companion have five or six objectives.
+
 enum ObjectiveHome:
     none
     army_0
@@ -181,6 +183,8 @@ enum ObjectiveHome:
 cls Objective:
     # Explicit mission assignment; never infer a home marker from its index.
     ObjectiveHome home
+    # an expansion objective; one that is no home either is central
+    Bool expansion
     BoardPosition position
     Bool custom_position
     Bool terrain_objective
@@ -233,7 +237,13 @@ cls Board:
     ModelID selected_passenger_model
     TerrainGeometryVector terrain_geometry
     TerrainAreaVector terrain_areas
-    Objective[4] objectives
+    Objective[MAX_OBJECTIVES] objectives
+    # 0 for the four markers of a table without a layout
+    LinearlyDistributedInt<0, 7> placed_objectives
+    # the layout, when there are placed objectives
+    Battlefield battlefield
+    LayoutLetter layout_letter
+    DeploymentMap deployment_map
     MissionScoringMode mission_scoring
 
     UnitID oath_of_moment_target
@@ -587,6 +597,22 @@ cls Board:
             i = i + 1
         return least_distance
 
+    # How deep the base of a model is in the deployment zone or in the territory
+    # of a player: at least 0 when it is wholly in it (core 04.02), and more
+    # than minus its size when any part is.
+    fun wholly_in_zone(Model model, Bool player) -> Bool:
+        return depth_in_zone(self.deployment_map, player, model.middle_x(), model.middle_y()) >= model.base_radius_micrometres()
+
+    # how far the base is from the zone, and 0 when a part of it is in it
+    fun distance_to_zone(Model model, Bool player) -> Float:
+        let out = depth_in_zone(self.deployment_map, player, model.middle_x(), model.middle_y()) * -1.0 - model.base_radius_micrometres()
+        if out < 0.0:
+            return 0.0
+        return out
+
+    fun is_in_territory(Model model, Bool player) -> Bool:
+        return depth_in_territory(self.deployment_map, player, model.middle_x(), model.middle_y()) >= model.base_radius_micrometres() * -1.0
+
     fun is_position_valid_for_reserve(BoardPosition position, Unit unit) -> Bool:
         if self.current_round == 0:
             return false
@@ -612,8 +638,24 @@ cls Board:
     # Keep default mission points separate from construction of the rest of
     # Board state. Explicitly configured points override these legacy fixtures
     # (p.52: location comes from the mission, not the core rules).
+    fun objective_count() -> Int:
+        if self.placed_objectives.value == 0:
+            return 4
+        return self.placed_objectives.value
+
+    # Core 14.01: the layout says where the objectives are. Those that it adds
+    # follow the earlier ones.
+    fun place_objective(BoardPosition position, ObjectiveHome home, Bool expansion):
+        assert(self.placed_objectives.value < MAX_OBJECTIVES, "too many objectives")
+        ref objective = self.objectives[self.placed_objectives.value]
+        objective.position = position
+        objective.custom_position = true
+        objective.home = home
+        objective.expansion = expansion
+        self.placed_objectives = self.placed_objectives.value + 1
+
     fun objective_position(Int objective_id) -> BoardPosition:
-        assert(objective_id >= 0 and objective_id < 4, "invalid objective")
+        assert(objective_id >= 0 and objective_id < self.objective_count(), "invalid objective")
         if self.objectives[objective_id].custom_position:
             return self.objectives[objective_id].position
         if objective_id == 0:
@@ -627,7 +669,7 @@ cls Board:
     # Mission/editor configuration stays on the existing whole-quad domain
     # (user constraint; objective location p.52). Control is still boundary state.
     fun set_objective_position(Int objective_id, BoardPosition position):
-        assert(objective_id >= 0 and objective_id < 4, "invalid objective")
+        assert(objective_id >= 0 and objective_id < self.objective_count(), "invalid objective")
         self.objectives[objective_id].position = position
         self.objectives[objective_id].custom_position = true
 
@@ -647,13 +689,24 @@ cls Board:
 
     # Model membership uses any part of its supported circular base (p.9 and
     # the user's Within definition); terrain areas do not impose a height limit.
+    # The parts of a joined area count as the whole of it.
     fun model_in_terrain_area(Model model, Int area_id) -> Bool:
         if area_id < 0 or area_id >= self.terrain_areas.size() or model.geometry.unsupported_footprint:
             return false
-        ref area = self.terrain_areas[area_id]
-        let point = model.geometry_position()
         let radius = model.base_radius_micrometres()
-        return valid_terrain_area(area) and point_area_distance_squared(float(point.x.value), float(point.y.value), area) <= radius * radius
+        return valid_terrain_area(self.terrain_areas[area_id]) and self.area_distance_squared(model, area_id) <= radius * radius
+
+    # The squared distance from the middle of a model to the closest part of
+    # an area, in micrometres.
+    fun area_distance_squared(Model model, Int area_id) -> Float:
+        let point = model.geometry_position()
+        let result = point_area_distance_squared(float(point.x.value), float(point.y.value), self.terrain_areas[area_id])
+        for part in range(self.terrain_areas.size()):
+            if part != area_id and is_same_area(self.terrain_areas, part, area_id):
+                let distance = point_area_distance_squared(float(point.x.value), float(point.y.value), self.terrain_areas[part])
+                if distance < result:
+                    result = distance
+        return result
 
     # Link mission objective points to their terrain areas before the battle
     # (p.52); outside every area they use a 40mm marker (p.88). Overlapping
@@ -664,16 +717,15 @@ cls Board:
         for area_index in range(self.terrain_areas.size()):
             if !valid_terrain_area(self.terrain_areas[area_index]):
                 valid = false
-        for i in range(4):
+        for i in range(self.objective_count()):
             ref objective = candidate[i]
-            let count = 0
+            objective.terrain_objective = false
             for j in range(self.terrain_areas.size()):
                 if point_in_terrain_area(self.objective_position(i), self.terrain_areas[j]):
+                    if objective.terrain_objective and !is_same_area(self.terrain_areas, j, objective.area_id.value):
+                        valid = false
                     objective.area_id = j
-                    count = count + 1
-            objective.terrain_objective = count > 0
-            if count > 1:
-                valid = false
+                    objective.terrain_objective = true
         if valid:
             self.objectives = candidate
         return valid
@@ -724,14 +776,14 @@ cls Board:
 
     # No control at battle start; use the last phase/turn boundary result (p.52).
     fun get_objective_controller(Int objective_id) -> Int:
-        if objective_id < 0 or objective_id >= 4:
+        if objective_id < 0 or objective_id >= self.objective_count():
             return -1
         return int(self.objectives[objective_id].controller.value) - 1
 
     # Snapshot all totals at phase/turn end. Secured control survives ties or
     # absence; only superior opposing OC at phase end removes it (p.52).
     fun update_objective_control(Bool phase_end):
-        for i in range(4):
+        for i in range(self.objective_count()):
             ref objective = self.objectives[i]
             let definition = self.objective_range_definition(i)
             let a = self.objective_control_level(definition, false)
@@ -751,7 +803,7 @@ cls Board:
     # A supplied effect secures an objective already controlled by this army
     # (p.52). This does not grant any new faction/mission ability by itself.
     fun grant_secured_objective(Int objective_id, Bool player):
-        assert(objective_id >= 0 and objective_id < 4, "invalid objective")
+        assert(objective_id >= 0 and objective_id < self.objective_count(), "invalid objective")
         assert(self.get_objective_controller(objective_id) == int(player), "cannot secure uncontrolled objective")
         self.objectives[objective_id].secured_by = self.objectives[objective_id].controller
 
@@ -771,7 +823,7 @@ cls Board:
     # area objectives use their mission point, not a newly invented grid shape.
     fun get_objectives_locations() -> Vector<BoardPosition>:
         let result : Vector<BoardPosition>
-        for i in range(4):
+        for i in range(self.objective_count()):
             result.append(self.objective_position(i))
         return result
 
@@ -779,7 +831,7 @@ cls Board:
     # fixture, not a core control rule (pp.30/52). Index each marker correctly.
     fun score():
         if self.mission_scoring == MissionScoringMode::legacy_four_markers:
-            for i in range(4):
+            for i in range(self.objective_count()):
                 if self.get_objective_controller(i) == int(self.current_player):
                     self.score[int(self.current_player)] = self.score[int(self.current_player)] + 5
 
@@ -892,7 +944,7 @@ fun valid_state_foundations(Board board) -> Bool:
     for index in range(board.terrain_areas.size()):
         if !valid_terrain_area(board.terrain_areas[index]):
             return false
-    for index in range(4):
+    for index in range(board.objective_count()):
         ref objective = board.objectives[index]
         if objective.home.value < 0 or objective.home.value > 2:
             return false

@@ -1,4 +1,5 @@
 import rules
+import battle_layouts
 import game_utils
 
 # a whole game, including army selection
@@ -12,6 +13,14 @@ act play() -> Game:
     subaction*(board) board.shared_actions.pick_army
     board.shared_actions.pick_army = pick_army(board, true)
     subaction*(board) board.shared_actions.pick_army
+    # The force dispositions of the armies decide the layouts to choose from,
+    # but the armies do not record theirs yet, so any of the fifteen pairs can
+    # be played.
+    # https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/#Determine-a-Layout
+    board.current_decision_maker = board.starting_player
+    act choose_battlefield(frm Battlefield battlefield)
+    act choose_layout(frm LayoutLetter letter)
+    set_up_layout(board, battlefield, letter)
     subaction*(board) battle = battle(board)
 
 

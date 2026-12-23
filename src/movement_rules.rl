@@ -1,27 +1,12 @@
 import replacement_rules
 import movement_geometry
 
-# The legacy mission has 5-inch home zones; check the whole base, not the
-# anchor. Actual mission shapes remain supplied-data task 17 (setup pp.14/82).
-fun model_in_home_zone(Model model, Bool player) -> Bool:
-    let radius = model.base_radius_micrometres()
-    if player:
-        return float(model.position.y.value * MICROMETRES_PER_INCH) + radius <= float(5 * MICROMETRES_PER_INCH)
-    return float(model.position.y.value * MICROMETRES_PER_INCH) - radius >= float((BOARD_HEIGHT - 5) * MICROMETRES_PER_INCH)
-
-# Any part touching the opposing deployment zone counts as within (user's
-# definition); horizontal base clearance drives ingress/infiltrators (pp.69/82).
-fun model_distance_to_home_zone(Model model, Bool player) -> Float:
-    if player:
-        return movement_float_max(0.0, float((model.position.y.value - 5) * MICROMETRES_PER_INCH) - model.base_radius_micrometres())
-    return movement_float_max(0.0, float((BOARD_HEIGHT - 5 - model.position.y.value) * MICROMETRES_PER_INCH) - model.base_radius_micrometres())
-
 # Wholly Within quantifies every live base; no anchor-only shortcut (pp.14/84).
-fun unit_in_home_zone(Unit unit, Bool player) -> Bool:
+fun unit_in_home_zone(Board board, Unit unit, Bool player) -> Bool:
     if unit.empty():
         return false
     for i in range(unit.models.size()):
-        if !model_in_home_zone(unit[i], player):
+        if !board.wholly_in_zone(unit[i], player):
             return false
     return true
 
@@ -57,29 +42,29 @@ fun setup_rules_valid(Board board, Unit candidate, MovementKind kind, Bool infil
     if !unit_placement_valid(board, candidate, -1, true):
         return false
     if kind == MovementKind::scout:
-        return unit_in_home_zone(candidate, candidate.owned_by_player1)
+        return unit_in_home_zone(board, candidate, candidate.owned_by_player1)
     if kind == MovementKind::ingress:
         if !separated_from_enemies(board, candidate, -1, 8) or faction_blocks_arrival(board, candidate):
             return false
         if candidate.all_have_ability(AbilityKind::deep_strike):
             return true
         for i in range(candidate.models.size()):
-            if !model_in_edge_strip(candidate[i]) or (board.current_round < 2 and model_distance_to_home_zone(candidate[i], !candidate.owned_by_player1) == 0.0):
+            if !model_in_edge_strip(candidate[i]) or (board.current_round < 2 and board.distance_to_zone(candidate[i], !candidate.owned_by_player1) == 0.0):
                 return false
         return true
     if infiltrates:
         if !separated_from_enemies(board, candidate, -1, 8):
             return false
         for i in range(candidate.models.size()):
-            if model_distance_to_home_zone(candidate[i], !candidate.owned_by_player1) <= float(8 * MICROMETRES_PER_INCH):
+            if board.distance_to_zone(candidate[i], !candidate.owned_by_player1) <= float(8 * MICROMETRES_PER_INCH):
                 return false
         return true
-    return unit_in_home_zone(candidate, candidate.owned_by_player1)
+    return unit_in_home_zone(board, candidate, candidate.owned_by_player1)
 
 # Single-exit staging avoids owning-local cleanup omissions; reject invalid
 # formation setup before removing the original reserve entry (p.14).
 fun setup_at_valid(Board board, Unit unit, BoardPosition anchor, MovementKind kind, Bool infiltrates) -> Bool:
-    if !setup_anchor_possible(unit, anchor, kind, infiltrates):
+    if !setup_anchor_possible(board, unit, anchor, kind, infiltrates):
         return false
     return staged_setup_at_valid(board, unit, anchor, kind, infiltrates)
 
@@ -95,7 +80,7 @@ fun staged_setup_at_valid(Board board, Unit unit, BoardPosition anchor, Movement
 # The first preset model is centred on the anchor. Its base must fit on the
 # board and, for ordinary deployment/Scouts, wholly in its home zone (pp.14/84).
 # No sufficient-placement shortcut is introduced; full validation follows.
-fun setup_anchor_possible(Unit unit, BoardPosition anchor, MovementKind kind, Bool infiltrates) -> Bool:
+fun setup_anchor_possible(Board board, Unit unit, BoardPosition anchor, MovementKind kind, Bool infiltrates) -> Bool:
     if unit.empty() or unit[0].geometry.unsupported_footprint:
         return false
     let radius = unit[0].base_radius_micrometres()
@@ -104,9 +89,7 @@ fun setup_anchor_possible(Unit unit, BoardPosition anchor, MovementKind kind, Bo
     if unit[0].is_alive() and (x < radius or y < radius or x + radius > float(BOARD_WIDTH * MICROMETRES_PER_INCH) or y + radius > float(BOARD_HEIGHT * MICROMETRES_PER_INCH)):
         return false
     if kind == MovementKind::scout or (kind == MovementKind::normal and !infiltrates):
-        if unit.owned_by_player1:
-            return y + radius <= float(5 * MICROMETRES_PER_INCH)
-        return y - radius >= float((BOARD_HEIGHT - 5) * MICROMETRES_PER_INCH)
+        return depth_in_zone(board.deployment_map, unit.owned_by_player1, x, y) >= radius
     return true
 
 # No pending corpse can move; ingress locks all further move types until the
@@ -508,9 +491,9 @@ fun surge_position_score(Board board, Unit final_unit, UnitID source, ModelID mo
 # using only adjacent squares would overcharge non-45-degree paths (pp.12/70).
 # Other final models stay fixed while checking this model's possible endpoints.
 fun best_surge_score(Board board, Unit original, Unit final_unit, UnitID source, ModelID model, UnitID target, Int budget) -> Float:
-    let distances : Float[1320]
-    let visited : Bool[1320]
-    for i in range(1320):
+    let distances : Float[BOARD_SQUARES]
+    let visited : Bool[BOARD_SQUARES]
+    for i in range(BOARD_SQUARES):
         distances[i] = 1000000000.0
     ref moving = original[model]
     let origin = moving.position.x.value * BOARD_HEIGHT + moving.position.y.value
@@ -518,10 +501,10 @@ fun best_surge_score(Board board, Unit original, Unit final_unit, UnitID source,
     let best = 1000000000.0
     let policy : MovementGeometryPolicy
     let maximum = float(budget * MICROMETRES_PER_INCH)
-    for iteration in range(1320):
+    for iteration in range(BOARD_SQUARES):
         let next = -1
         let nearest = 1000000000.0
-        for i in range(1320):
+        for i in range(BOARD_SQUARES):
             if !visited[i] and distances[i] <= maximum and distances[i] < nearest:
                 nearest = distances[i]
                 next = i
@@ -535,7 +518,7 @@ fun best_surge_score(Board board, Unit original, Unit final_unit, UnitID source,
         if best == 0.0:
             break
         let start = geometry_point(position.x.value * MICROMETRES_PER_INCH, position.y.value * MICROMETRES_PER_INCH, moving.geometry_position().z.value)
-        for i in range(1320):
+        for i in range(BOARD_SQUARES):
             if !visited[i]:
                 let finish = geometry_point((i / BOARD_HEIGHT) * MICROMETRES_PER_INCH, (i % BOARD_HEIGHT) * MICROMETRES_PER_INCH, start.z.value)
                 let distance = nearest + segment_length(start, finish)
@@ -613,7 +596,7 @@ fun deployment_candidate_has_position(Board board, Unit unit, Unit candidate) ->
         let y = 0
         while y < BOARD_HEIGHT and !valid:
             let anchor = make_board_position(x, y)
-            if setup_anchor_possible(unit, anchor, MovementKind::normal, infiltrates):
+            if setup_anchor_possible(board, unit, anchor, MovementKind::normal, infiltrates):
                 valid = arrange_setup_candidate(board, candidate, anchor, MovementKind::normal, infiltrates)
             y = y + 1
         x = x + 1

@@ -126,7 +126,7 @@ fun bastion_objective_valid(Board board, UnitID id, Int objective) -> Bool:
     return board.unit_controls_objective(board[id], objective) and board.objectives[objective].secured_by.value != board.objectives[objective].controller.value
 
 fun bastion_objective_present(Board board, UnitID id) -> Bool:
-    for objective in range(4):
+    for objective in range(board.objective_count()):
         if bastion_objective_valid(board, id, objective):
             return true
     return false
@@ -504,7 +504,7 @@ act custodes_timing_choice(ctx Board board, ctx CoreTimingProgress core_progress
         board[ability_unit].katah_readied = true
     else if custodes_rule == CustodesTimingRule::impenetrable_bastion:
         pay_custodes_card(board, ability_unit, Stratagem::custodes_impenetrable_bastion)
-        act secure_bastion(BInt<0, 4> objective) {bastion_objective_valid(board, ability_unit, objective.value)}
+        act secure_bastion(ObjectiveIndex objective) {bastion_objective_valid(board, ability_unit, objective.value)}
         board.grant_secured_objective(objective.value, player)
     else if custodes_rule == CustodesTimingRule::gravimetric_grenade:
         pay_custodes_card(board, ability_unit, Stratagem::custodes_gravimetric_grenade)

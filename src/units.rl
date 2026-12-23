@@ -172,6 +172,13 @@ cls Model:
             self.position.x = x
             self.position.y = y
 
+    # the middle of its base on the table, in micrometres
+    fun middle_x() -> Float:
+        return float(self.position.x.value * MICROMETRES_PER_INCH)
+
+    fun middle_y() -> Float:
+        return float(self.position.y.value * MICROMETRES_PER_INCH)
+
     fun is_character() -> Bool:
         return self.has_keyword(Keyword::character)
 

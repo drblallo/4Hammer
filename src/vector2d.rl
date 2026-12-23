@@ -83,8 +83,12 @@ cls Vector2D:
         to_return.y = float(self.y)
         return to_return
 
+# The battlefields of the Warhammer Event Companion are 44" by 60".
+# https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/
 const BOARD_WIDTH = 44
-const BOARD_HEIGHT = 30
+const BOARD_HEIGHT = 60
+# every whole inch of the table, for tables with one entry for each
+const BOARD_SQUARES = 2640
 using CoordinateX = LinearlyDistributedInt<0, BOARD_WIDTH>
 using CoordinateY = LinearlyDistributedInt<0, BOARD_HEIGHT>
 

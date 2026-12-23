@@ -59,7 +59,7 @@ fun unit_visible_to_unit(Board board, Unit source, Unit target) -> Bool:
             return true
     return false
 
-# User-approved approximation: a centre sight segment crossing a rectangular
+# User-approved approximation: a centre sight segment crossing a
 # terrain area gives partial visibility, including tangent/endpoint crossings.
 # It never creates complete physical occlusion; exact p.50 Solid/Obscuring and
 # physical feature/silhouette geometry are explicitly deferred by the user.
@@ -70,11 +70,10 @@ fun sight_crosses_terrain_area(Model observer, Model target, TerrainArea area) -
     let by = float(target.position.y.value * MICROMETRES_PER_INCH)
     if point_area_distance_squared(ax, ay, area) == 0.0 or point_area_distance_squared(bx, by, area) == 0.0:
         return true
-    let left = float((area.lower.x.value * MICROMETRES_PER_INCH))
-    let right = float((area.upper.x.value * MICROMETRES_PER_INCH))
-    let bottom = float((area.lower.y.value * MICROMETRES_PER_INCH))
-    let top = float((area.upper.y.value * MICROMETRES_PER_INCH))
-    return segments_intersect(ax, ay, bx, by, left, bottom, right, bottom) or segments_intersect(ax, ay, bx, by, right, bottom, right, top) or segments_intersect(ax, ay, bx, by, right, top, left, top) or segments_intersect(ax, ay, bx, by, left, top, left, bottom)
+    for edge in range(4):
+        if segments_intersect(ax, ay, bx, by, area.corner_x(edge), area.corner_y(edge), area.corner_x(edge + 1), area.corner_y(edge + 1)):
+            return true
+    return false
 
 # Intervening areas confer partial obscuration under the user's approximation,
 # never blocked physical visibility. Hiding is checked independently (p.50).
@@ -167,7 +166,7 @@ fun model_is_offboard(Board board, Model model) -> Bool:
 # Range to an objective is a base-range test regardless of current control/OC;
 # Wreckas does not require the marker to be owned (Wreckin' and Lootin').
 fun unit_in_any_objective_range(Board board, Unit unit) -> Bool:
-    for objective in range(4):
+    for objective in range(board.objective_count()):
         let definition = board.objective_range_definition(objective)
         for member in range(unit.models.size()):
             if unit[member].is_alive() and board.model_in_objective_range(unit[member], definition):
