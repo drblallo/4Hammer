@@ -224,7 +224,7 @@ fun attacks_are_identical(Board board, AttackSequenceInfo left, AttackSequenceIn
         return false
     if left.fail_hits_up_to_three != right.fail_hits_up_to_three:
         return false
-    if left.only_hits_on_6 != right.only_hits_on_6 or left.reroll_hits != right.reroll_hits or left.reroll1_hits != right.reroll1_hits or left.reroll_wounds != right.reroll_wounds or left.reroll1_wounds != right.reroll1_wounds:
+    if left.only_hits_on_6 != right.only_hits_on_6 or left.reroll_hits != right.reroll_hits or left.reroll1_hits != right.reroll1_hits or left.reroll_wounds != right.reroll_wounds or left.reroll1_wounds != right.reroll1_wounds or left.reroll_one_hit != right.reroll_one_hit or left.reroll_one_wound != right.reroll_one_wound or left.reroll_one_damage != right.reroll_one_damage:
         return false
     if left.target_toughness != right.target_toughness or left.greater_strenght_wound_protection != right.greater_strenght_wound_protection or left.fight_on_death != right.fight_on_death or left.fight_on_death_roll != right.fight_on_death_roll:
         return false

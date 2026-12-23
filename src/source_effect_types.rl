@@ -96,6 +96,7 @@ enum SourceLabel:
     full_throttle
     get_back_in_da_race
     orks_cargo_enhancement
+    custodes_ability
 
 cls SourceInstance:
     # A recycled source slot cannot satisfy an older pending event.

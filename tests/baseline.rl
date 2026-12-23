@@ -15993,3 +15993,727 @@ fun test_ability_hooks_full_hit_modifier_envelope() -> Bool:
     info.engaged_hit_penalties = 2
     let choices = attack_hit_choices(board, info)
     return choices.size() == MAX_ATTACK_MODIFIER_CHOICES
+
+# ---- Adeptus Custodes
+# https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+
+# One unit of each player, twelve inches apart, in the first player's turn.
+# Only the first player is a Custodes army; the second lends its units.
+fun custodes_fixture(CustodesDatasheet own, CustodesDatasheet foe) -> Board:
+    let board : Board
+    board.units.append(make_custodes_unit(own))
+    board.units.append(make_custodes_unit(foe))
+    board[1].owned_by_player1 = true
+    for side in range(2):
+        for member in range(board[side].models.size()):
+            board[side][member].position = board_position(6 + 4 * member, 6 + 12 * side)
+        board[side].can_shoot = true
+        board[side].can_charge = true
+    board.armies[0].faction = ArmyFaction::adeptus_custodes
+    board.command_points[0] = 3
+    board.command_points[1] = 3
+    board.current_round = 1
+    board.identify_units()
+    board.capture_starting_strengths()
+    register_custodes_passives(board)
+    return board
+
+fun custodes_engage(Board board):
+    for member in range(board[1].models.size()):
+        board[1][member].position = board_position(6 + 4 * member, 9)
+
+# The attack of one weapon of the unit `source` on the other unit.
+fun custodes_attack(Board board, Int source, Int slot) -> AttackSequenceInfo:
+    let fresh : AttackSequenceInfo
+    return declared_attack_info(board, unit_id(source), unit_id(1 - source), make_declared_weapon(board, unit_id(source), 0, slot), fresh)
+
+fun custodes_slot(Unit unit, Bool melee) -> Int:
+    for slot in range(unit[0].weapons.size()):
+        if (unit[0].weapons[slot].profile.range() == 0) == melee:
+            return slot
+    return -1
+
+fun custodes_sum(RuleModifiers modifiers) -> Int:
+    let sum = 0
+    for index in range(modifiers.size()):
+        let amount = modifiers[index].amount.value
+        if modifiers[index].negative or modifiers[index].operation.value == ModifierOperation::subtract.value:
+            amount = 0 - amount
+        sum = sum + amount
+    return sum
+
+fun custodes_plain_foe() -> CustodesDatasheet:
+    return CustodesDatasheet::knight_centura
+
+# Every datasheet musters at both ends of its size with each of its options.
+fun test_custodes_every_datasheet_and_option_is_valid() -> Bool:
+    let sheet : CustodesDatasheet
+    for code in range(max(sheet)):
+        sheet.value = code + 1
+        for size in range(2):
+            for option in range(custodes_main_options(sheet)):
+                let draft = custodes_draft(sheet)
+                if size == 1:
+                    draft.count = custodes_max_models(sheet)
+                draft.extras[0] = custodes_extra_options(sheet) > 0
+                draft.extras[1] = custodes_extra_options(sheet) > 1
+                for member in range(3):
+                    draft.mains[member] = option
+                let unit = make_custodes_unit(draft)
+                if unit.models.size() != draft.count.value or !unit_matches_datasheet(unit, sheet):
+                    return false
+                if unit.starting_strenght.value != unit.models.size() or unit[0].weapons.empty():
+                    return false
+                for member in range(unit.models.size()):
+                    if !valid_model_equipment(unit[member]) or unit[member].geometry.unsupported_footprint:
+                        return false
+                    if unit[member].has_keyword(Keyword::anathema_psykana) == unit[member].has_keyword(Keyword::adeptus_custodes):
+                        return false
+    return true
+
+# A saved battle with every datasheet can be restored.
+fun test_custodes_datasheets_survive_a_save() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::trajann_valoris, CustodesDatasheet::venerable_land_raider)
+    let copy : Board
+    if !from_string(copy, to_string(board)):
+        return false
+    return valid_state_foundations(copy) and unit_matches_datasheet(copy[0], CustodesDatasheet::trajann_valoris)
+
+# The army is built one unit at a time and needs somebody to lead it.
+fun test_custodes_roster_is_built_by_hand() -> Bool:
+    let board : Board
+    let roster = build_custodes_roster(board, false)
+    if can roster.finish_custodes_roster(board):
+        return false
+    roster.choose_custodes_unit(board, CustodesDatasheet::allarus_custodians)
+    let models : BInt<1, 11>
+    models = 4
+    if can roster.choose_custodes_size(board, models):
+        return false
+    models = 3
+    roster.choose_custodes_size(board, models)
+    let option : BInt<0, 4>
+    option = 2
+    if can roster.choose_custodes_weapon(board, option):
+        return false
+    for member in range(3):
+        option = member % 2
+        roster.choose_custodes_weapon(board, option)
+    roster.take_custodes_wargear(board, true)
+    if board.reserve_units.size() != 1 or board.reserve_units[0].models.size() != 3 or !board.reserve_units[0].has_ability(AbilityKind::vexilla):
+        return false
+    # nobody of this unit can be the Warlord
+    if can roster.finish_custodes_roster(board):
+        return false
+    roster.choose_custodes_unit(board, CustodesDatasheet::trajann_valoris)
+    if can roster.choose_custodes_unit(board, CustodesDatasheet::trajann_valoris):
+        return false
+    roster.remove_custodes_unit(board, unit_id(0))
+    roster.finish_custodes_roster(board)
+    return roster.is_done() and board.reserve_units.size() == 1
+
+# Three units of a datasheet at most, unless it is Battleline.
+fun test_custodes_roster_copies() -> Bool:
+    let board : Board
+    for copy in range(3):
+        board.reserve_units.append(make_custodes_unit(CustodesDatasheet::blade_champion))
+        board.reserve_units.append(make_custodes_unit(CustodesDatasheet::custodian_guard_sodality))
+    return !custodes_sheet_addable(board, false, CustodesDatasheet::blade_champion) and custodes_sheet_addable(board, false, CustodesDatasheet::custodian_guard_sodality) == board.reserve_units[1].has_keyword(Keyword::battleline) and custodes_sheet_addable(board, true, CustodesDatasheet::blade_champion)
+
+# The ready army has a legal roster, and only Custodes can be its Warlord.
+fun test_custodes_starter_army_picks_a_warlord() -> Bool:
+    let board : Board
+    let pick = pick_army(board, false)
+    pick.pick_adeptus_custodes(board)
+    if board.armies[0].faction != ArmyFaction::adeptus_custodes or !muster_copies_valid(board):
+        return false
+    pick.choose_warlord_unit(board, unit_id(0))
+    let model : ModelID
+    pick.choose_warlord_model(board, model)
+    return pick.is_done() and board.armies[0].warlord.value > 0 and board.reserve_units[0][0].has_keyword(Keyword::warlord)
+
+# The sisters cannot lead the army, by Daughters of the Abyss.
+fun test_custodes_sisters_are_no_warlords() -> Bool:
+    let board : Board
+    board.reserve_units.append(make_custodes_unit(CustodesDatasheet::aleya))
+    board.reserve_units.append(make_custodes_unit(CustodesDatasheet::knight_centura))
+    board.identify_units()
+    return !has_warlord_choice(board, false, Keyword::adeptus_custodes)
+
+# When Trajann is in the army he must be its Warlord.
+fun test_custodes_trajann_must_be_the_warlord() -> Bool:
+    let board : Board
+    board.reserve_units.append(make_custodes_unit(CustodesDatasheet::shield_captain))
+    board.reserve_units.append(make_custodes_unit(CustodesDatasheet::trajann_valoris))
+    board.identify_units()
+    return !warlord_unit_valid(board, false, unit_id(0), Keyword::adeptus_custodes) and warlord_unit_valid(board, false, unit_id(1), Keyword::adeptus_custodes)
+
+# Three characters are printed with Feel No Pain of their own.
+fun test_custodes_printed_feel_no_pain() -> Bool:
+    let aleya = make_custodes_unit(CustodesDatasheet::aleya)
+    let trajann = make_custodes_unit(CustodesDatasheet::trajann_valoris)
+    let valerian = make_custodes_unit(CustodesDatasheet::valerian)
+    let captain = make_custodes_unit(CustodesDatasheet::shield_captain)
+    return aleya[0].profile.feel_no_pain() == 5 and trajann[0].profile.feel_no_pain() == 5 and valerian[0].profile.feel_no_pain() == 6 and captain[0].profile.feel_no_pain() > 6
+
+# ---- Martial Ka'tah
+
+# Units are readied by their own Command phase, wherever they are; tanks and
+# sisters have no ka'tah.
+fun test_custodes_katahs_are_readied() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::custodian_wardens, CustodesDatasheet::custodian_wardens)
+    board.units.append(make_custodes_unit(CustodesDatasheet::pallas_grav_attack))
+    board.reserve_units.append(make_custodes_unit(CustodesDatasheet::vertus_praetors))
+    board.reserve_units.append(make_custodes_unit(CustodesDatasheet::vigilator_squad))
+    board.identify_units()
+    on_command_phase_begins(board)
+    return board[0].katah_readied and !board[1].katah_readied and !board[2].katah_readied and board.reserve_units[0].katah_readied and !board.reserve_units[1].katah_readied
+
+# Using a ka'tah spends the readiness. A Shield-Captain readies his unit once
+# more in each battle round.
+fun test_custodes_master_of_katahs_once_a_round() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::shield_captain, custodes_plain_foe())
+    board[0].katah_readied = true
+    use_custodes_katah(board, board[0], CustodesKatah::dacatarai)
+    if board[0].katah_readied or !can_use_katah(board, board[0]):
+        return false
+    use_custodes_katah(board, board[0], CustodesKatah::kaptaris)
+    if can_use_katah(board, board[0]):
+        return false
+    board.current_round = 2
+    return can_use_katah(board, board[0])
+
+fun custodes_with_katah(CustodesKatah katah) -> Board:
+    let board = custodes_fixture(CustodesDatasheet::custodian_wardens, custodes_plain_foe())
+    board[0].katah_readied = true
+    use_custodes_katah(board, board[0], katah)
+    return board
+
+# Dacatarai re-rolls the 1s to hit in melee, but not against tanks.
+fun test_custodes_dacatarai() -> Bool:
+    let board = custodes_with_katah(CustodesKatah::dacatarai)
+    let melee = custodes_slot(board[0], true)
+    if !custodes_attack(board, 0, melee).reroll1_hits:
+        return false
+    board[1][0].keywords.append(Keyword::vehicle)
+    return !custodes_attack(board, 0, melee).reroll1_hits
+
+# Kaptaris makes the unit harder to hit in melee, until the phase ends.
+fun test_custodes_kaptaris_lasts_the_phase() -> Bool:
+    let board = custodes_with_katah(CustodesKatah::kaptaris)
+    let melee = custodes_slot(board[1], true)
+    let before = custodes_sum(custodes_attack(board, 1, melee).attack_hit_modifiers)
+    board.phase_serial = board.phase_serial.value + 1
+    refresh_source_effects(board, TimingWindow::none)
+    return before == -1 and custodes_sum(custodes_attack(board, 1, melee).attack_hit_modifiers) == 0
+
+# Rendax gives Lethal Hits against monsters and vehicles alone.
+fun test_custodes_rendax() -> Bool:
+    let board = custodes_with_katah(CustodesKatah::rendax)
+    let rules : WeaponAbilitySet
+    append_custodes_weapon_rules(board, unit_id(0), board[0][0].weapons[custodes_slot(board[0], true)].profile, rules)
+    let ranged : WeaponAbilitySet
+    append_custodes_weapon_rules(board, unit_id(0), Weapon::custodes_guardian_spear_ranged, ranged)
+    return rules.size() == 1 and rules[0].kind == WeaponRuleKind::letal_hits and rules[0].target_condition.size() == 2 and ranged.empty()
+
+# Salvus ignores what makes shooting worse and keeps what makes it better.
+fun test_custodes_salvus() -> Bool:
+    let board = custodes_with_katah(CustodesKatah::salvus)
+    let info : AttackSequenceInfo
+    info.source = Weapon::custodes_guardian_spear_ranged
+    info.attack_wound_modifiers.append(rule_modifier(ModifierOperation::add, -1))
+    info.attack_wound_modifiers.append(rule_modifier(ModifierOperation::add, 1))
+    append_custodes_attack_effects(board, unit_id(0), unit_id(1), make_declared_weapon(board, unit_id(0), 0, 0), info)
+    return info.may_ignore_hit_modifiers and info.may_ignore_skill_modifiers and custodes_sum(info.attack_wound_modifiers) == 1
+
+# Calistus moves through every model, but only in the moves it names.
+fun test_custodes_calistus() -> Bool:
+    let board = custodes_with_katah(CustodesKatah::calistus)
+    let move_policy = movement_policy(board[0], board[0][0], MovementKind::normal, false)
+    let charge_policy = movement_policy(board[0], board[0][0], MovementKind::surge, false)
+    return move_policy.traverse_enemies and !move_policy.exclude_monster_vehicle and !charge_policy.traverse_enemies
+
+# Conservai lets an engaged and shocked unit act, and shoot after that.
+fun test_custodes_conservai() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::custodian_guard_sodality, custodes_plain_foe())
+    custodes_engage(board)
+    board.begin_phase(BattlePhase::shooting)
+    if action_start_valid(board, unit_id(0), false):
+        return false
+    board[0].katah_readied = true
+    use_custodes_katah(board, board[0], CustodesKatah::conservai)
+    if !action_start_valid(board, unit_id(0), false):
+        return false
+    board[0].battle_socked = true
+    if !board[0].allows_action_start():
+        return false
+    board[0].battle_socked = false
+    board[1][0].position = board_position(6, 20)
+    let shoots = shooting_unit_valid(board, unit_id(0))
+    return shoots and begin_unit_action(board, unit_id(0), false) and shooting_unit_valid(board, unit_id(0))
+
+# ---- the other army rules
+
+# Aegis of the Emperor saves on 5+ from mortal wounds alone; the sisters save
+# on 3+ from psychic attacks, and lend a 5+ to the Custodes near them.
+fun test_custodes_feel_no_pain() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::custodian_guard_sodality, custodes_plain_foe())
+    if custodes_feel_no_pain(board, board[0], true, false) != 5 or custodes_feel_no_pain(board, board[0], false, false) != 7 or custodes_feel_no_pain(board, board[0], false, true) != 7:
+        return false
+    if custodes_feel_no_pain(board, board[1], true, false) != 7 or custodes_feel_no_pain(board, board[1], false, true) != 3:
+        return false
+    let sisters = make_custodes_unit(CustodesDatasheet::vigilator_squad)
+    for member in range(sisters.models.size()):
+        sisters[member].position = board_position(6 + 2 * member, 10)
+    board.units.append(sisters)
+    board.identify_units()
+    if custodes_feel_no_pain(board, board[0], false, true) != 5:
+        return false
+    for member in range(sisters.models.size()):
+        board[2][member].position = board_position(6 + 2 * member, 30)
+    return custodes_feel_no_pain(board, board[0], false, true) == 7
+
+# The roll happens where wounds are lost.
+fun test_custodes_aegis_rolls_for_mortal_wounds() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::custodian_guard_sodality, custodes_plain_foe())
+    let mortals = resolve_mortal_wounds(board, unit_id(0), unit_id(1), true, attack_test_count(1))
+    mortals.select_mortal_model(board, damage_test_model(0))
+    mortals.roll(board, attack_test_die(5))
+    if !mortals.is_done() or board[0][0].suffered_wounds != 0:
+        return false
+    let more = resolve_mortal_wounds(board, unit_id(0), unit_id(1), true, attack_test_count(1))
+    more.select_mortal_model(board, damage_test_model(0))
+    more.roll(board, attack_test_die(4))
+    return more.is_done() and board[0][0].suffered_wounds == 1
+
+# Aquila Commander counts only for the Warlord.
+fun test_custodes_aquila_commander() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::shield_captain, custodes_plain_foe())
+    on_battle_round_begins(board)
+    if board.command_points[0] != 3:
+        return false
+    board.armies[0].warlord = board[0][0].identity
+    on_battle_round_begins(board)
+    return board.command_points[0] == 4 and board.command_points[1] == 3
+
+# ---- datasheet abilities
+
+# A Vexilla adds to the Objective Control of its unit, while it stands.
+fun test_custodes_vexilla() -> Bool:
+    let draft = custodes_draft(CustodesDatasheet::custodian_wardens)
+    draft.extras[0] = true
+    let board = custodes_fixture(CustodesDatasheet::custodian_wardens, custodes_plain_foe())
+    let plain = board[0].model_objective_control(0)
+    let unit = make_custodes_unit(draft)
+    board.units.append(unit)
+    board.identify_units()
+    register_custodes_passives(board)
+    refresh_source_effects(board, TimingWindow::none)
+    return board[2].model_objective_control(0) == plain + 1 and board[2].model_objective_control(1) == plain + 1 and board[0].model_objective_control(0) == plain
+
+# Seeker's Instincts: two more inches, and advances and charges re-rolled.
+fun test_custodes_seekers_instincts() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::knight_centura, custodes_plain_foe())
+    refresh_source_effects(board, TimingWindow::none)
+    let advance : AdvanceRollEffects
+    append_advance_roll_effects(board, board[0], advance)
+    let charge : ChargeRollEffects
+    append_charge_roll_effects(board, board[0], charge)
+    let printed = board[0][0].profile.movement()
+    return advance.reroll and charge.reroll and board[0][0].effective_movement(printed) == printed + 2
+
+# Tenacious Spirit grows with the losses.
+fun test_custodes_tenacious_spirit() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::allarus_custodians, custodes_plain_foe())
+    if !board[0].has_ability(AbilityKind::tenacious_spirit):
+        board[0][0].abilities.append(AbilityKind::tenacious_spirit)
+        board[0][1].abilities.append(AbilityKind::tenacious_spirit)
+    let whole = custodes_attack(board, 0, 0)
+    board[0].starting_strenght = 3
+    let hurt = custodes_attack(board, 0, 0)
+    board[0].starting_strenght = 5
+    let few = custodes_attack(board, 0, 0)
+    return custodes_sum(whole.attack_hit_modifiers) == 0 and custodes_sum(hurt.attack_hit_modifiers) == 1 and custodes_sum(hurt.attack_wound_modifiers) == 0 and custodes_sum(few.attack_wound_modifiers) == 1
+
+# Abilities of the target: -1 to wound for stronger attacks, -1 to hit in
+# melee, one less AP.
+fun test_custodes_defences() -> Bool:
+    let board = custodes_fixture(custodes_plain_foe(), CustodesDatasheet::vigilator_squad)
+    let melee = custodes_slot(board[0], true)
+    if custodes_sum(custodes_attack(board, 0, melee).attack_hit_modifiers) != -1:
+        return false
+    board[1][0].abilities.append(AbilityKind::unyielding_ancient)
+    board[1][0].abilities.append(AbilityKind::living_fortress)
+    let info = custodes_attack(board, 0, melee)
+    let stronger = info.attack_strength() > board[1].get_unit_toughtness()
+    return (custodes_sum(info.attack_wound_modifiers) == -1) == stronger and custodes_sum(info.ap_modifiers) == 1
+
+# Trajann helps the units within 6", not the tanks, and not from far away.
+fun test_custodes_captain_general_aura() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::custodian_guard_sodality, custodes_plain_foe())
+    let trajann = make_custodes_unit(CustodesDatasheet::trajann_valoris)
+    trajann[0].position = board_position(10, 10)
+    board.units.append(trajann)
+    board.identify_units()
+    let info = custodes_attack(board, 0, 0)
+    board[2][0].position = board_position(40, 25)
+    let far = custodes_attack(board, 0, 0)
+    return info.reroll1_hits and info.reroll1_wounds and !far.reroll1_wounds
+
+# Moment Shackle: the 3+ is for Trajann, once in the battle, for one phase.
+fun test_custodes_moment_shackle_save() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::trajann_valoris, custodes_plain_foe())
+    board.begin_phase(BattlePhase::fight)
+    let window = resolve_timing_window(board, TimingWindow::fight_start)
+    window.use_custodes_rule(board, CustodesTimingRule::shackle_save)
+    window.choose_ability_unit(board, unit_id(0))
+    let shackled = board[0][0].effective_invulnerable_save()
+    if can window.use_custodes_rule(board, CustodesTimingRule::shackle_attacks):
+        return false
+    board.phase_serial = board.phase_serial.value + 1
+    refresh_source_effects(board, TimingWindow::none)
+    return shackled == 3 and board[0][0].effective_invulnerable_save() > 3
+
+# The other half of the shackle gives three attacks to the axe.
+fun test_custodes_moment_shackle_attacks() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::trajann_valoris, custodes_plain_foe())
+    let axe = custodes_slot(board[0], true)
+    let modifiers : RuleModifiers
+    append_custodes_weapon_modifiers(board, unit_id(0), make_declared_weapon(board, unit_id(0), 0, axe), ModifiedCharacteristic::attacks, modifiers)
+    if !modifiers.empty():
+        return false
+    grant_custodes_effect(board, board[0], board[0], CUSTODES_SHACKLE_RULE, RuleEffectKind::shackle_attacks, 1, SourceDuration::phase)
+    append_custodes_weapon_modifiers(board, unit_id(0), make_declared_weapon(board, unit_id(0), 0, axe), ModifiedCharacteristic::attacks, modifiers)
+    return custodes_sum(modifiers) == 3
+
+# Sword of the Throne has to choose a mark, and a new one when it falls.
+fun test_custodes_sword_of_the_throne() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::blade_champion, custodes_plain_foe())
+    board.units.append(make_custodes_unit(CustodesDatasheet::knight_centura))
+    board[2].owned_by_player1 = true
+    board[2][0].position = board_position(20, 18)
+    board.identify_units()
+    let window = resolve_timing_window(board, TimingWindow::round_start)
+    if can window.finish_timing_rules(board):
+        return false
+    window.use_custodes_rule(board, CustodesTimingRule::sword_of_the_throne)
+    if can window.choose_custodes_mark(board, unit_id(0)):
+        return false
+    window.choose_custodes_mark(board, unit_id(1))
+    let melee = custodes_slot(board[0], true)
+    if !window.is_done() or custodes_sum(custodes_attack(board, 0, melee).attack_wound_modifiers) != 1:
+        return false
+    if unmarked_champion(board, false).value != 0:
+        return false
+    board[1].models.clear()
+    return unmarked_champion(board, false) == board[0][0].identity
+
+# Neutronium Cascade Mine: within 3", once, and nothing on a 1.
+fun test_custodes_cascade_mine() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::venatari_with_verutum_lances, custodes_plain_foe())
+    if custodes_rule_available(board, TimingWindow::charge_start, false, CustodesTimingRule::cascade_mine):
+        return false
+    custodes_engage(board)
+    let window = resolve_timing_window(board, TimingWindow::charge_start)
+    window.use_custodes_rule(board, CustodesTimingRule::cascade_mine)
+    window.choose_ability_unit(board, unit_id(0))
+    window.choose_mine_target(board, unit_id(1))
+    window.roll(board, attack_test_die(1))
+    return board[1][0].suffered_wounds == 0 and !custodes_rule_available(board, TimingWindow::charge_start, false, CustodesTimingRule::cascade_mine)
+
+# The mine does D3 mortal wounds, or two of them to a vehicle.
+fun test_custodes_cascade_mine_on_a_vehicle() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::venatari_with_kinetic_destroyers, CustodesDatasheet::anathema_psykana_rhino)
+    board[1][0].position = board_position(6, 10)
+    let window = resolve_timing_window(board, TimingWindow::charge_start)
+    window.use_custodes_rule(board, CustodesTimingRule::cascade_mine)
+    window.choose_ability_unit(board, unit_id(0))
+    window.choose_mine_target(board, unit_id(1))
+    window.roll(board, attack_test_die(2))
+    window.quantity(board, attack_test_die(3))
+    window.quantity(board, attack_test_die(2))
+    for wound in range(5):
+        window.select_mortal_model(board, damage_test_model(0))
+    return board[1][0].suffered_wounds == 5
+
+# Take Wing is for the end of the opponent's Fight phase.
+fun test_custodes_take_wing() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::venatari_with_kinetic_destroyers, custodes_plain_foe())
+    if custodes_rule_available(board, TimingWindow::fight_end, false, CustodesTimingRule::take_wing):
+        return false
+    board.current_player = true
+    board.timing.active_player = true
+    let window = resolve_timing_window(board, TimingWindow::fight_end)
+    window.use_custodes_rule(board, CustodesTimingRule::take_wing)
+    window.choose_ability_unit(board, unit_id(0))
+    return board[0].retired and board.reserve_units.size() == 1 and board.reserve_units[0].history.strategic_reserve
+
+# Swift Ruin brings the unit in for nothing, once in the phase, and leaves
+# Rapid Ingress to the others.
+fun test_custodes_swift_ruin() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::venatari_with_verutum_lances, custodes_plain_foe())
+    board[1][0].position = board_position(30, 22)
+    board.current_player = true
+    board.timing.active_player = true
+    board.begin_phase(BattlePhase::movement)
+    if !reposition_unit(board, unit_id(0)):
+        return false
+    let window = resolve_timing_window(board, TimingWindow::movement_end)
+    window.use_custodes_rule(board, CustodesTimingRule::swift_ruin)
+    window.choose_swift_unit(board, unit_id(0))
+    let arrived = false
+    for x in range(BOARD_WIDTH):
+        for y in range(BOARD_HEIGHT):
+            if !arrived and can window.swift_ingress_at(board, board_position(x, y)):
+                window.swift_ingress_at(board, board_position(x, y))
+                arrived = true
+    return arrived and board.reserve_units.empty() and has_live_model(board[0]) and board.command_points[0] == 3 and board.can_use_strat(false, Stratagem::rapid_ingress)
+
+# The Teleport-shunter takes an unengaged captain elsewhere, once.
+fun test_custodes_teleport_shunter() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::shield_captain_in_allarus_terminator_armour, custodes_plain_foe())
+    board.begin_phase(BattlePhase::movement)
+    let window = resolve_timing_window(board, TimingWindow::movement_start)
+    window.use_custodes_rule(board, CustodesTimingRule::teleport_shunter)
+    window.choose_ability_unit(board, unit_id(0))
+    let arrived = false
+    for x in range(BOARD_WIDTH):
+        for y in range(BOARD_HEIGHT):
+            if !arrived and can window.shunter_ingress_at(board, board_position(x, y)):
+                window.shunter_ingress_at(board, board_position(x, y))
+                arrived = true
+    if !arrived or !has_live_model(board[0]) or custodes_rule_available(board, TimingWindow::movement_start, false, CustodesTimingRule::teleport_shunter):
+        return false
+    let engaged = custodes_fixture(CustodesDatasheet::shield_captain_in_allarus_terminator_armour, custodes_plain_foe())
+    custodes_engage(engaged)
+    return !custodes_rule_available(engaged, TimingWindow::movement_start, false, CustodesTimingRule::teleport_shunter)
+
+# Purity of Execution detects one enemy within 18", for the phase.
+fun test_custodes_purity_of_execution() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::prosecutor_squad, custodes_plain_foe())
+    board.begin_phase(BattlePhase::shooting)
+    let window = resolve_timing_window(board, TimingWindow::shooting_start)
+    let before = faction_detection_modifier(board, board[1])
+    window.use_custodes_rule(board, CustodesTimingRule::purity_of_execution)
+    window.choose_ability_unit(board, unit_id(0))
+    window.choose_detected_unit(board, unit_id(1))
+    return before == 0 and faction_detection_modifier(board, board[1]) == 3 and !custodes_rule_available(board, TimingWindow::shooting_start, false, CustodesTimingRule::purity_of_execution)
+
+fun model_stands_at(Model model, Int x, Int y) -> Bool:
+    return model.position.x.value == x and model.position.y.value == y
+
+# Sweeping Advance needs a unit that could fight in this phase.
+fun test_custodes_sweeping_advance() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::shield_captain_on_dawneagle_jetbike, custodes_plain_foe())
+    board.begin_phase(BattlePhase::fight)
+    if custodes_rule_available(board, TimingWindow::fight_end, false, CustodesTimingRule::sweeping_advance):
+        return false
+    custodes_engage(board)
+    refresh_fight_eligibility(board)
+    let window = resolve_timing_window(board, TimingWindow::fight_end)
+    window.use_custodes_rule(board, CustodesTimingRule::sweeping_advance)
+    window.choose_ability_unit(board, unit_id(0))
+    window.choose_reactive_skies(board, false)
+    if !(can window.move_to(board, board_position(6, 2))):
+        return false
+    window.move_to(board, board_position(6, 2))
+    return model_stands_at(board[0][0], 6, 2) and board[0].history.fell_back_this_turn and !custodes_rule_available(board, TimingWindow::fight_end, false, CustodesTimingRule::sweeping_advance)
+
+# A fallen Contemptor rolls at the end of the phase, and returns on a 2+.
+fun custodes_revival(Int face) -> Board:
+    let board = custodes_fixture(CustodesDatasheet::venerable_contemptor_dreadnought, custodes_plain_foe())
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].destroyed_phase = board.phase_serial.value + 1
+    board[0].destroyed_models.value.append(board[0][0])
+    board[0].destroyed_models.value[0].suffered_wounds = 12
+    board[0].models.clear()
+    let window = resolve_timing_window(board, TimingWindow::shooting_end)
+    if can window.finish_timing_rules(board):
+        return board
+    window.use_custodes_rule(board, CustodesTimingRule::ancient_revival)
+    window.roll(board, attack_test_die(face))
+    if can window.place_returned_model(board, board_position(6, 6)):
+        window.place_returned_model(board, board_position(6, 6))
+    return board
+
+fun test_custodes_ancient_revival() -> Bool:
+    let board = custodes_revival(2)
+    let fallen = custodes_revival(1)
+    return board[0].models.size() == 1 and board[0][0].wounds_left() == 3 and fallen[0].models.empty() and !ancient_unit_valid(fallen, false, unit_id(0))
+
+# ---- after shooting
+
+fun custodes_hits(Board board, UnitID source, UnitID target, Int hits, Int lost):
+    let record : AttackResultRecord
+    record.target = board[target].identity
+    record.successful_hits = hits
+    record.wounds_lost = lost
+    board.attack_records.append(record)
+
+# Mobile Hunter moves after shooting and gives up the charge.
+fun test_custodes_mobile_hunter() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::pallas_grav_attack, custodes_plain_foe())
+    board.begin_phase(BattlePhase::shooting)
+    let after = custodes_post_attack(board, unit_id(0), false)
+    after.use_mobile_hunter(board, true)
+    after.roll(board, attack_test_die(4))
+    after.choose_reactive_skies(board, false)
+    if can after.move_to(board, board_position(6, 11)) or !(can after.move_to(board, board_position(6, 10))):
+        return false
+    after.move_to(board, board_position(6, 10))
+    return !board[0].can_charge and model_stands_at(board[0][0], 6, 10)
+
+# Saturation Volleys needs a hit, and spares monsters and vehicles.
+fun test_custodes_saturation_volleys() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::sagittarum_custodians_sodality, custodes_plain_foe())
+    board.begin_phase(BattlePhase::shooting)
+    let nothing = custodes_post_attack(board, unit_id(0), false)
+    if !nothing.is_done():
+        return false
+    custodes_hits(board, unit_id(0), unit_id(1), 1, 0)
+    let after = custodes_post_attack(board, unit_id(0), false)
+    after.suppress_unit(board, unit_id(1))
+    let suppressed = custodes_sum(custodes_attack(board, 1, 0).attack_hit_modifiers)
+    board[1][0].keywords.append(Keyword::vehicle)
+    return suppressed == -1 and !saturation_available(board, unit_id(0))
+
+# Sanctified Flames shocks a unit it hit, with -1 when it is a psyker.
+fun test_custodes_sanctified_flames() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::witchseeker_squad, custodes_plain_foe())
+    board.begin_phase(BattlePhase::shooting)
+    custodes_hits(board, unit_id(0), unit_id(1), 2, 0)
+    board[1][0].keywords.append(Keyword::psyker)
+    let after = custodes_post_attack(board, unit_id(0), false)
+    after.sanctify_unit(board, unit_id(1))
+    let needed = board[1].get_leadership()
+    after.roll_pair(board, attack_test_die(needed - 1), attack_test_die(1))
+    return after.is_done() and board[1].battle_socked
+
+# The Coronus answers the shots that hurt it, once in the phase.
+fun test_custodes_repulsor() -> Bool:
+    let board = custodes_fixture(custodes_plain_foe(), CustodesDatasheet::coronus_grav_carrier)
+    board.begin_phase(BattlePhase::shooting)
+    custodes_hits(board, unit_id(0), unit_id(1), 1, 0)
+    if custodes_reaction_available(board, unit_id(0)):
+        return false
+    custodes_hits(board, unit_id(0), unit_id(1), 1, 2)
+    let after = custodes_post_attack(board, unit_id(0), false)
+    if !board.current_decision_maker:
+        return false
+    after.use_custodes_reaction(board, unit_id(1))
+    after.roll(board, attack_test_die(3))
+    after.choose_reactive_skies(board, false)
+    after.move_to(board, board_position(6, 21))
+    return after.is_done() and model_stands_at(board[1][0], 6, 21) and !board.current_decision_maker
+
+# Vengeful Surge heads for the closest enemy, once in the battle.
+fun test_custodes_vengeful_surge() -> Bool:
+    let board = custodes_fixture(custodes_plain_foe(), CustodesDatasheet::shield_captain)
+    board.begin_phase(BattlePhase::shooting)
+    custodes_hits(board, unit_id(0), unit_id(1), 1, 2)
+    let after = custodes_post_attack(board, unit_id(0), false)
+    after.use_custodes_reaction(board, unit_id(1))
+    after.roll(board, attack_test_die(2))
+    after.select_surge_target(board, unit_id(0))
+    if !(can after.move_to(board, board_position(6, 14))):
+        return false
+    after.move_to(board, board_position(6, 14))
+    return after.is_done() and !vengeful_surge_available(board, unit_id(1))
+
+# ---- movement
+
+# The sisters' Knight-Centura lets nobody walk away.
+fun test_custodes_corner_the_quarry() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::knight_centura, CustodesDatasheet::custodian_guard_sodality)
+    custodes_engage(board)
+    if !faction_forces_escape(board, board[1]):
+        return false
+    let calm : EscapeRollEffects
+    append_escape_roll_effects(board, board[1], calm)
+    board[1].battle_socked = true
+    let shocked : EscapeRollEffects
+    append_escape_roll_effects(board, board[1], shocked)
+    board[1][0].keywords.append(Keyword::vehicle)
+    return calm.ordinary_modifiers.empty() and custodes_sum(shocked.ordinary_modifiers) == -1 and !faction_forces_escape(board, board[1])
+
+fun custodes_transport(CustodesDatasheet carrier, CustodesDatasheet cargo, MovementKind kind) -> Board:
+    let board = custodes_fixture(carrier, custodes_plain_foe())
+    board[1][0].position = board_position(40, 25)
+    let passengers = make_custodes_unit(cargo)
+    board.embarked_units.append(passengers)
+    board.identify_units()
+    board.embarked_units[0].embarked_transport = board[0][0].identity
+    mark_unit_offboard(board.embarked_units[0], true)
+    board.begin_phase(BattlePhase::movement)
+    record_move(board, unit_id(0), kind)
+    return board
+
+# Assault Ramp charges out after a normal move; an Assault Vehicle also lets
+# its passengers out after an advance, but not to charge.
+fun test_custodes_disembark_modes() -> Bool:
+    let ramp = custodes_transport(CustodesDatasheet::venerable_land_raider, CustodesDatasheet::custodian_guard_sodality, MovementKind::normal)
+    let location = find_passenger_carrier(ramp, ramp.embarked_units[0].embarked_transport)
+    if !passenger_can_disembark(ramp, unit_id(0)) or !(required_disembark_mode(ramp, ramp.embarked_units[0], location) == DisembarkMode::assault):
+        return false
+    let rhino = custodes_transport(CustodesDatasheet::anathema_psykana_rhino, CustodesDatasheet::vigilator_squad, MovementKind::advance)
+    let vehicle = rhino[0].has_ability(AbilityKind::assault_vehicle)
+    if passenger_can_disembark(rhino, unit_id(0)) != vehicle:
+        return false
+    if !vehicle:
+        rhino[0][0].abilities.append(AbilityKind::assault_vehicle)
+    location = find_passenger_carrier(rhino, rhino.embarked_units[0].embarked_transport)
+    if !passenger_can_disembark(rhino, unit_id(0)) or !(required_disembark_mode(rhino, rhino.embarked_units[0], location) == DisembarkMode::shock):
+        return false
+    let exit = disembark(rhino, unit_id(0), false)
+    exit.confirm_disembark_mode(rhino, DisembarkMode::shock)
+    if !(can exit.use_legal_disembark_setup(rhino)):
+        return false
+    exit.use_legal_disembark_setup(rhino)
+    if can exit.finish_disembark_setup(rhino):
+        exit.finish_disembark_setup(rhino)
+    return exit.is_done() and rhino.embarked_units.empty() and !rhino.units.back().can_charge
+
+# ---- dice
+
+# Hero of Lion's Gate changes one die of the battle into a 6.
+fun test_custodes_hero_turns_a_die() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::valerian, custodes_plain_foe())
+    board.attack_info = custodes_attack(board, 0, custodes_slot(board[0], true))
+    if !faction_six_available(board, board[0], false):
+        return false
+    let batch = collect_attack_dice(board, attack_test_count(2), false, false, false, false, unit_id(0), false, true)
+    batch.roll(board, attack_test_die(2))
+    batch.roll(board, attack_test_die(6))
+    if can batch.turn_into_six(board, attack_test_die(6)) or can batch.turn_into_six(board, attack_test_die(3)):
+        return false
+    batch.turn_into_six(board, attack_test_die(2))
+    return batch.is_done() and batch.pool.faces[5] == 2 and !faction_six_available(board, board[0], false)
+
+# Advanced Firepower re-rolls one hit, whatever its face, and only one.
+fun test_custodes_advanced_firepower() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::caladius_grav_tank, CustodesDatasheet::anathema_psykana_rhino)
+    let info = custodes_attack(board, 0, custodes_slot(board[0], false))
+    if info.reroll_one_hit != board[0].has_ability(AbilityKind::advanced_firepower):
+        return false
+    let batch = collect_attack_dice(board, attack_test_count(2), false, false, false, false, unit_id(0), true, false)
+    batch.roll(board, attack_test_die(2))
+    batch.roll(board, attack_test_die(3))
+    batch.select_reroll(board, attack_test_die(3))
+    batch.reroll(board, attack_test_die(5))
+    return batch.is_done() and batch.one_used and batch.pool.faces[4] == 1
+
+# The single damage re-roll costs nothing and comes once.
+fun test_custodes_single_damage_reroll() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::caladius_grav_tank, custodes_plain_foe())
+    board.command_points[0] = 0
+    board.attack_info.reroll_one_damage = true
+    let zero : StatModifier
+    let damage = evaluate_weapon_characteristic(board, dice_stat(3), zero, false, unit_id(0))
+    damage.quantity(board, attack_test_die(1))
+    damage.keep_it(board, false)
+    damage.reroll(board, attack_test_die(3))
+    if damage.result.value != 3 or !board.one_damage_rerolled:
+        return false
+    let second = evaluate_weapon_characteristic(board, dice_stat(3), zero, false, unit_id(0))
+    second.quantity(board, attack_test_die(1))
+    return second.is_done()

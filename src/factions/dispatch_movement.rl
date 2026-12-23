@@ -3,6 +3,7 @@ import factions.orks.psychic
 import factions.orks.queries
 import factions.orks.recovery
 import factions.orks.transports
+import factions.custodes.movement
 
 # Calculation/event-specific contracts for any army implementation. Queries
 # are pure; appenders mutate only their initialized output. Actions borrow
@@ -15,7 +16,13 @@ import factions.orks.transports
 # decline Assault; core applies that mode's exit/charge rules. False grants no
 # mode exception and does not prohibit ordinary disembarkation.
 fun faction_assault_disembark(Board board, Unit carrier_unit) -> Bool:
-    return orks_assault_disembark(board, carrier_unit)
+    return orks_assault_disembark(board, carrier_unit) or custodes_assault_disembark(carrier_unit)
+
+# Whether the passengers of this carrier can leave it after its advance, set
+# up within 3" and without charging in this turn. Pure; the core checks the
+# phase, the placement and that they did not embark in this phase.
+fun faction_shock_disembark(Unit carrier_unit) -> Bool:
+    return custodes_shock_disembark(carrier_unit)
 
 # Return an absolute Scouts allowance in inches, or a negative value to use
 # core's printed-distance calculation. Nonnegative values replace that result;
@@ -44,6 +51,7 @@ fun faction_special_move_available(Board board, Unit unit, MovementKind kind) ->
 # change positions or waive endpoint validation as a side effect.
 fun faction_prepare_movement_policy(Unit unit, MovementKind kind, MovementGeometryPolicy policy):
     orks_prepare_movement_policy(unit, kind, policy)
+    custodes_finish_movement_policy(unit, kind, policy)
 
 # Apply final kind-specific traversal overrides after common movement policy
 # and the prepare hook. Mutate only policy; no applicable override is a no-op.
@@ -64,7 +72,7 @@ fun on_move_permissions_selected(Board board, UnitID source, MovementKind kind):
 # eligibility and after fallback reactions; it rechecks at that later boundary.
 # Default false; core rolls hazards and applies resulting damage separately.
 fun faction_forces_escape(Board board, Unit unit) -> Bool:
-    return orks_forces_escape(board, unit)
+    return orks_forces_escape(board, unit) or custodes_forces_escape(board, unit)
 
 # Return the nonnegative penalty subtracted from each ordinary Desperate
 # Escape die, or zero. Core counts results <= 2 after this penalty as failures;
@@ -78,8 +86,10 @@ fun faction_forces_escape(Board board, Unit unit) -> Bool:
 # for Movement, before paid move-selection choices and mode selection. Check
 # their own usage/targets and finish each nested effect. Return completed if
 # none apply; finishing the menu must not consume ordinary movement by itself.
-fun on_unit_selected_to_move(Board board, UnitID source) -> OrksMovementAbilities:
-    return orks_movement_abilities(board, source)
+act on_unit_selected_to_move(ctx Board board, frm UnitID source) -> UnitMovementSelection:
+    board.shared_actions.orks_movement_abilities = orks_movement_abilities(board, source)
+    subaction*(board) board.shared_actions.orks_movement_abilities
+    subaction*(board) custodes_selection = custodes_movement_selection(board, source)
 
 # Resolve remaining extension effects after core has completed a successful
 # charge and drained the ordered core/faction charge-effect menu. source is the
@@ -266,12 +276,14 @@ fun append_charge_roll_effects(Unit unit, ChargeRollEffects effects):
 # A reroll permission does not bypass the one-reroll rule (core pp16/37).
 fun append_charge_roll_effects(Board board, Unit unit, ChargeRollEffects effects):
     append_orks_charge_roll_effects(board, unit, effects)
+    effects.reroll = effects.reroll or custodes_rerolls_moves(unit)
 
 # Advance has its own roll boundary and output. Contributions are evaluated
 # before rerolls and refreshed after accepted roll-stage effects; core applies
 # their arithmetic after rerolls (core p32; appendix02.02.01).
 fun append_advance_roll_effects(Board board, Unit unit, AdvanceRollEffects effects):
     append_orks_advance_roll_effects(board, unit, effects)
+    effects.reroll = effects.reroll or custodes_rerolls_moves(unit)
 
 # Calculate only waivers associated with this selected movement kind. Core
 # captures them in history at selection; later source changes cannot rewrite
@@ -295,3 +307,4 @@ fun before_charge_declaration(Board board, UnitID actor) -> OrksMoveSelection:
 # existing terms; do not roll, inflict damage or spend uses (core p33).
 fun append_escape_roll_effects(Board board, Unit unit, EscapeRollEffects effects):
     append_orks_escape_roll_effects(board, unit, effects)
+    append_custodes_escape_roll_effects(board, unit, effects)

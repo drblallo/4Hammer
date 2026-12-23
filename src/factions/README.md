@@ -9,7 +9,8 @@ metadata/legacy work.
 
 Core functions and actions use the neutral contracts in
 [dispatch.rl](dispatch.rl). These composition modules select the concrete
-adapters; the current adapters live under [orks/](orks/README.md). Shared
+adapters, which live under [orks/](orks/README.md) and
+[custodes/](custodes/README.md). Shared
 Weapon, Keyword, datasheet and other enums may contain Orks entries. This
 boundary separates behavioral ownership, not catalog storage or independent
 binary libraries.
@@ -66,8 +67,11 @@ Routing follows the actual rule context, not just the target owner's selected
 army. Each implementation must check the source metadata/permissions that
 establish applicability, including direct datasheet fixtures whose Board army
 has not been selected. A rule can affect a recipient in another army without
-guessing that recipient's faction. The current static composition selects one
-installed adapter; that implementation choice is not a portable interface type.
+guessing that recipient's faction. The static composition lists the
+installed adapters; that implementation choice is not a portable interface type.
+Queries and appenders call every adapter in turn. Actions in which more than one
+army can have a choice are composed in the dispatch module: one after the other
+for a selected unit, side by side for a timing window.
 There is no dynamic name lookup, callback pointer or universal rule interpreter.
 Before adding another faction with overlapping local source rule numbers,
 qualify the source/use identity and implement its composition policy explicitly.

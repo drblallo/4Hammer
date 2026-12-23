@@ -555,7 +555,7 @@ cls Unit:
     # Generic unit gates (pp.9/34–35/57–58), including every shooting type's
     # phase-local after-shooting ban. Board checks engagement/membership.
     fun allows_action_start() -> Bool:
-        return !self.battle_socked and !self.has_keyword(Keyword::aircraft) and !self.has_keyword(Keyword::fortification) and (!self.history.advanced_this_turn or self.history.selected_move_allows_action) and (!self.history.fell_back_this_turn or self.history.selected_move_allows_action) and !self.history.action_started and !self.history.shot_this_phase
+        return (!self.battle_socked or faction_action_while_shocked(self)) and !self.has_keyword(Keyword::aircraft) and !self.has_keyword(Keyword::fortification) and (!self.history.advanced_this_turn or self.history.selected_move_allows_action) and (!self.history.fell_back_this_turn or self.history.selected_move_allows_action) and !self.history.action_started and !self.history.shot_this_phase
 
     # p.58: a non-exempt move/departure interrupts every unresolved action,
     # including one started in an earlier turn. Mission effects remain separate.

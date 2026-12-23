@@ -25,17 +25,19 @@ cls SharedActionFrames:
     NeuralDisruption neural_disruption
     OnModelDestroyed on_model_destroyed
     OrksBecameShocked on_unit_became_battle_shocked
-    OrksDreadherderShooting on_unit_selected_to_shoot
+    UnitShootingSelection on_unit_selected_to_shoot
+    OrksDreadherderShooting orks_dreadherder_shooting
     OrksEnemyMoveReaction select_orks_enemy_move_reaction
     OrksFallbackSelection before_fall_back
     OrksHitInterception on_hit_rolls_resolved
     OrksMobbed faction_after_charge_shock
     OrksMoveMode on_move_kind_selected
     OrksMoveSelection faction_move_selection
-    OrksMovementAbilities on_unit_selected_to_move
+    UnitMovementSelection on_unit_selected_to_move
+    OrksMovementAbilities orks_movement_abilities
     OrksOffboardSupportSelection choose_orks_offboard_support
     OrksPackageWindow orks_package_window
-    OrksPostAttack resolve_faction_post_attack
+    FactionPostAttack resolve_faction_post_attack
     OrksPsychic use_orks_psychic
     GrantedMove granted_move
     OrksSupportCard use_orks_support_card

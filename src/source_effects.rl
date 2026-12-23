@@ -97,6 +97,8 @@ fun source_confers_rules(Board board, SourceInstance instance) -> Bool:
 # Host presentation infrastructure, not a tabletop effect. Materialize text
 # only when displaying a choice; persisted sources keep a finite hidden enum.
 fun source_label_text(SourceLabel label) -> String:
+    if label.value == SourceLabel::custodes_ability.value:
+        return "Custodes ability"s
     if label.value == SourceLabel::war_cry.value:
         return "War Cry"s
     if label.value == SourceLabel::permanent_riled_up.value:

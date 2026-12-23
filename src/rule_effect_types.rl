@@ -71,6 +71,20 @@ enum RuleEffectKind:
     pulse_defence
     no_action
     riled_up
+    # Ka'tahs in use and other lasting abilities of the Custodes.
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+    katah_conservai
+    katah_calistus
+    katah_salvus
+    katah_dacatarai
+    katah_kaptaris
+    katah_rendax
+    throne_mark
+    no_foe_shall_stand
+    disintegration_beams
+    suppressed
+    guard_detected
+    shackle_attacks
 
 cls RuleEffectGrant:
     SourceEffectKey source_effect

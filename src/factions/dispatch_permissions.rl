@@ -1,6 +1,8 @@
 import factions.orks.detachments
 import factions.orks.queries
 import factions.orks.stratagems
+import factions.custodes.combat
+import factions.custodes.katahs
 
 
 # Read-only legality contributions. Veto filters return true to defer to core;
@@ -20,7 +22,7 @@ fun faction_hidden_allowed(Board board, Unit unit) -> Bool:
 # the contribution with its base and applies the shared detection limits.
 # This is not a replacement range or a visibility decision.
 fun faction_detection_modifier(Board board, Unit target) -> Int:
-    return orks_detection_modifier(board, target)
+    return orks_detection_modifier(board, target) + 3 * int(unit_shows_effect(target, RuleEffectKind::guard_detected))
 
 # Return whether player has access to strat through their army selection.
 # Return true for cards outside this composition filter's restrictions.
@@ -62,10 +64,19 @@ fun faction_datasheet_stratagem_cost(Stratagem card, Unit unit) -> Int:
 # conditions here; one bearer having a private ability is insufficient.
 # Return false to continue common aggregation; do not mutate individual models.
 fun faction_unit_grants_ability(Unit unit, AbilityKind kind) -> Bool:
-    return orks_unit_grants_ability(unit, kind)
+    return orks_unit_grants_ability(unit, kind) or custodes_unit_grants_ability(unit, kind)
 
 # Return an exception to the engagement gate for starting the common action.
 # False grants nothing; true does not bypass shock, OC, movement/shooting or
 # once-per-turn requirements, all of which core still validates independently.
 fun faction_action_while_engaged(Unit unit) -> Bool:
-    return orks_action_while_engaged(unit)
+    return orks_action_while_engaged(unit) or custodes_conservai(unit)
+
+# Whether a battle-shocked unit can start actions all the same, and whether a
+# unit that started one can still shoot in this turn. Neither waives any other
+# condition. Pure.
+fun faction_action_while_shocked(Unit unit) -> Bool:
+    return custodes_conservai(unit)
+
+fun faction_shoots_after_action(Unit unit) -> Bool:
+    return custodes_conservai(unit)

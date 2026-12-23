@@ -64,6 +64,10 @@ cls AttackSequenceInfo:
     Bool only_hits_on_6
     Bool reroll_wounds
     Bool reroll1_wounds
+    # One roll of each kind can be re-rolled in the whole activation.
+    Bool reroll_one_hit
+    Bool reroll_one_wound
+    Bool reroll_one_damage
     Bool greater_strenght_wound_protection
     Bool fight_on_death
     Dice fight_on_death_roll
@@ -251,12 +255,19 @@ cls Board:
     # Actual hit/loss provenance for detachment post-attack reactions.
     AttackResultRecords attack_records
     LinearlyDistributedInt<0, 1025> attack_serial
+    # Which of the single re-rolls of this activation are spent.
+    Bool one_hit_rerolled
+    Bool one_wound_rerolled
+    Bool one_damage_rerolled
     Bool move_requires_objective
     UnitID constrained_mover
     EntityIdentity forced_attack_target
     Bool attack_active
     SourceBank orks_support_bank
     UnitID orks_selected_unit
+    # What the player is mustering, for the names of its options.
+    CustodesDatasheet custodes_muster_sheet
+    LinearlyDistributedInt<0, 3> custodes_muster_extra
     # Active group labels/target are editor infrastructure for p.19 decisions.
     AllocationGroups active_allocation_groups
     UnitID active_allocation_target

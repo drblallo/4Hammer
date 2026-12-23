@@ -11,8 +11,9 @@ fun roll_spent_round_resource(Board board, RoundResourceBudget budget, Bool play
 # Out-of-phase movement reuses core paths, records only completed moves and
 # restores caller constraints/roles (core pp33/70/74). The source supplies the
 # distance and destination requirement; Surge also selects its closest target.
+# A Fall Back can be granted too, to units that do not have to escape.
 act granted_move(ctx Board board, frm UnitID source, frm StatModifier distance, frm MovementKind kind, frm Bool objective_required, frm Bool permitted) -> GrantedMove:
-    assert(kind == MovementKind::normal or kind == MovementKind::surge, "unsupported granted move kind")
+    assert(kind == MovementKind::normal or kind == MovementKind::surge or kind == MovementKind::ordered_retreat, "unsupported granted move kind")
     if !permitted:
         return
     frm previous_owner = board.current_decision_maker

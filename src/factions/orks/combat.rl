@@ -1296,8 +1296,8 @@ act orks_shooting_phase_choice(ctx Board board) -> OrksShootingPhaseChoice:
     actions:
         act use_dreadherder_support(frm UnitID dreadherder_source) {orks_dreadherder_available(board, dreadherder_source)}
             started = true
-            board.shared_actions.on_unit_selected_to_shoot = orks_dreadherder_shooting(board, dreadherder_source)
-            subaction*(board) board.shared_actions.on_unit_selected_to_shoot
+            board.shared_actions.orks_dreadherder_shooting = orks_dreadherder_shooting(board, dreadherder_source)
+            subaction*(board) board.shared_actions.orks_dreadherder_shooting
 
 # Unpredictable Genius owns its single-target trigger and effect; common declarations/grouping remain core (Orks/Madcap Meks).
 act orks_declarations_complete(ctx Board board, ctx DeclaredWeapons declarations, frm UnitID source, frm Bool melee) -> OrksDeclarationsComplete:

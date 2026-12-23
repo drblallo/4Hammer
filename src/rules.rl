@@ -115,12 +115,16 @@ act evaluate_weapon_characteristic(ctx Board board, frm Stat stat, frm StatModif
     if stat_dice_count(stat) > 0:
         frm maximum : Dice
         maximum = stat_dice_sides(stat)
-        if can_command_reroll(board, player, target, true):
+        frm free_reroll = characteristic_kind.value == ModifiedCharacteristic::damage.value and board.attack_info.reroll_one_damage and !board.one_damage_rerolled
+        if free_reroll or can_command_reroll(board, player, target, true):
             frm previous_owner = board.current_decision_maker
             board.current_decision_maker = player
             act keep_it(Bool keep)
             if !keep:
-                board.commit_stratagem(player, Stratagem::reroll, board[target])
+                if free_reroll:
+                    board.one_damage_rerolled = true
+                else:
+                    board.commit_stratagem(player, Stratagem::reroll, board[target])
                 # A summed roll re-rolls every original die, once (01.05.02).
                 result = stat_intrinsic_constant(stat)
                 frm reroll_index : LinearlyDistributedInt<0, 4>
@@ -236,7 +240,11 @@ fun has_batch_reroll(Board board, CombatCounter[6] eligible, Bool reroll_all, Bo
 # Collect every original result before offering re-rolls or evaluating the
 # batch (p.18; supplied appendix modifiers apply after re-rolls). Separate
 # original eligibility counts prevent re-rolling a replacement result.
-act collect_attack_dice(ctx Board board, frm CombatCounter count, frm Bool reroll_all, frm Bool reroll_ones, frm Bool cp_allowed, frm Bool player, frm UnitID strat_target) -> AttackDiceBatch:
+# `one_free` lets one die of any face be re-rolled for nothing; `six_allowed`
+# lets one die, re-rolled or not, become an unmodified 6, by an ability of the
+# unit that rolls.
+act collect_attack_dice(ctx Board board, frm CombatCounter count, frm Bool reroll_all, frm Bool reroll_ones, frm Bool cp_allowed, frm Bool player, frm UnitID strat_target, frm Bool one_free, frm Bool six_allowed) -> AttackDiceBatch:
+    frm one_used = false
     frm pool : AttackDicePool
     frm original_owner = board.current_decision_maker
     while pool.total < count:
@@ -244,20 +252,36 @@ act collect_attack_dice(ctx Board board, frm CombatCounter count, frm Bool rerol
         pool.add(value)
     frm eligible = pool.faces
     board.current_decision_maker = player
-    while has_batch_reroll(board, eligible, reroll_all, reroll_ones, cp_allowed, player, strat_target):
+    while has_batch_reroll(board, eligible, reroll_all or one_free, reroll_ones, cp_allowed, player, strat_target) or (six_allowed and pool.faces[5] < pool.total):
         actions:
             act keep_batch()
                 break
             act select_reroll(frm Dice original) {
                 eligible[original.value - 1] > 0,
-                reroll_all or (reroll_ones and original == 1) or (cp_allowed and can_command_reroll(board, player, strat_target, true))
+                reroll_all or one_free or (reroll_ones and original == 1) or (cp_allowed and can_command_reroll(board, player, strat_target, true))
             }
                 if !(reroll_all or (reroll_ones and original == 1)):
-                    board.commit_stratagem(player, Stratagem::reroll, board[strat_target])
+                    if one_free:
+                        one_free = false
+                        one_used = true
+                    else:
+                        board.commit_stratagem(player, Stratagem::reroll, board[strat_target])
                 eligible[original.value - 1] = eligible[original.value - 1] - 1
                 act reroll(Dice replacement)
                 pool.replace(original, replacement)
+            act turn_into_six(Dice turned) {six_allowed, turned.value < 6, pool.faces[turned.value - 1] > 0}
+                let six : Dice
+                six = 6
+                pool.replace(turned, six)
+                if eligible[turned.value - 1] > pool.faces[turned.value - 1]:
+                    eligible[turned.value - 1] = pool.faces[turned.value - 1]
+                six_allowed = false
+                on_die_turned_to_six(board, board[strat_target])
     board.current_decision_maker = original_owner
+
+# The usual batch, which only the general rules re-roll.
+fun collect_attack_dice(Board board, CombatCounter count, Bool reroll_all, Bool reroll_ones, Bool cp_allowed, Bool player, UnitID strat_target) -> AttackDiceBatch:
+    return collect_attack_dice(board, count, reroll_all, reroll_ones, cp_allowed, player, strat_target, false, false)
 
 # Resolve the complete group's hit batch before its wound batch (pp.17–18).
 # Critical-only Lethal Hits bypasses wound rolls; Sustained additional hits
@@ -276,8 +300,9 @@ act resolve_attack_dice(ctx Board board, ctx Unit target, ctx Unit source_unit, 
     else:
         board.current_state = CurrentStateDescription::hit_roll
         frm hit_rerolls = !board.attack_info.only_hits_on_6 and !(board.attack_info.shooting_kind == ShootingKind::indirect and board.attack_info.has_weapon_rule(board, WeaponRuleKind::indirect_fire))
-        board.shared_actions.collect_attack_dice = collect_attack_dice(board, count, board.attack_info.reroll_hits and hit_rerolls, board.attack_info.reroll1_hits and hit_rerolls, hit_rerolls, source_unit.owned_by_player1, board.attack_info.source_unit_id)
+        board.shared_actions.collect_attack_dice = collect_attack_dice(board, count, board.attack_info.reroll_hits and hit_rerolls, board.attack_info.reroll1_hits and hit_rerolls, hit_rerolls, source_unit.owned_by_player1, board.attack_info.source_unit_id, hit_rerolls and board.attack_info.reroll_one_hit and !board.one_hit_rerolled, faction_six_available(board, source_unit, false))
         subaction*(board) board.shared_actions.collect_attack_dice
+        board.one_hit_rerolled = board.one_hit_rerolled or board.shared_actions.collect_attack_dice.one_used
         frm hits_pool_snapshot_1 = board.shared_actions.collect_attack_dice.pool
         # Lethal Hits is optional per critical hit; mixed choices within a
         # batch must remain possible without an exponential action domain (p.82).
@@ -376,8 +401,9 @@ act resolve_attack_dice(ctx Board board, ctx Unit target, ctx Unit source_unit, 
                     add_attack_count(generated_hits, remaining_hits.value)
     if generated_hits > 0:
         board.current_state = CurrentStateDescription::wound_roll
-        board.shared_actions.collect_attack_dice = collect_attack_dice(board, generated_hits, board.attack_info.reroll_wounds or board.attack_info.has_weapon_rule(board, WeaponRuleKind::twin_linked), board.attack_info.reroll1_wounds, true, source_unit.owned_by_player1, board.attack_info.source_unit_id)
+        board.shared_actions.collect_attack_dice = collect_attack_dice(board, generated_hits, board.attack_info.reroll_wounds or board.attack_info.has_weapon_rule(board, WeaponRuleKind::twin_linked), board.attack_info.reroll1_wounds, true, source_unit.owned_by_player1, board.attack_info.source_unit_id, board.attack_info.reroll_one_wound and !board.one_wound_rerolled, faction_six_available(board, source_unit, false))
         subaction*(board) board.shared_actions.collect_attack_dice
+        board.one_wound_rerolled = board.one_wound_rerolled or board.shared_actions.collect_attack_dice.one_used
         frm wounds_pool_snapshot_7 = board.shared_actions.collect_attack_dice.pool
         frm wound_result : Dice
         frm wound_index : BInt<0, 7>
@@ -407,11 +433,12 @@ act declare_allocation_order(ctx Board board, frm AllocationGroups groups, frm B
 
 # Feel No Pain rolls for every would-be wound in a normal damage application
 # before committing losses; mortals call this with one wound (p.81).
-act prevent_wound_loss(ctx Board board, frm SourceBank bank, frm UnitID target, frm ModelID model, frm CombatCounter amount) -> WoundPrevention:
+act prevent_wound_loss(ctx Board board, frm SourceBank bank, frm UnitID target, frm ModelID model, frm CombatCounter amount, frm Bool mortal, frm Bool psychic) -> WoundPrevention:
     frm lost : CombatCounter
     frm count : CombatCounter
     frm threshold : LinearlyDistributedInt<0, 11>
     threshold = source_bank_unit(board, bank, target.get())[model].profile.feel_no_pain()
+    threshold = min(threshold.value, faction_feel_no_pain(board, source_bank_unit(board, bank, target.get()), mortal, psychic))
     if threshold > 6:
         lost = amount
         return
@@ -425,7 +452,7 @@ act prevent_wound_loss(ctx Board board, frm SourceBank bank, frm UnitID target, 
 
 # Battlefield compatibility shares the same prevention frame (p81).
 fun prevent_wound_loss(Board board, UnitID target, ModelID model, CombatCounter amount) -> WoundPrevention:
-    return prevent_wound_loss(board, SourceBank::battlefield, target, model, amount)
+    return prevent_wound_loss(board, SourceBank::battlefield, target, model, amount, false, false)
 
 # Finite jobs and a nonrecursive destruction scan let immediate death effects
 # interrupt mortal allocation, while attack-triggered deaths wait (pp.24/80/87).
@@ -597,7 +624,7 @@ act resolve_damage_jobs(ctx Board board, frm DamageJobs jobs, frm Bool finish_at
         application = 1
         if current_job.kind == DamageKind::normal:
             application = current_job.amount
-        board.shared_actions.prevent_wound_loss = prevent_wound_loss(board, current_job.bank, current_job.target, recipient, application)
+        board.shared_actions.prevent_wound_loss = prevent_wound_loss(board, current_job.bank, current_job.target, recipient, application, !(current_job.kind == DamageKind::normal), current_job.from_attack and board.attack_info.has_weapon_rule(board, WeaponRuleKind::psychic))
         subaction*(board) board.shared_actions.prevent_wound_loss
         frm prevention_lost_snapshot_6 = board.shared_actions.prevent_wound_loss.lost
         frm faction_fight_death = false
@@ -677,7 +704,7 @@ act resolve_attack_damage(ctx Board board, ctx Unit target, ctx Unit source_unit
                         precision = group
                         use_precision = true
         board.current_state = CurrentStateDescription::save_roll
-        board.shared_actions.collect_attack_dice = collect_attack_dice(board, generated_wounds, false, false, true, target.owned_by_player1, board.attack_info.target_unit_id)
+        board.shared_actions.collect_attack_dice = collect_attack_dice(board, generated_wounds, false, false, true, target.owned_by_player1, board.attack_info.target_unit_id, false, faction_six_available(board, target, true))
         subaction*(board) board.shared_actions.collect_attack_dice
         frm saves_pool_snapshot_1 = board.shared_actions.collect_attack_dice.pool
         frm face : BInt<1, 8>
@@ -2502,6 +2529,7 @@ act turn(ctx Board board, frm Bool player_id) -> Turn:
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::turn_start)
     subaction*(board) board.shared_actions.resolve_timing_window
     board.begin_phase(BattlePhase::command)
+    on_command_phase_begins(board)
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::command_start)
     subaction*(board) board.shared_actions.resolve_timing_window
     subaction*(board) command_phase = command_phase(board)
@@ -2569,6 +2597,7 @@ act round(ctx Board board) -> Round:
     board.timing.active_player = board.starting_player
     board.obtained_extra_cp_this_round[0] = false
     board.obtained_extra_cp_this_round[1] = false
+    on_battle_round_begins(board)
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::round_start)
     subaction*(board) board.shared_actions.resolve_timing_window
     frm player_turn = turn(board, board.starting_player)
@@ -2951,7 +2980,7 @@ act core_move_kind_choice(ctx Board board, frm UnitID id) -> CoreMoveKindChoice:
 
 # Shared core controller routes its finite timing state to concrete boundary
 # hooks. This is engine sequencing, not a generic army event/ability API.
-fun timing_ability_choice(Board board, CoreTimingProgress core_progress, FactionTimingProgress progress, PendingSourceEvents pending, TimingWindow window, Bool player) -> OrksTimingChoice:
+fun timing_ability_choice(Board board, CoreTimingProgress core_progress, FactionTimingProgress progress, PendingSourceEvents pending, TimingWindow window, Bool player) -> FactionTimingChoice:
     if window == TimingWindow::round_start:
         return on_round_start(board, core_progress, progress, pending, player)
     if window == TimingWindow::round_end:

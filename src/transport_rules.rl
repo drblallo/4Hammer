@@ -209,7 +209,7 @@ fun search_transport_setup(Board board, Unit candidate, CarrierLocation location
     let old_elevation = candidate[depth].geometry.elevation
     let result = false
     let radius = 6
-    if mode == DisembarkMode::rapid or mode == DisembarkMode::tactical:
+    if mode == DisembarkMode::rapid or mode == DisembarkMode::tactical or mode == DisembarkMode::assault or mode == DisembarkMode::shock:
         radius = 3
     let reach = radius + int(carrier.base_radius_micrometres() / float(MICROMETRES_PER_INCH)) + 1
     for height in range(board.terrain_geometry.size() + 1):
@@ -267,7 +267,7 @@ fun passenger_can_disembark(Board board, UnitID passenger) -> Bool:
     if !location.found or location.reserve or !board[location.unit][location.model].is_alive():
         return false
     ref carrier_unit = board[location.unit]
-    return carrier_unit.history.selected_move_phase != board.phase_serial.value + 1 or !(carrier_unit.history.move_kind == MovementKind::advance or carrier_unit.history.move_kind == MovementKind::ordered_retreat or carrier_unit.history.move_kind == MovementKind::desperate_escape)
+    return carrier_unit.history.selected_move_phase != board.phase_serial.value + 1 or !((carrier_unit.history.move_kind == MovementKind::advance and !faction_shock_disembark(carrier_unit)) or carrier_unit.history.move_kind == MovementKind::ordered_retreat or carrier_unit.history.move_kind == MovementKind::desperate_escape)
 
 # Rapid has priority after Normal/Ingress; otherwise Tactical is compulsory
 # if a legal grid formation exists, then Combat (18.04 p.65).
@@ -278,6 +278,9 @@ fun required_disembark_mode(Board board, Unit passenger, CarrierLocation carrier
         if faction_assault_disembark(board, carrier_unit):
             return DisembarkMode::assault
         return DisembarkMode::rapid
+    # Only carriers with a rule for it reach this point after an advance.
+    if carrier_unit.history.selected_move_phase == board.phase_serial.value + 1 and carrier_unit.history.move_kind == MovementKind::advance:
+        return DisembarkMode::shock
     if (carrier_unit.history.selected_move_phase != board.phase_serial.value + 1 or carrier_unit.history.move_kind == MovementKind::stationary) and transport_has_setup(board, passenger, carrier, DisembarkMode::tactical, -1):
         return DisembarkMode::tactical
     return DisembarkMode::combat

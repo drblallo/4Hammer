@@ -2,6 +2,7 @@ import factions.orks.combat
 import factions.orks.morale
 import factions.orks.queries
 import factions.legacy.combat
+import factions.custodes.combat
 
 # Calculation/event-specific contracts for any army implementation. Queries
 # are pure; appenders mutate only their initialized output. Actions borrow
@@ -37,12 +38,14 @@ fun faction_offboard_destruction_trigger(Model model) -> Bool:
 # Pure: mutate only rules; do not roll, pay or alter Board (Firing Deck p81).
 fun append_weapon_rules(Board board, UnitID source, Int bearer, Weapon profile, WeaponCode family, WeaponAbilitySet rules):
     append_orks_weapon_rules(board, source, bearer, profile, family, rules)
+    append_custodes_weapon_rules(board, source, profile, rules)
 
 # Append all characteristic terms for an actual declared weapon, preserving
 # bearer/physical-copy provenance. Core evaluates order, caps and attack identity
 # after this pure calculation (core p17; appendix02.02.01).
 fun append_weapon_modifiers(Board board, UnitID source, DeclaredWeapon declaration, ModifiedCharacteristic kind, RuleModifiers modifiers):
     append_orks_weapon_modifiers(board, source, declaration, kind, modifiers)
+    append_custodes_weapon_modifiers(board, source, declaration, kind, modifiers)
 
 # Append unit-wide hit-roll terms, including retained component conferral.
 # Repeated queries never alter Board. Core keeps each term individually
@@ -56,6 +59,7 @@ fun append_unit_hit_modifiers(Unit unit, RuleModifiers modifiers):
 # Core owns ordered arithmetic, grouping and rolls (core pp17-19).
 fun append_attack_effects(Board board, UnitID source, UnitID target, DeclaredWeapon weapon, AttackSequenceInfo info):
     append_orks_attack_effects(board, source, target, weapon, info)
+    append_custodes_attack_effects(board, source, target, weapon, info)
 
 # Read a model-local grant requiring its containing unit/attachment context.
 # Core ORs this with Model.has_ability for eligible models during unit any/all
@@ -97,8 +101,10 @@ fun on_shooting_attacks_finished(Board board, UnitID source) -> OrksShootingOpti
 # as having shot. Accepted support owns its target/use/grants but does not consume
 # ordinary shooting by itself. Complete nested choices and restore decision
 # ownership; return completed if no support applies.
-fun on_unit_selected_to_shoot(Board board, UnitID source) -> OrksDreadherderShooting:
-    return orks_dreadherder_shooting(board, source)
+act on_unit_selected_to_shoot(ctx Board board, frm UnitID source) -> UnitShootingSelection:
+    board.shared_actions.orks_dreadherder_shooting = orks_dreadherder_shooting(board, source)
+    subaction*(board) board.shared_actions.orks_dreadherder_shooting
+    subaction*(board) custodes_selection = custodes_shooting_selection(board, source)
 
 # Waive only the target engagement restriction for this shooting query.
 # Range, visibility, mode, ownership and all other gates still apply (core p35).
@@ -131,8 +137,9 @@ fun on_successful_attacks_finished(Board board, UnitID source) -> OrksHitEffects
 # Pile In/Overrun and melee weapon declarations. Finish resource tests/grants
 # needed by those later steps. Return completed if inapplicable; do not perform
 # the ordinary pile-in or attack sequence here.
-fun on_unit_selected_to_fight(Board board, UnitID source) -> OrksDatasheetFightSelection:
-    return orks_datasheet_fight_selection(board, source)
+act on_unit_selected_to_fight(ctx Board board, frm UnitID source) -> UnitFightSelection:
+    subaction*(board) orks_selection = orks_datasheet_fight_selection(board, source)
+    subaction*(board) custodes_selection = custodes_fight_selection(board, source)
 
 # Resolve remaining selected-to-fight weapon-related choices before Pile In/
 # Overrun and weapon declarations, after datasheet_fight_selection. Accepted
@@ -250,8 +257,26 @@ fun record_faction_hit_tags(Board board, AttackResultRecord record, Int count):
 # flat runner, which executes it after this child completes. Otherwise other
 # request fields are unused. Restore decision ownership and never nest Attack;
 # core copies the result before reusing the shared reaction frame.
-fun faction_post_attack(Board board, UnitID attacker, Bool melee) -> OrksPostAttack:
-    return resolve_orks_post_attack(board, attacker, melee)
+act faction_post_attack(ctx Board board, frm UnitID attacker, frm Bool melee) -> FactionPostAttack:
+    subaction*(board) orks_effects = resolve_orks_post_attack(board, attacker, melee)
+    frm reaction = orks_effects.reaction
+    subaction*(board) custodes_effects = custodes_post_attack(board, attacker, melee)
+
+# The threshold of the best Feel No Pain that army rules give this unit
+# against a wound, or 7 for none. `mortal` is true for mortal wounds, those of
+# Devastating Wounds included, and `psychic` for those of psychic attacks.
+# Called for each loss before it is rolled; pure.
+fun faction_feel_no_pain(Board board, Unit unit, Bool mortal, Bool psychic) -> Int:
+    return custodes_feel_no_pain(board, unit, mortal, psychic)
+
+# Whether the unit may now turn one of its dice into an unmodified 6: a hit or
+# wound roll of the current group of attacks, or a save when `saves` is true.
+# The core asks the player and reports an accepted use to the hook below.
+fun faction_six_available(Board board, Unit unit, Bool saves) -> Bool:
+    return custodes_six_available(board, unit, saves)
+
+fun on_die_turned_to_six(Board board, Unit unit):
+    spend_custodes_battle_use(board, unit, CUSTODES_HERO_RULE)
 
 # Start a ranged attack activation, after unit selection/support and before
 # attack-selection source events and declarations. Finish ability choices and

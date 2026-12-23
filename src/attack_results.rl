@@ -17,6 +17,9 @@ fun attack_result_record(Board board, EntityIdentity target) -> ref AttackResult
 # Record only completed attack outcomes; declaration alone is not a hit
 # or lost wound, and prevention is resolved first (core pp18-24/87).
 fun begin_attack_results(Board board):
+    board.one_hit_rerolled = false
+    board.one_wound_rerolled = false
+    board.one_damage_rerolled = false
     assert(board.attack_serial.value + 1 < 1025, "attack serial capacity exceeded")
     board.attack_serial = board.attack_serial + 1
     board.attack_records.clear()

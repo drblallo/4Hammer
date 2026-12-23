@@ -1,5 +1,6 @@
 import factions.orks.enhancements
 import factions.orks.roster
+import factions.custodes.roster
 
 
 # Muster and setup composition contract. Core owns battle order, identity
@@ -29,6 +30,8 @@ fun make_faction_starter_roster(UnitVector out, Bool owner) -> Faction:
 # stable identity and keyword, never a mutable slot. Use the shared selection
 # procedure; return completed without inputs where this adapter is not enabled.
 fun select_faction_warlord(Board board, Bool player) -> SelectWarlord:
+    if board.armies[int(player)].faction == ArmyFaction::adeptus_custodes:
+        return select_warlord(board, player, Keyword::adeptus_custodes, true)
     return select_orks_warlord(board, player)
 
 # Apply roster-wide keyword dispositions granted by the selected configuration
@@ -67,6 +70,7 @@ fun select_faction_options(Board board, Bool owner) -> SelectOrksOptions:
 act pick_army(ctx Board board, frm Bool current_player) -> PickFaction:
     board.current_decision_maker = current_player
     frm custom_orks = false
+    frm custom_custodes = false
     actions:
         act pick_custom_orks()
         board.players_faction[int(current_player)] = Faction::morgrim_butchas
@@ -82,6 +86,11 @@ act pick_army(ctx Board board, frm Bool current_player) -> PickFaction:
 
         act pick_vengeful_brethren()
         board.players_faction[int(current_player)] = make_vengeful_brethren(board.reserve_units, current_player)
+        act pick_adeptus_custodes()
+        board.players_faction[int(current_player)] = make_custodes_starter_roster(board.reserve_units, current_player)
+        act pick_custom_custodes()
+        board.players_faction[int(current_player)] = Faction::adeptus_custodes
+        custom_custodes = true
 
     board.armies[int(current_player)].faction = army_faction_for_roster(board.players_faction[int(current_player)])
     board.armies[int(current_player)].reserve_budget = ReserveBudgetMode::point_free
@@ -90,6 +99,8 @@ act pick_army(ctx Board board, frm Bool current_player) -> PickFaction:
     subaction*(board) board.shared_actions.select_orks_detachments
     if custom_orks:
         subaction*(board) roster = build_faction_roster(board, current_player)
+    if custom_custodes:
+        subaction*(board) custodes_roster = build_custodes_roster(board, current_player)
     board.shared_actions.select_orks_options = select_faction_options(board, current_player)
     subaction*(board) board.shared_actions.select_orks_options
     board.shared_actions.select_orks_warlord = select_faction_warlord(board, current_player)
@@ -120,6 +131,8 @@ fun army_faction_for_roster(Faction roster) -> ArmyFaction:
         return ArmyFaction::chaos_space_marines
     if roster == Faction::morgrim_butchas:
         return ArmyFaction::orks
+    if roster == Faction::adeptus_custodes:
+        return ArmyFaction::adeptus_custodes
     return ArmyFaction::space_marines
 
 # Predict whether selected configuration grants Battleline to unit before

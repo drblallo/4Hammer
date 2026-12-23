@@ -2,6 +2,7 @@ import factions.orks.army
 import factions.orks.effects
 import factions.orks.queries
 import factions.orks.sources
+import factions.custodes.katahs
 
 # Calculation/event-specific contracts for any army implementation. Queries
 # are pure; appenders mutate only their initialized output. Actions borrow
@@ -50,6 +51,17 @@ fun register_faction_datasheet_sources(Board board):
 # refresh applies these passives; registration itself is not a fresh activation.
 fun register_faction_passive_rules(Board board):
     register_orks_passive_rules(board)
+    register_custodes_passives(board)
+
+# Called once when a battle round starts, before any player's choice: command
+# points and other automatic gains of the armies for the round.
+fun on_battle_round_begins(Board board):
+    custodes_round_command_points(board)
+
+# Called once when the Command phase of the current player starts, before any
+# choice: army rules that prepare the units for the turn.
+fun on_command_phase_begins(Board board):
+    ready_custodes_units(board)
 
 # Validate additional army-level state/provenance during core save validation,
 # including identities whose models have died or changed banks. Return true

@@ -13,7 +13,7 @@ fun monster_vehicle_model(Model model) -> Bool:
 # Modes are selected before weapons; snap eligibility comes from its granting
 # rule and is not a freely selectable Shooting-phase type (pp.34–35/57).
 fun shooting_kind_valid(Board board, UnitID source, ShootingKind kind) -> Bool:
-    if source.get() >= board.units.size() or !has_shooting_model(board[source]) or !board[source].can_shoot or (board[source].history.fell_back_this_turn and !board[source].history.fallback_allows_shooting) or (board[source].history.action_started and !board[source].has_keyword(Keyword::titanic)):
+    if source.get() >= board.units.size() or !has_shooting_model(board[source]) or !board[source].can_shoot or (board[source].history.fell_back_this_turn and !board[source].history.fallback_allows_shooting) or (board[source].history.action_started and !board[source].has_keyword(Keyword::titanic) and !faction_shoots_after_action(board[source])):
         return false
     let engaged = board.is_in_melee(board[source])
     let advanced = board[source].history.advanced_this_turn or board[source].has_run

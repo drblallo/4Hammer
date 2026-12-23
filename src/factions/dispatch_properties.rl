@@ -1,4 +1,5 @@
 import factions.orks.queries
+import factions.custodes.combat
 
 # Calculation/event-specific contracts for any army implementation. Queries
 # are pure; appenders mutate only their initialized output. Actions borrow
@@ -60,6 +61,7 @@ fun faction_component_has_army_rule(Unit unit, EntityIdentity component) -> Bool
 # rounding, unmodifiable values and final limits (appendix02.02.01).
 fun append_model_modifiers(Model model, ModifiedCharacteristic kind, RuleModifiers modifiers):
     append_orks_model_modifiers(model, kind, modifiers)
+    append_custodes_model_modifiers(model, kind, modifiers)
 
 # Establish a model-local save permission, before characteristic modifiers.
 # base is caller-owned, initially the printed/common granted target; lower is
