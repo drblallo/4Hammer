@@ -104,6 +104,17 @@ fun is_unit_in_range(Board board, Unit unit, Int objective) -> Bool:
             return true
     return false
 
+# An objective that is no home and no expansion.
+fun is_central(Board board, Int objective) -> Bool:
+    return !is_home(board, objective) and !board.objectives[objective].expansion
+
+# The parts of a joined area count as the whole of it.
+fun is_unit_in_area(Board board, Unit unit, Int area) -> Bool:
+    for i in range(unit.models.size()):
+        if unit[i].is_alive() and board.model_in_terrain_area(unit[i], area):
+            return true
+    return false
+
 fun is_tempting_target(Board board, Int objective) -> Bool:
     return objective < board.objective_count() and !is_home(board, objective) and is_in_no_mans_land(board, objective)
 
@@ -125,19 +136,37 @@ fun start_mission_turn(Board board):
     for i in range(MAX_OBJECTIVES):
         missions.cleansing[i] = 0
         missions.cleansed[i] = false
+        missions.operating[i] = 0
+    missions.vanguard = 0
+    missions.operations = 0
+    missions.deep_operations = 0
+    for area in range(MAX_TERRAIN_AREAS):
+        missions.trapped_now[area] = false
     for player in range(2):
+        missions.primary[player].lost_last_turn = missions.hands[player].losses.units
         let none : TurnLosses
         missions.hands[player].losses = none
+        for i in range(MAX_OBJECTIVES):
+            missions.primary[player].held_at_start[i] = i < board.objective_count() and is_controlled_by(board, i, bool(player))
     let bank : SourceBank
     for index in range(3):
         bank.value = index
         for slot in range(source_bank_size(board, bank)):
             ref unit = source_bank_unit(board, bank, slot)
             unit.history.started_turn_on_objective = false
+            unit.history.started_turn_on_central_objective = false
+            unit.history.left_battlefield = false
+            unit.history.surveilled = false
+            for area in range(MAX_TERRAIN_AREAS):
+                unit.history.started_turn_in_areas[area] = false
             if index == SourceBank::battlefield.value and is_on_battlefield(board, slot):
                 for objective in range(board.objective_count()):
                     if is_unit_in_range(board, unit, objective):
                         unit.history.started_turn_on_objective = true
+                        if is_central(board, objective):
+                            unit.history.started_turn_on_central_objective = true
+                for area in range(board.terrain_areas.size()):
+                    unit.history.started_turn_in_areas[area] = is_unit_in_area(board, unit, area)
 
 # Core 05.04.04: the unit is destroyed with the last of its models. This is
 # called after the model died, however it did.
@@ -159,6 +188,35 @@ fun record_mission_loss(Board board, Unit unit, Model model):
             losses.units_from_objectives = losses.units_from_objectives + 1
         if unit.starting_strenght.value >= 13:
             losses.large_units = losses.large_units + 1
+        if unit.history.started_turn_on_central_objective:
+            losses.units_from_central_objectives = losses.units_from_central_objectives + 1
+        if unit.history.condemned:
+            losses.condemned_units = losses.condemned_units + 1
+        if unit.history.surveilled:
+            losses.surveilled_units = losses.surveilled_units + 1
+        let in_area = false
+        for area in range(MAX_TERRAIN_AREAS):
+            if unit.history.started_turn_in_areas[area]:
+                in_area = true
+                losses.areas[area] = true
+        if in_area:
+            losses.units_from_areas = losses.units_from_areas + 1
+
+# What the destruction of a unit means for the missions about the unit that
+# destroyed it: Purge and Secure, Punishment and Consecrate.
+fun record_mission_kill(Board board, Unit victim, UnitID source):
+    if !board.missions.enabled or has_live_model(victim) or source.get() >= board.units.size():
+        return
+    ref unit = board[source]
+    if unit.owned_by_player1 == victim.owned_by_player1:
+        return
+    unit.history.last_kill_turn = board.turn_serial.value + 1
+    unit.history.consecrates = true
+    for i in range(board.objective_count()):
+        if is_unit_in_range(board, unit, i):
+            ref losses = board.missions.hands[int(victim.owned_by_player1)].losses
+            losses.units_to_objective_holders = losses.units_to_objective_holders + 1
+            return
 
 fun has_living_character(Board board, Bool player) -> Bool:
     let bank : SourceBank
@@ -241,11 +299,12 @@ fun defend_stronghold_points(Board board, Bool player) -> Int:
             return 3
     return 5
 
-fun quarters_with_presence(Board board, Bool player) -> Int:
+# Battle-shocked units and AIRCRAFT count only for the primary mission.
+fun quarters_with_presence(Board board, Bool player, Bool every_unit) -> Int:
     let present : Bool[4]
     let count = 0
     for i in range(board.units.size()):
-        if counts_for_missions(board, i) and board[i].owned_by_player1 == player and distance_to_centre(board[i]) > inches(6.0):
+        if (counts_for_missions(board, i) or (every_unit and is_on_battlefield(board, i))) and board[i].owned_by_player1 == player and distance_to_centre(board[i]) > inches(6.0):
             let quarter = table_quarter(board[i])
             if quarter >= 0:
                 present[quarter] = true
@@ -254,7 +313,7 @@ fun quarters_with_presence(Board board, Bool player) -> Int:
     return count
 
 fun engage_points(Board board, Bool player, Bool tactical) -> Int:
-    let count = quarters_with_presence(board, player)
+    let count = quarters_with_presence(board, player, false)
     if count < 3:
         return 0
     return 2 * (count - 2) + int(tactical)

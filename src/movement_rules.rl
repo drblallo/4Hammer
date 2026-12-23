@@ -138,6 +138,8 @@ fun record_move(Board board, UnitID id, MovementKind kind):
         board[id].history.last_move_phase = board.phase_serial.value + 1
         board[id].history.made_move_this_turn = true
     on_move_committed(board, id, kind)
+    if !(kind == MovementKind::stationary):
+        mission_move_ended(board, id)
     if kind == MovementKind::advance:
         board[id].history.advanced_this_turn = true
         board[id].has_run = true
@@ -191,6 +193,7 @@ fun enter_from_reserves(Board board, UnitID reserve, BoardPosition position, Mov
         let arrival : UnitID
         arrival = destination
         on_reserve_arrival(board, arrival)
+        mission_move_ended(board, arrival)
     board.reserve_units.erase(reserve.get())
 
 # Repositioning preserves effects/history and retires the battlefield slot

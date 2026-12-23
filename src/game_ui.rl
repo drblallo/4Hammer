@@ -265,8 +265,8 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         say(out, "Transports"s, "Click the transport in reserve that carries the unit."s)
     else if can game.choose_layout(LayoutLetter::a):
         say(out, "Choose the layout"s, "Each has other terrain, objectives and deployment zones."s)
-    else if can game.choose_battlefield(Battlefield::disruption_vs_disruption):
-        say(out, "Choose the battlefield"s, "What the two armies came for decides which layouts can be played."s)
+    else if chooses_disposition(game):
+        say(out, "Force disposition"s, "What does the army fight for? Those of both armies decide the primary missions and the layouts."s)
     else if can game.choose_secondary_approach(true):
         say(out, "Secondary missions"s, "Two fixed cards for the whole battle, or two new cards in each of your turns?"s)
     else if fixes_secondary(game):
@@ -357,6 +357,13 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         else:
             say(out, named, "Click what is circled, or an order below."s)
     return out
+
+fun chooses_disposition(Game game) -> Bool:
+    let disposition : ForceDisposition
+    for value in enumerate(disposition):
+        if can game.choose_disposition(value):
+            return true
+    return false
 
 fun fixes_secondary(Game game) -> Bool:
     let card : SecondaryMission

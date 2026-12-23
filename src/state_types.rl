@@ -4,9 +4,9 @@ import bounded_arg
 
 # These are storage schemas, not edition or mission identifiers. Finite action
 # domains remain separate from bounded storage and persistent identities.
-const STATE_SCHEMA_VERSION = 52
-const ACTION_SCHEMA_VERSION = 32
-const OBSERVATION_SCHEMA_VERSION = 52
+const STATE_SCHEMA_VERSION = 53
+const ACTION_SCHEMA_VERSION = 33
+const OBSERVATION_SCHEMA_VERSION = 53
 
 # Compatibility metadata for save/replay/ML callers; no tabletop rule defines this version.
 fun get_state_schema_version() -> Int:
@@ -143,7 +143,7 @@ fun<T, Int capacity> size_as_observation_tensor(CheckedVector<T, capacity> obj) 
 # Nonnegative bounds keep generated Python/Godot names valid in RLC 0.4.14.
 const MAX_ENTITY_IDENTITIES = 16384
 const MAX_IDENTITY_SEQUENCE = 16385
-const NEXT_STATE_SCHEMA_VERSION = 53
+const NEXT_STATE_SCHEMA_VERSION = 54
 const MAX_PHASE_SERIAL = 64
 const MAX_TURN_SERIAL = 16
 const MAX_PHASE_STAMP = 65
@@ -215,6 +215,17 @@ cls UnitHistory:
     Bool made_move_this_turn
     # For the secondary mission Overwhelming Force.
     Bool started_turn_on_objective
+    # For the primary missions: where the unit started the turn, whether it
+    # left the battlefield since, and what the opponent marked it for.
+    Bool started_turn_on_central_objective
+    Bool[16] started_turn_in_areas
+    Bool left_battlefield
+    Bool condemned
+    Bool surveilled
+    # The last turn in which it destroyed an enemy unit. A consecration unit
+    # did so and has not consecrated an objective since.
+    TurnStamp last_kill_turn
+    Bool consecrates
     Bool advanced_this_turn
     # Waaagh! grants charge permission when selected to Advance; retain it
     # for that move even if riled status later changes (Orks Army Rules).

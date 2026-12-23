@@ -193,13 +193,6 @@ cls Objective:
     ObjectiveController secured_by
 
 
-enum MissionScoringMode:
-    none
-    legacy_four_markers
-
-    fun equal(MissionScoringMode other) -> Bool:
-        return self.value == other.value
-
 const MAX_ROUNDS = 6
 
 using AlreadyUsedStratagems = CheckedVector<Stratagem, 32>
@@ -244,7 +237,6 @@ cls Board:
     Battlefield battlefield
     LayoutLetter layout_letter
     DeploymentMap deployment_map
-    MissionScoringMode mission_scoring
     MissionState missions
 
     UnitID oath_of_moment_target
@@ -827,14 +819,6 @@ cls Board:
         for i in range(self.objective_count()):
             result.append(self.objective_position(i))
         return result
-
-    # Legacy five-point Command scoring is an explicitly selected mission
-    # fixture, not a core control rule (pp.30/52). Index each marker correctly.
-    fun score():
-        if self.mission_scoring == MissionScoringMode::legacy_four_markers:
-            for i in range(self.objective_count()):
-                if self.get_objective_controller(i) == int(self.current_player):
-                    self.score[int(self.current_player)] = self.score[int(self.current_player)] + 5
 
 fun append_to_string(ModelID to_add, String output):
     append_to_string(to_add.id, output)

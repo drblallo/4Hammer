@@ -19,6 +19,7 @@ import charge_rules
 import fight_rules
 import core_stratagem_rules
 import missions
+import primary_missions
 import transport_rules
 import firing_deck_rules
 import source_effects
@@ -1637,8 +1638,6 @@ act resolve_timing_window(ctx Board board, frm TimingWindow window) -> TimingWin
         board.update_objective_control(true)
     if window == TimingWindow::turn_end:
         board.update_objective_control(false)
-    if window == TimingWindow::command_end:
-        board.score()
     board.active_source_events = previous_candidates
     board.close_timing_window()
 
@@ -1887,6 +1886,7 @@ act move(ctx Board board, ctx UnitID unit, frm StatModifier additional_movement)
         # surge in this phase (p.70); stationary never enters this action.
         board[unit].history.last_move_phase = board.phase_serial.value + 1
         board[unit].history.made_move_this_turn = true
+        mission_move_ended(board, unit)
     if completed:
         frm move_end_event = source_event(SourceEventKind::move_end, board[unit].identity, invalid_entity_identity(), invalid_entity_identity())
         move_end_event.movement = kind
@@ -2021,6 +2021,7 @@ act melee_move(ctx Board board, frm UnitID source, frm Bool consolidate, frm Boo
     if completed:
         board[source].history.last_move_phase = board.phase_serial.value + 1
         board[source].history.made_move_this_turn = true
+        mission_move_ended(board, source)
         if consolidate:
             board[source].history.consolidation_phase = board.phase_serial.value + 1
         else if !overrun:
@@ -2246,6 +2247,7 @@ act charge(ctx Board board, frm UnitID source, frm ChargeKind kind) -> Charge:
     board[source].history.declared_charge_phase = board.phase_serial.value + 1
     if completed:
         record_charge_move(board, source)
+        mission_move_ended(board, source)
         # Mobbed and Crushing Impact share the charge-end controller group;
         # the charging player chooses their order (user Rules Sequencing).
         frm faction_progress = capture_charge_triggers(board, source)
@@ -2557,6 +2559,7 @@ act turn(ctx Board board, frm Bool player_id) -> Turn:
     board.current_decision_maker = player_id
     board.start_turn_history()
     subaction*(board) mission_start = mission_turn_start(board)
+    subaction*(board) primary_start = primary_turn_start(board)
     frm retained_cleanup : PhaseRetainedCleanup
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::turn_start)
     subaction*(board) board.shared_actions.resolve_timing_window
@@ -2570,6 +2573,7 @@ act turn(ctx Board board, frm Bool player_id) -> Turn:
     subaction*(board) retained_cleanup
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::command_end)
     subaction*(board) board.shared_actions.resolve_timing_window
+    score_primary_command_phase(board)
     subaction*(board) mission_swap = mission_command_end(board)
     retained_cleanup = cleanup_phase_retained(board)
     subaction*(board) retained_cleanup
@@ -2619,6 +2623,7 @@ act turn(ctx Board board, frm Bool player_id) -> Turn:
     board.timing.phase = BattlePhase::none
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::turn_end)
     subaction*(board) board.shared_actions.resolve_timing_window
+    subaction*(board) primary_end = primary_turn_end(board)
     subaction*(board) mission_end = mission_turn_end(board)
     return_opponent_aircraft(board)
     board.current_decision_maker = board.current_player
@@ -2634,6 +2639,8 @@ act round(ctx Board board) -> Round:
     board.obtained_extra_cp_this_round[1] = false
     board.missions.hands[0].round_points = 0
     board.missions.hands[1].round_points = 0
+    board.missions.primary[0].round_points = 0
+    board.missions.primary[1].round_points = 0
     on_battle_round_begins(board)
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::round_start)
     subaction*(board) board.shared_actions.resolve_timing_window
@@ -2801,9 +2808,11 @@ act battle(ctx Board board) -> Battle:
     subaction*(board) deploy = deploy(board)
     subaction*(board) redeploy = faction_prebattle_redeploy(board)
     subaction*(board) scouts = resolve_scouts(board)
+    subaction*(board) primary_battle_start = primary_battle_start(board)
     while board.current_round != 5:
         subaction*(board) round = round(board)
         board.current_round = board.current_round + 1
+    score_primary_battle(board)
 
 
 # Load transactionally and reject incompatible/invalid identity state; this is
@@ -2955,6 +2964,10 @@ act core_shooting_phase_choice(ctx Board board) -> CoreShootingPhaseChoice:
         act cleanse(UnitID unit) {can_cleanse(board, unit)}
             started = true
             start_cleansing(board, unit)
+        # Objective actions start instead of shooting (core 16.01).
+        act operate(frm UnitID operator) {can_operate(board, operator)}
+            started = true
+            subaction*(board) operation = start_operation(board, operator)
         act select_shooting_unit(frm UnitID shooting_unit) {shooting_unit_valid(board, shooting_unit)}
             started = true
             board.shared_actions.selected_shooting = selected_shooting(board, shooting_unit, shooting_unit)

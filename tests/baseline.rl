@@ -2414,22 +2414,6 @@ fun test_objective_controlling_unit_and_shock() -> Bool:
     board.update_objective_control(true)
     return board.get_objective_controller(0) == -1 and !board.unit_controls_objective(board[0], -1)
 
-# pp.30/52: core control grants no points; explicit legacy mission scores each ID.
-fun test_mission_scoring_explicit_and_correct_for_both_players() -> Bool:
-    let board : Board
-    board.objectives[0].controller = ObjectiveController::army_0
-    board.objectives[1].controller = ObjectiveController::army_1
-    board.objectives[2].controller = ObjectiveController::army_0
-    board.objectives[3].controller = ObjectiveController::army_1
-    board.score()
-    if board.score[0] != 0 or board.score[1] != 0:
-        return false
-    board.mission_scoring = MissionScoringMode::legacy_four_markers
-    board.score()
-    board.current_player = true
-    board.score()
-    return board.score[0] == 10 and board.score[1] == 10
-
 # p.52: phase/turn hooks update control; start hooks must not do so.
 fun test_objective_phase_and_turn_control_hooks() -> Bool:
     let board : Board
@@ -10535,7 +10519,12 @@ fun orks17h4_configured_game() -> Game:
 
 # the choices between the armies and the battle
 fun choose_test_layout(Game game):
-    game.choose_battlefield(Battlefield::disruption_vs_disruption)
+    for player in range(2):
+        for value in range(5):
+            let disposition : ForceDisposition
+            disposition.value = value
+            if game.board.current_decision_maker == bool(player) and can game.choose_disposition(disposition):
+                game.choose_disposition(disposition)
     game.choose_layout(LayoutLetter::a)
     for player in range(2):
         game.choose_secondary_approach(false)
@@ -12078,7 +12067,6 @@ fun test_orks17all_kill_kommanda_bearer_attachment_condition() -> Bool:
 fun test_orks17all_wrecka_target_objective_reroll() -> Bool:
     let board = orks17all_fixture(OrksDetachment::wreckas)
     orks17all_tag(board[0], OrksDatasheet::flash_gitz)
-    board.mission_scoring = MissionScoringMode::legacy_four_markers
     let location = board.get_objectives_locations()[0]
     board[1][0].position = location
     return orks17c2b_info(board, 0).reroll1_hits
@@ -17956,10 +17944,10 @@ fun test_missions_table_quarters() -> Bool:
         return false
     # on the border of two quarters, and close to the centre
     board[2][0].position = board_position(22, 50)
-    if quarters_with_presence(board, false) != 2:
+    if quarters_with_presence(board, false, false) != 2:
         return false
     board[2][0].position = board_position(19, 33)
-    return quarters_with_presence(board, false) == 2
+    return quarters_with_presence(board, false, false) == 2
 
 fun test_missions_about_objectives() -> Bool:
     let board = mission_fixture()
@@ -18219,3 +18207,660 @@ fun test_missions_approach() -> Bool:
     let tactical = select_secondaries(board, true)
     tactical.choose_secondary_approach(board, true)
     return fixed.is_done() and tactical.is_done() and active_cards(board.missions.hands[0]) == 2 and active_cards(board.missions.hands[1]) == 0
+
+# ---- the primary missions of the Event Companion
+
+fun primary_fixture(PrimaryMission mission) -> Board:
+    let board = mission_fixture()
+    board.missions.primary[0].mission = mission
+    # one that cannot score in these tests
+    board.missions.primary[1].mission = PrimaryMission::sabotage
+    return board
+
+# who controls each of the five objectives: the homes of the first and the
+# second player, two expansions and the central one
+fun hold(Board board, Int home, Int enemy_home, Int left, Int right, Int centre):
+    let controllers : Int[5]
+    controllers[0] = home
+    controllers[1] = enemy_home
+    controllers[2] = left
+    controllers[3] = right
+    controllers[4] = centre
+    for i in range(5):
+        board.objectives[i].controller = ObjectiveController::none
+        if controllers[i] == 0:
+            board.objectives[i].controller = ObjectiveController::army_0
+        if controllers[i] == 1:
+            board.objectives[i].controller = ObjectiveController::army_1
+
+fun turn_score(Board board) -> Int:
+    return turn_points(board, board.missions.primary[0].mission, false)
+
+fun held_score(Board board) -> Int:
+    return held_points(board, board.missions.primary[0].mission, false)
+
+fun final_score(Board board) -> Int:
+    return end_of_battle_points(board, board.missions.primary[0].mission, false)
+
+fun test_primary_mission_of_two_dispositions() -> Bool:
+    if primary_mission_of(ForceDisposition::take_and_hold, ForceDisposition::take_and_hold) != PrimaryMission::battlefield_dominance:
+        return false
+    if primary_mission_of(ForceDisposition::purge_the_foe, ForceDisposition::disruption) != PrimaryMission::punishment:
+        return false
+    if primary_mission_of(ForceDisposition::disruption, ForceDisposition::priority_assets) != PrimaryMission::locate_and_deny:
+        return false
+    if primary_mission_of(ForceDisposition::priority_assets, ForceDisposition::disruption) != PrimaryMission::extract_relic:
+        return false
+    if primary_mission_of(ForceDisposition::reconnaissance, ForceDisposition::disruption) != PrimaryMission::surveil_the_foe:
+        return false
+    return primary_mission_of(ForceDisposition::priority_assets, ForceDisposition::priority_assets) == PrimaryMission::sabotage
+
+# The layouts are the same whichever player has which disposition.
+fun test_primary_battlefield_of_two_dispositions() -> Bool:
+    let seen : Bool[15]
+    let first : ForceDisposition
+    let second : ForceDisposition
+    for i in range(5):
+        for j in range(5):
+            first.value = i
+            second.value = j
+            let battlefield = battlefield_of(first, second)
+            if battlefield.value != battlefield_of(second, first).value:
+                return false
+            seen[battlefield.value] = true
+    for i in range(15):
+        if !seen[i]:
+            return false
+    return battlefield_of(ForceDisposition::disruption, ForceDisposition::purge_the_foe).value == Battlefield::purge_the_foe_vs_disruption.value
+
+fun test_primary_dispositions_of_detachments() -> Bool:
+    let board : Board
+    if !can_choose_disposition(board, false, ForceDisposition::reconnaissance):
+        return false
+    board.armies[0].detachments.append(OrksDetachment::war_horde)
+    if can_choose_disposition(board, false, ForceDisposition::reconnaissance) or !can_choose_disposition(board, false, ForceDisposition::take_and_hold) or !can_choose_disposition(board, false, ForceDisposition::purge_the_foe):
+        return false
+    board.armies[0].detachments.append(OrksDetachment::kult_of_speed)
+    if !can_choose_disposition(board, false, ForceDisposition::reconnaissance):
+        return false
+    board.armies[1].custodes_detachments.append(CustodesDetachment::solar_watch)
+    return can_choose_disposition(board, true, ForceDisposition::reconnaissance) and !can_choose_disposition(board, true, ForceDisposition::disruption)
+
+# At the end of the Command phase, or of the last turn.
+fun test_primary_points_for_held_objectives() -> Bool:
+    let board = primary_fixture(PrimaryMission::battlefield_dominance)
+    hold(board, 0, 1, 0, -1, 0)
+    # 3 for each of three, and 2 more for the two away from home
+    if held_score(board) != 13:
+        return false
+    hold(board, 1, 0, 0, -1, -1)
+    if held_score(board) != 6:
+        return false
+    hold(board, 0, 0, 0, 1, -1)
+    let expected : Int[25]
+    expected[PrimaryMission::battlefield_dominance.value] = 13
+    expected[PrimaryMission::immovable_object.value] = 10
+    # the home of the enemy is in the territory of the enemy
+    expected[PrimaryMission::determined_acquisition.value] = 9
+    expected[PrimaryMission::purge_and_secure.value] = 8
+    expected[PrimaryMission::inescapable_dominion.value] = 9
+    expected[PrimaryMission::unstoppable_force.value] = 8
+    expected[PrimaryMission::meatgrinder.value] = 4
+    expected[PrimaryMission::punishment.value] = 9
+    expected[PrimaryMission::consecrate.value] = 8
+    expected[PrimaryMission::destroyers_wrath.value] = 10
+    expected[PrimaryMission::death_trap.value] = 4
+    expected[PrimaryMission::delaying_action.value] = 4
+    expected[PrimaryMission::outmanoeuvre.value] = 10
+    expected[PrimaryMission::smoke_and_mirrors.value] = 4
+    expected[PrimaryMission::locate_and_deny.value] = 4
+    expected[PrimaryMission::reconnaissance_sweep.value] = 3
+    expected[PrimaryMission::triangulation.value] = 4
+    expected[PrimaryMission::surveil_the_foe.value] = 8
+    expected[PrimaryMission::gather_intel.value] = 4
+    expected[PrimaryMission::search_and_scour.value] = 8
+    expected[PrimaryMission::secure_asset.value] = 8
+    expected[PrimaryMission::vital_link.value] = 4
+    expected[PrimaryMission::extract_relic.value] = 4
+    expected[PrimaryMission::vanguard_operation.value] = 4
+    expected[PrimaryMission::sabotage.value] = 4
+    for i in range(25):
+        board.missions.primary[0].mission.value = i
+        if held_score(board) != expected[i]:
+            print("card "s + to_string(i) + " gives "s + to_string(held_score(board)))
+            return false
+    # only the own home
+    hold(board, 0, 1, 1, 1, 1)
+    for i in range(25):
+        board.missions.primary[0].mission.value = i
+        if i != 0 and held_score(board) != 0:
+            return false
+    hold(board, 0, 1, 1, 1, 0)
+    board.missions.primary[0].mission = PrimaryMission::vital_link
+    return held_score(board) == 8
+
+# Neither home counts for Delaying Action.
+fun test_primary_delaying_action() -> Bool:
+    let board = primary_fixture(PrimaryMission::delaying_action)
+    hold(board, 0, 0, 1, 1, 1)
+    if held_score(board) != 0:
+        return false
+    hold(board, 0, 1, 0, 1, 0)
+    mission_unit_dies(board, 1)
+    mission_unit_dies(board, 2)
+    if held_score(board) != 4 or turn_score(board) != 7:
+        return false
+    board.current_round = 0
+    return turn_score(board) == 4
+
+# Points in the second to fourth Command phase, and then in the last turn.
+fun test_primary_timing() -> Bool:
+    let board = primary_fixture(PrimaryMission::death_trap)
+    hold(board, -1, -1, 0, -1, -1)
+    board.current_round = 0
+    score_primary_command_phase(board)
+    if board.score[0].value != 0:
+        return false
+    board.current_round = 3
+    score_primary_command_phase(board)
+    if board.score[0].value != 4 or board.missions.primary[0].points.value != 4:
+        return false
+    score_primary_turn(board, false)
+    if board.score[0].value != 4:
+        return false
+    board.current_round = 4
+    score_primary_command_phase(board)
+    if board.score[0].value != 4:
+        return false
+    # only at the end of the own turn
+    score_primary_turn(board, false)
+    board.current_player = true
+    score_primary_turn(board, false)
+    return board.score[0].value == 8
+
+# 15 in a round and 45 in all; the end of the battle is in no round.
+fun test_primary_point_limits() -> Bool:
+    let board = primary_fixture(PrimaryMission::vital_link)
+    gain_primary_points(board, false, 12, true)
+    gain_primary_points(board, false, 12, true)
+    if board.score[0].value != 15:
+        return false
+    hold(board, -1, 0, -1, -1, -1)
+    score_primary_battle(board)
+    if board.score[0].value != 25:
+        return false
+    board.missions.primary[0].round_points = 0
+    gain_primary_points(board, false, 15, true)
+    board.missions.primary[0].round_points = 0
+    gain_primary_points(board, false, 15, true)
+    return board.score[0].value == 45 and board.missions.primary[0].points.value == 45
+
+fun test_primary_points_for_control_at_turn_end() -> Bool:
+    let board = primary_fixture(PrimaryMission::battlefield_dominance)
+    hold(board, 0, 0, 0, 1, 0)
+    if turn_score(board) != 2:
+        return false
+    board.current_round = 2
+    if turn_score(board) != 0:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::immovable_object
+    if turn_score(board) != 3:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::inescapable_dominion
+    if turn_score(board) != 4:
+        return false
+    # all were held by nobody at the start of the turn
+    board.missions.primary[0].mission = PrimaryMission::determined_acquisition
+    if turn_score(board) != 2:
+        return false
+    for i in range(5):
+        board.missions.primary[0].held_at_start[i] = i != 0
+    if turn_score(board) != 0:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::search_and_scour
+    if turn_score(board) != 3:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::gather_intel
+    if turn_score(board) != 0:
+        return false
+    board.current_round = 0
+    return turn_score(board) == 6
+
+# 4, then 5 in the Command phase, and then 6 at the end of the turn.
+fun test_primary_outmanoeuvre() -> Bool:
+    let board = primary_fixture(PrimaryMission::outmanoeuvre)
+    hold(board, 0, 1, 0, 0, 1)
+    if held_score(board) != 10 or turn_score(board) != 0:
+        return false
+    board.current_round = 0
+    if turn_score(board) != 8:
+        return false
+    board.current_round = 3
+    if held_score(board) != 0 or turn_score(board) != 12:
+        return false
+    hold(board, 0, 0, 1, 1, 1)
+    return turn_score(board) == 16
+
+fun test_primary_points_for_destroyed_units() -> Bool:
+    let board = primary_fixture(PrimaryMission::unstoppable_force)
+    let nothing = turn_score(board)
+    mission_unit_dies(board, 1)
+    if nothing != 0 or turn_score(board) != 3:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::meatgrinder
+    if turn_score(board) != 8:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::destroyers_wrath
+    if turn_score(board) != 7:
+        return false
+    # as many as were lost in the turn before
+    board.missions.primary[0].lost_last_turn = 1
+    if turn_score(board) != 3:
+        return false
+    mission_unit_dies(board, 2)
+    if turn_score(board) != 7:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::vanguard_operation
+    if turn_score(board) != 2:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::purge_and_secure
+    if turn_score(board) != 0:
+        return false
+    # the losses of this turn are those of the turn before in the next
+    board.start_turn_history()
+    start_mission_turn(board)
+    return board.missions.primary[1].lost_last_turn.value == 2 and board.missions.hands[1].losses.units.value == 0
+
+fun test_primary_purge_and_secure_needs_a_holder() -> Bool:
+    let board = primary_fixture(PrimaryMission::purge_and_secure)
+    mission_unit_dies(board, 1)
+    record_mission_kill(board, board[1], unit_id(0))
+    if turn_score(board) != 0:
+        return false
+    board[0][0].position = board_position(6, 30)
+    mission_unit_dies(board, 2)
+    record_mission_kill(board, board[2], unit_id(0))
+    return turn_score(board) == 3 and board[0].history.consecrates
+
+# Where a unit was at the start of the turn counts, and not where it died.
+fun test_primary_units_lost_where_they_started() -> Bool:
+    let board = primary_fixture(PrimaryMission::search_and_scour)
+    board.terrain_areas.append(plain_area(2, 1, 6, 5, false))
+    board[2][0].position = board_position(22, 30)
+    start_mission_turn(board)
+    if !board[1].history.started_turn_in_areas[0] or !board[2].history.started_turn_on_central_objective or board[1].history.started_turn_on_objective:
+        return false
+    board[1][0].position = board_position(20, 20)
+    mission_unit_dies(board, 1)
+    if turn_score(board) != 2:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::secure_asset
+    if turn_score(board) != 0:
+        return false
+    # Death Trap does not ask that the area was trapped when the unit died
+    board.missions.primary[0].mission = PrimaryMission::death_trap
+    if turn_score(board) != 0:
+        return false
+    board.missions.primary[0].area_markers[0] = true
+    if turn_score(board) != 3:
+        return false
+    mission_unit_dies(board, 2)
+    board.missions.primary[0].mission = PrimaryMission::secure_asset
+    if turn_score(board) != 2:
+        return false
+    board.missions.primary[0].mission = PrimaryMission::extract_relic
+    return turn_score(board) == 3
+
+fun test_primary_end_of_battle() -> Bool:
+    let board = primary_fixture(PrimaryMission::inescapable_dominion)
+    hold(board, 0, 0, 0, 1, 0)
+    for i in range(3):
+        board.missions.primary[0].objective_markers[i + 1] = 1
+    let expected : Int[25]
+    expected[PrimaryMission::inescapable_dominion.value] = 5
+    expected[PrimaryMission::unstoppable_force.value] = 5
+    expected[PrimaryMission::punishment.value] = 8
+    expected[PrimaryMission::consecrate.value] = 5
+    expected[PrimaryMission::triangulation.value] = 10
+    expected[PrimaryMission::gather_intel.value] = 10
+    expected[PrimaryMission::search_and_scour.value] = 5
+    expected[PrimaryMission::vital_link.value] = 10
+    expected[PrimaryMission::vanguard_operation.value] = 10
+    for i in range(25):
+        board.missions.primary[0].mission.value = i
+        if final_score(board) != expected[i]:
+            print("card "s + to_string(i) + " gives "s + to_string(final_score(board)))
+            return false
+    board.missions.primary[0].objective_markers[4] = 1
+    board.missions.primary[0].mission = PrimaryMission::smoke_and_mirrors
+    if final_score(board) != 10:
+        return false
+    # an enemy unit that is in no other territory
+    board[1][0].position = board_position(20, 50)
+    board.missions.primary[0].mission = PrimaryMission::search_and_scour
+    return final_score(board) == 0
+
+# Battle-shocked units and AIRCRAFT are not excluded here.
+fun test_primary_reconnaissance_sweep() -> Bool:
+    let board = primary_fixture(PrimaryMission::reconnaissance_sweep)
+    board[1].owned_by_player1 = false
+    board[2].owned_by_player1 = false
+    board[0][0].position = board_position(30, 55)
+    board[1][0].position = board_position(5, 5)
+    board[2][0].position = board_position(5, 50)
+    board[2].battle_socked = true
+    if turn_score(board) != 3:
+        return false
+    board.units.append(board[0])
+    board[3][0].position = board_position(35, 5)
+    if turn_score(board) != 6:
+        return false
+    board.missions.hands[1].losses.units = 2
+    return turn_score(board) == 8
+
+# Decoys score every turn, and more in the territory of the opponent.
+fun test_primary_decoys() -> Bool:
+    let board = primary_fixture(PrimaryMission::smoke_and_mirrors)
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(22, 50)
+    if can_operate(board, unit_id(0)):
+        return false
+    board[0][0].position = board_position(22, 10)
+    let choice = core_shooting_phase_choice(board)
+    if !can choice.operate(board, unit_id(0)) or can choice.operate(board, unit_id(1)):
+        return false
+    choice.operate(board, unit_id(0))
+    if shooting_unit_valid(board, unit_id(0)) or board.missions.primary[0].objective_markers[1].value != 0:
+        return false
+    board.update_objective_control(false)
+    let end = primary_turn_end(board)
+    if !end.is_done() or board.missions.primary[0].objective_markers[1].value != 1 or board.score[0].value != 4:
+        return false
+    board.start_turn_history()
+    start_mission_turn(board)
+    # the same objective cannot be decoyed again
+    return !can_operate(board, unit_id(0)) and turn_score(board) == 4
+
+# The unit has to control the objective when the turn ends.
+fun test_primary_action_fails_without_control() -> Bool:
+    let board = primary_fixture(PrimaryMission::sabotage)
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(22, 10)
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(0))
+    let held = board
+    held.update_objective_control(false)
+    complete_operations(held)
+    # 3, and 2 more in the territory of the opponent
+    if turn_score(held) != 5:
+        return false
+    board[0].battle_socked = true
+    board.update_objective_control(false)
+    complete_operations(board)
+    return turn_score(board) == 0
+
+# Once per turn, from the second round on, for 3, 6 and then 10 points.
+fun test_primary_triangulate() -> Bool:
+    let board = primary_fixture(PrimaryMission::triangulation)
+    board[2].owned_by_player1 = false
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(6, 30)
+    board[2][0].position = board_position(38, 30)
+    board.current_round = 0
+    if can_operate(board, unit_id(0)):
+        return false
+    board.current_round = 1
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(0))
+    if can_operate(board, unit_id(2)):
+        return false
+    board.update_objective_control(false)
+    complete_operations(board)
+    if turn_score(board) != 3:
+        return false
+    board.missions.primary[0].objective_markers[3] = 1
+    if turn_score(board) != 6:
+        return false
+    board.missions.primary[0].objective_markers[4] = 1
+    return turn_score(board) == 10
+
+fun test_primary_extract_intelligence() -> Bool:
+    let board = primary_fixture(PrimaryMission::gather_intel)
+    board[2].owned_by_player1 = false
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(6, 30)
+    board[2][0].position = board_position(38, 30)
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(0))
+    let second = core_shooting_phase_choice(board)
+    second.operate(board, unit_id(2))
+    board.update_objective_control(false)
+    complete_operations(board)
+    return turn_score(board) == 14 and objective_marker_count(board, false) == 2 and !can_operate_at(board, unit_id(0), 2)
+
+fun test_primary_secure_asset() -> Bool:
+    let board = primary_fixture(PrimaryMission::secure_asset)
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(6, 30)
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(0))
+    board.update_objective_control(false)
+    complete_operations(board)
+    return turn_score(board) == 4 and objective_marker_count(board, false) == 0
+
+# A marker for each turn at the central objective, each for a point.
+fun test_primary_vital_link() -> Bool:
+    let board = primary_fixture(PrimaryMission::vital_link)
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(6, 30)
+    if can_operate(board, unit_id(0)):
+        return false
+    board[0][0].position = board_position(22, 30)
+    for turn in range(2):
+        if !can_operate(board, unit_id(0)):
+            return false
+        let choice = core_shooting_phase_choice(board)
+        choice.operate(board, unit_id(0))
+        board.update_objective_control(false)
+        complete_operations(board)
+        if turn_score(board) != 3 + turn:
+            return false
+        board.start_turn_history()
+        start_mission_turn(board)
+    hold(board, 0, 1, 1, 1, 1)
+    return turn_score(board) == 0
+
+# Booby Trap completes at once, 2 points for an area and 5 for an objective.
+fun test_primary_booby_trap() -> Bool:
+    let board = primary_fixture(PrimaryMission::death_trap)
+    board.terrain_areas.append(plain_area(2, 32, 8, 38, false))
+    board.terrain_areas.append(plain_area(7, 32, 12, 38, false))
+    board.terrain_areas.append(plain_area(20, 40, 26, 44, false))
+    board.begin_phase(BattlePhase::shooting)
+    # partly in the own deployment zone
+    board[0][0].position = board_position(22, 41)
+    if can_operate(board, unit_id(0)):
+        return false
+    # in two areas, so that the player chooses
+    board[0][0].position = board_position(7, 35)
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(0))
+    let area : TerrainAreaIndex
+    area = 2
+    if can choice.choose_area(board, area):
+        return false
+    area = 1
+    choice.choose_area(board, area)
+    if turn_score(board) != 2 or !board.missions.primary[0].area_markers[1] or shooting_unit_valid(board, unit_id(0)):
+        return false
+    board.objectives[2].terrain_objective = true
+    board.objectives[2].area_id = 1
+    if turn_score(board) != 5:
+        return false
+    board.start_turn_history()
+    start_mission_turn(board)
+    # only the other one is left, so that there is nothing to choose
+    let next = core_shooting_phase_choice(board)
+    next.operate(board, unit_id(0))
+    return next.is_done() and board.missions.primary[0].area_markers[0] and turn_score(board) == 2
+
+fun test_primary_vanguard_operation() -> Bool:
+    let board = primary_fixture(PrimaryMission::vanguard_operation)
+    board.terrain_areas.append(plain_area(2, 20, 8, 26, false))
+    board.terrain_areas.append(plain_area(2, 34, 8, 40, false))
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(5, 37)
+    if can_operate(board, unit_id(0)):
+        return false
+    board[0][0].position = board_position(5, 23)
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(0))
+    let contested = board
+    complete_operations(board)
+    contested[1][0].position = board_position(3, 25)
+    complete_operations(contested)
+    return turn_score(board) == 4 and turn_score(contested) == 0
+
+# Five areas out of the deployment zone get a marker before the battle.
+fun located_board() -> Board:
+    let board = primary_fixture(PrimaryMission::locate_and_deny)
+    board.missions.primary[1].mission = PrimaryMission::extract_relic
+    for i in range(6):
+        board.terrain_areas.append(plain_area(2 + 6 * i, 20, 6 + 6 * i, 24, false))
+    board.terrain_areas.append(plain_area(2, 45, 8, 50, false))
+    return board
+
+fun test_primary_locate_and_deny_markers() -> Bool:
+    let board = located_board()
+    let start = primary_battle_start(board)
+    let area : TerrainAreaIndex
+    area = 6
+    if can start.choose_area(board, area):
+        return false
+    for i in range(5):
+        area = i
+        start.choose_area(board, area)
+        if can start.choose_area(board, area):
+            return false
+    if !start.is_done() or area_marker_count(board, false) != 5 or board.missions.primary[0].area_markers[5]:
+        return false
+    # with five there is nothing to choose
+    let few = located_board()
+    few.terrain_areas.erase(5)
+    let quick = primary_battle_start(few)
+    return quick.is_done() and area_marker_count(few, false) == 5
+
+fun test_primary_sensor_sweep() -> Bool:
+    let board = located_board()
+    board.missions.primary[0].area_markers[0] = true
+    board.missions.primary[0].area_markers[1] = true
+    board.begin_phase(BattlePhase::shooting)
+    # the opponent searches among the same markers
+    board.current_player = true
+    board[1][0].position = board_position(22, 30)
+    board.start_turn_history()
+    start_mission_turn(board)
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(1))
+    board.update_objective_control(false)
+    let end = primary_turn_end(board)
+    let area : TerrainAreaIndex
+    area = 2
+    if can end.choose_area(board, area):
+        return false
+    area = 1
+    board[1][0].position = board_position(4, 22)
+    end.choose_area(board, area)
+    # 4 for the sweep and 4 for being alone at the last marker
+    if !end.is_done() or board.score[1].value != 8 or area_marker_count(board, false) != 1:
+        return false
+    # the last marker stays
+    board.start_turn_history()
+    start_mission_turn(board)
+    board[1][0].position = board_position(22, 30)
+    if can_operate(board, unit_id(1)):
+        return false
+    board[1][0].position = board_position(4, 22)
+    if end_of_battle_points(board, PrimaryMission::extract_relic, true) != 5 or final_score(board) != 0:
+        return false
+    board[0][0].position = board_position(5, 23)
+    return end_of_battle_points(board, PrimaryMission::extract_relic, true) == 0
+
+fun test_primary_surveil_the_foe() -> Bool:
+    let board = primary_fixture(PrimaryMission::surveil_the_foe)
+    board.missions.primary[1].objective_markers[2] = 1
+    board.begin_phase(BattlePhase::shooting)
+    if can_operate(board, unit_id(0)):
+        return false
+    board[0][0].position = board_position(4, 18)
+    let choice = core_shooting_phase_choice(board)
+    choice.operate(board, unit_id(0))
+    choice.surveil_unit(board, unit_id(1))
+    if !choice.is_done() or !board[1].history.surveilled or can_be_surveilled(board, unit_id(0), unit_id(1)) or !can_be_surveilled(board, unit_id(0), unit_id(2)):
+        return false
+    if turn_score(board) != 4:
+        return false
+    # not when the unit is at an objective with a marker
+    board[1][0].position = board_position(6, 28)
+    if turn_score(board) != 0:
+        return false
+    # a move that ends there removes the marker, and then none is left
+    board[0][0].position = board_position(8, 32)
+    mission_move_ended(board, unit_id(0))
+    return board.missions.primary[1].objective_markers[2].value == 0 and turn_score(board) == 9
+
+fun test_primary_punishment() -> Bool:
+    let board = primary_fixture(PrimaryMission::punishment)
+    # no unit is at an objective, so that one of any can be selected
+    let any = board
+    let choice = primary_turn_start(any)
+    if can choice.finish_condemning(any) or can choice.condemn_unit(any, unit_id(0)):
+        return false
+    choice.condemn_unit(any, unit_id(2))
+    if !choice.is_done() or !any[2].history.condemned:
+        return false
+    board[2][0].position = board_position(22, 30)
+    let guilty = primary_turn_start(board)
+    if can guilty.condemn_unit(board, unit_id(1)):
+        return false
+    guilty.condemn_unit(board, unit_id(2))
+    if !guilty.is_done() or turn_score(board) != 0:
+        return false
+    # it scores in the turn of the opponent too
+    board.current_player = true
+    let removed = board
+    let went = reposition_unit(removed, unit_id(2))
+    if !went or turn_score(removed) != 5:
+        return false
+    mission_unit_dies(board, 2)
+    return turn_score(board) == 5
+
+# A unit that destroyed another in the turn before can be condemned.
+fun test_primary_punishment_of_the_last_turn() -> Bool:
+    let board = primary_fixture(PrimaryMission::punishment)
+    board[0].models.append(board[0][0])
+    let victim = board[0]
+    victim.models.clear()
+    record_mission_kill(board, victim, unit_id(1))
+    board.start_turn_history()
+    start_mission_turn(board)
+    if !deserves_punishment(board, unit_id(1)) or deserves_punishment(board, unit_id(2)):
+        return false
+    board.start_turn_history()
+    start_mission_turn(board)
+    return !deserves_punishment(board, unit_id(1))
+
+fun test_primary_consecrate() -> Bool:
+    let board = primary_fixture(PrimaryMission::consecrate)
+    board[0].history.consecrates = true
+    board[0][0].position = board_position(22, 10)
+    board.update_objective_control(false)
+    let end = primary_turn_end(board)
+    if can end.consecrate_with(board, unit_id(1)):
+        return false
+    end.consecrate_with(board, unit_id(0))
+    if !end.is_done() or board.missions.primary[0].objective_markers[1].value != 1 or board[0].history.consecrates or board.score[0].value != 3:
+        return false
+    board.missions.primary[0].objective_markers[2] = 1
+    board.missions.primary[0].objective_markers[3] = 1
+    return turn_score(board) == 6 and final_score(board) == 5

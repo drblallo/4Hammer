@@ -6,21 +6,23 @@ import game_utils
 @classes
 act play() -> Game:
     frm board : Board
-    # Preserve the old playable mission only as an explicit fixture (p.52);
-    # real mission scoring/layout must be supplied in task 17.
-    board.mission_scoring = MissionScoringMode::legacy_four_markers
     board.shared_actions.pick_army = pick_army(board, false)
     subaction*(board) board.shared_actions.pick_army
     board.shared_actions.pick_army = pick_army(board, true)
     subaction*(board) board.shared_actions.pick_army
-    # The force dispositions of the armies decide the layouts to choose from,
-    # but the armies do not record theirs yet, so any of the fifteen pairs can
-    # be played.
-    # https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/#Determine-a-Layout
+    # Each army takes a force disposition that its detachments allow. The two
+    # decide the primary missions, and the layouts to choose from.
+    # https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/#Warhammer-Event-Mission-Sequence
+    frm choosing : BInt<0, 3>
+    while choosing.value < 2:
+        board.current_decision_maker = bool(choosing.value)
+        act choose_disposition(ForceDisposition disposition) {can_choose_disposition(board, bool(choosing.value), disposition)}
+        board.missions.primary[choosing.value].disposition = disposition
+        choosing = choosing + 1
+    assign_primary_missions(board)
     board.current_decision_maker = board.starting_player
-    act choose_battlefield(frm Battlefield battlefield)
     act choose_layout(frm LayoutLetter letter)
-    set_up_layout(board, battlefield, letter)
+    set_up_layout(board, battlefield_of(board.missions.primary[0].disposition, board.missions.primary[1].disposition), letter)
     board.missions.enabled = true
     frm mission_player = board.starting_player
     frm mission_choice = select_secondaries(board, mission_player)

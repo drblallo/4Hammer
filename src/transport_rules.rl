@@ -62,6 +62,8 @@ fun embark_after_move_valid(Board board, UnitID passenger, UnitID carrier, Model
 # Offboard flag is transient damage/setup infrastructure; the passenger bank
 # itself prevents ordinary battlefield selection and geometry (appendix01.02.04).
 fun mark_unit_offboard(Unit unit, Bool offboard):
+    if offboard and !unit.off_battlefield:
+        unit.history.left_battlefield = true
     unit.off_battlefield = offboard
     for offboard_model in range(unit.models.size()):
         unit[offboard_model].off_battlefield = offboard
@@ -358,6 +360,7 @@ fun finish_disembark(Board board, UnitID passenger, DisembarkMode mode):
     if mode == DisembarkMode::emergency:
         board[passenger].history.move_kind = MovementKind::emergency_disembark
     board[passenger].history.tactical_move_required = mode == DisembarkMode::tactical
+    mission_move_ended(board, passenger)
     if !(mode == DisembarkMode::tactical):
         board[passenger].can_charge = mode == DisembarkMode::assault
         board[passenger].history.selected_move_phase = board.phase_serial.value + 1

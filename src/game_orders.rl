@@ -518,8 +518,8 @@ fun<A> enum_order_text(Game game, A order) -> String:
         return "Discard "s + secondary_text(order.card)
     if order is GameDrawSecondary:
         return secondary_text(order.drawn_card)
-    if order is GameChooseBattlefield:
-        return readable(to_string(order.battlefield))
+    if order is GameChooseDisposition:
+        return readable(to_string(order.disposition))
     if order is GameChooseLayout:
         return "Layout "s + to_string(order.letter)
     if order is GameChooseShootingKind:

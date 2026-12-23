@@ -3,6 +3,7 @@
 # is described here. That of the defender is the same turned by 180 degrees.
 # https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/#Deployment-Maps
 import geometry
+import mission_state
 
 enum DeploymentMap:
     # a strip of 5 inches for each player, for a table without a layout
@@ -34,6 +35,49 @@ enum Battlefield:
     take_and_hold_vs_purge_the_foe
     take_and_hold_vs_reconnaissance
     take_and_hold_vs_take_and_hold
+
+# The battlefield of two dispositions, in either order.
+fun battlefield_of(ForceDisposition first, ForceDisposition second) -> Battlefield:
+    let out : Battlefield
+    let low = ForceDisposition::take_and_hold
+    let high = low
+    low.value = min(first.value, second.value)
+    high.value = max(first.value, second.value)
+    if low == ForceDisposition::take_and_hold:
+        if high == ForceDisposition::take_and_hold:
+            out = Battlefield::take_and_hold_vs_take_and_hold
+        if high == ForceDisposition::purge_the_foe:
+            out = Battlefield::take_and_hold_vs_purge_the_foe
+        if high == ForceDisposition::disruption:
+            out = Battlefield::take_and_hold_vs_disruption
+        if high == ForceDisposition::reconnaissance:
+            out = Battlefield::take_and_hold_vs_reconnaissance
+        if high == ForceDisposition::priority_assets:
+            out = Battlefield::take_and_hold_vs_priority_assets
+    if low == ForceDisposition::purge_the_foe:
+        if high == ForceDisposition::purge_the_foe:
+            out = Battlefield::purge_the_foe_vs_purge_the_foe
+        if high == ForceDisposition::disruption:
+            out = Battlefield::purge_the_foe_vs_disruption
+        if high == ForceDisposition::reconnaissance:
+            out = Battlefield::purge_the_foe_vs_reconnaissance
+        if high == ForceDisposition::priority_assets:
+            out = Battlefield::purge_the_foe_vs_priority_assets
+    if low == ForceDisposition::disruption:
+        if high == ForceDisposition::disruption:
+            out = Battlefield::disruption_vs_disruption
+        if high == ForceDisposition::reconnaissance:
+            out = Battlefield::disruption_vs_reconnaissance
+        if high == ForceDisposition::priority_assets:
+            out = Battlefield::disruption_vs_priority_assets
+    if low == ForceDisposition::reconnaissance:
+        if high == ForceDisposition::reconnaissance:
+            out = Battlefield::reconnaissance_vs_reconnaissance
+        if high == ForceDisposition::priority_assets:
+            out = Battlefield::reconnaissance_vs_priority_assets
+    if low == ForceDisposition::priority_assets:
+        out = Battlefield::priority_assets_vs_priority_assets
+    return out
 
 enum LayoutLetter:
     a

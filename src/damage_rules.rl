@@ -259,6 +259,8 @@ fun commit_wound_loss(Board board, DamageJob job, ModelID model, Int lost, Bool 
         # even if it has no Deadly Demise or other death-trigger ability.
         record_attack_unit_destruction(board, unit)
         record_mission_loss(board, unit, unit[model])
+        if job.source_known:
+            record_mission_kill(board, unit, job.source)
         let retained_rules = false
         if job.bank.value == SourceBank::battlefield.value:
             retained_rules = retain_attachment_rules_for_attack(board, job.target, model, job)
