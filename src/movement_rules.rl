@@ -277,23 +277,19 @@ fun strategic_reserve_valid(Board board, Bool player, UnitID id) -> Bool:
             points = points + board.reserve_units[i].points.value + reserved_passenger_points
     return 2 * points <= board.battle_points_limit.value
 
-# User instruction: assume a uniform Scouts value and assert mismatches,
-# rather than synthesize mixed/duplicate selection. Current model metadata
-# is runtime data; constant datasheets must validate this statically (p.84).
-fun scouts_values_uniform(Unit unit) -> Bool:
-    if unit.empty() or unit[0].scout_distances.empty():
-        return false
-    let value = unit[0].scout_distances[0].value
+# Whether every model has this very distance.
+fun scouts_value_shared(Unit unit, Int value) -> Bool:
     for i in range(unit.models.size()):
-        if unit[i].scout_distances.empty():
-            return false
+        let found = false
         for j in range(unit[i].scout_distances.size()):
-            if unit[i].scout_distances[j].value != value:
-                return false
+            found = found or unit[i].scout_distances[j].value == value
+        if !found:
+            return false
     return true
 
-# All models need Scouts; unsupported mixed values fail explicitly under
-# the user's uniform-value restriction, not an invented p.78 interpretation.
+# All models need Scouts (p.84). Of different distances, one that every model
+# shares can be used, and the longest is best; without any, the lowest (p.78).
+# Aleya with Scouts 6" leading Witchseekers with 7" is such a unit.
 fun scouts_distance(Unit unit) -> Int:
     if unit.empty():
         return 0
@@ -303,8 +299,17 @@ fun scouts_distance(Unit unit) -> Int:
     for i in range(unit.models.size()):
         if unit[i].scout_distances.empty():
             return 0
-    assert(scouts_values_uniform(unit), "Scouts values must all be identical")
-    return unit[0].scout_distances[0].value
+    let lowest = unit[0].scout_distances[0].value
+    let shared = 0
+    for i in range(unit.models.size()):
+        for j in range(unit[i].scout_distances.size()):
+            let value = unit[i].scout_distances[j].value
+            lowest = min(lowest, value)
+            if value > shared and scouts_value_shared(unit, value):
+                shared = value
+    if shared > 0:
+        return shared
+    return lowest
 
 # Orks index PULSE JET MOVE grants traverse-all/horizontal costs, independent ofFLY.
 # Flying traversal belongs only to flying models when Take to the Skies was

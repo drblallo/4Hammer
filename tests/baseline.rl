@@ -4095,16 +4095,19 @@ fun test_movement11_strategic_reserve_points_and_fortification() -> Bool:
     board.reserve_units[0][0].keywords.append(Keyword::fortification)
     return !strategic_reserve_valid(board, false, unit_id(0))
 
-# User instruction: Scouts values are uniform, mismatches assert. Test its
-# pure validation predicate without intentionally crashing the supported suite.
-fun test_movement11_scouts_uniform_value_guard() -> Bool:
+# p.78: a Scouts distance shared by all models can be used, else the lowest;
+# p.84: a unit with a model that has none cannot scout.
+fun test_movement11_scouts_of_different_distances() -> Bool:
     let board = movement11_fixture()
     board[0][0].scout_distances.append(movement11_scout_value(6))
     board[0].models.append(board[0][0])
     if scouts_distance(board[0]) != 6:
         return false
     board[0][1].scout_distances[0] = movement11_scout_value(8)
-    if scouts_values_uniform(board[0]):
+    if scouts_distance(board[0]) != 6:
+        return false
+    board[0][0].scout_distances.append(movement11_scout_value(8))
+    if scouts_distance(board[0]) != 8:
         return false
     board[0][1].scout_distances.clear()
     return scouts_distance(board[0]) == 0

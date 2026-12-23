@@ -4,7 +4,7 @@ This report describes task 11's movement and setup implementation. ROADMAP.md re
 
 ## Rules and implementation
 
-Sources are [the procedural reference](11th-edition-core-rules-procedural.txt), especially pp.12–14,32–33,68–71,78–85,87, and [the supplied appendix](11th-edition-supplied-appendix.md), including Random Characteristics 02.02.03. The user subsequently requires uniform Scouts values; this overrides support for mixed Scouts combinations.
+Sources are [the procedural reference](11th-edition-core-rules-procedural.txt), especially pp.12–14,32–33,68–71,78–85,87, and [the supplied appendix](11th-edition-supplied-appendix.md), including Random Characteristics 02.02.03. Units whose models have different Scouts distances follow p.78: one that all models share, or else the lowest.
 
 - **Mandatory selection (p.32):** select every friendly battlefield/reserve unit once during the Movement phase. Remain Stationary is explicit, including for reserves; ending the phase cannot bypass outstanding selections. Passengers and Disembark require task 16's transport model.
 - **Stationary/Normal/Advance (p.33):** stationary changes no position or rotation and produces no actual-move timestamp. Normal and Advance require an unengaged unit and unengaged final placement. Each model spends its own M; Advance adds a complete D6 before paths and forbids charging/action starts for the rest of the turn. Existing ranged ASSAULT gating remains available; complete shooting modes belong to task 12.
@@ -32,7 +32,7 @@ Persist explicit `frm Unit` value snapshots: inferring a snapshot from a ref-ret
 
 ## Validation and remaining scope
 
-Final counts, artifact paths, gameplay results, Godot and sanitizer evidence are in ROADMAP.md. New tests cover mandatory selection, legal/illegal modes, rollback, per-model/summed budgets, rotation, flags, escape hazards/shock, flight/Hover, traversal composition, random M, every-base setup, alternate/mixed presets, ingress/Deep Strike, preserved reposition state, deadline, points caps, uniform Scouts, surge obligations and pending corpses.
+Final counts, artifact paths, gameplay results, Godot and sanitizer evidence are in ROADMAP.md. New tests cover mandatory selection, legal/illegal modes, rollback, per-model/summed budgets, rotation, flags, escape hazards/shock, flight/Hover, traversal composition, random M, every-base setup, alternate/mixed presets, ingress/Deep Strike, preserved reposition state, deadline, points caps, mixed Scouts distances, surge obligations and pending corpses.
 
 Task 6 remains deferred: geometry fixtures do not grant attachment permissions or certify ability retention after component destruction. Task 12 owns complete shooting modes; task 13 must integrate flight into its new Charge paths; tasks 14/15 own remaining fight and action/stratagem workflows. Task 16 owns passengers, emergency/disembarkation, Aircraft and transport Scouts. Task 17 supplies new points/datasheets, actual mission-zone geometry, surge-granting faction rules and broader interactive integration. Compound random characteristic data remains outside the current fixed/single-die Stat representation. Revival placement retains the p.88 phase-start-anchor ambiguity and deferred attachment/data obligations; no generic revival ability is invented.
 

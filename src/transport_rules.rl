@@ -511,8 +511,8 @@ fun expire_carrier_passengers(Board board, Unit carrier):
         passenger_index = passenger_index - 1
 
 # A dedicated transport wholly in its deployment zone inherits Scouts only
-# when every embarked model has it (24.31 p.84). User requires uniform values;
-# no unsupported mixture is resolved by guessing a minimum/maximum.
+# when every embarked model has it (24.31 p.84). Of passengers with different distances the
+# lowest counts, as inside of a unit without a shared one (p.78).
 fun transport_scouts_distance(Board board, Unit unit) -> Int:
     let own_distance = scouts_distance(unit)
     if own_distance > 0:
@@ -527,9 +527,7 @@ fun transport_scouts_distance(Board board, Unit unit) -> Int:
             found_passenger = true
             let distance = scouts_distance(board.embarked_units[scouting_passenger])
             eligible = eligible and distance > 0
-            if shared > 0 and distance > 0:
-                assert(shared == distance, "Scouts values must all be identical")
-            if distance > 0:
+            if shared == 0 or distance < shared:
                 shared = distance
     if !found_passenger or !eligible:
         return 0
