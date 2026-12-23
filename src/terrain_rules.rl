@@ -22,12 +22,40 @@ fun model_is_hidden(Board board, Unit unit, Model model) -> Bool:
             return true
     return false
 
+# Whether the line between two places surely misses an area: all corners are on
+# the same side of it, or beyond one of its ends. It is only here for speed, to
+# spare most areas the exact test.
+fun sight_misses_area(BoardPosition from_place, BoardPosition to_place, TerrainArea area) -> Bool:
+    let ax = from_place.x.value
+    let ay = from_place.y.value
+    let bx = to_place.x.value
+    let by = to_place.y.value
+    let left = 0
+    let right = 0
+    let low_x = 0
+    let high_x = 0
+    let low_y = 0
+    let high_y = 0
+    for corner in range(4):
+        let x = area.corners[corner].x.value
+        let y = area.corners[corner].y.value
+        let side = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+        left = left + int(side > 0)
+        right = right + int(side < 0)
+        low_x = low_x + int(x < ax and x < bx)
+        high_x = high_x + int(x > ax and x > bx)
+        low_y = low_y + int(y < ay and y < by)
+        high_y = high_y + int(y > ay and y > by)
+    return left == 4 or right == 4 or low_x == 4 or high_x == 4 or low_y == 4 or high_y == 4
+
 # 13.10: a light or dense area between two models hides them from each other,
 # except one that either of them is within. The rule asks for every line between
 # the models; the user asked for the one between their centres alone.
 # https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Obscuring-13.10
 fun terrain_blocks_sight(Board board, Model observer, Model target) -> Bool:
     for i in range(board.terrain_areas.size()):
+        if sight_misses_area(observer.position, target.position, board.terrain_areas[i]):
+            continue
         if (board.terrain_areas[i].dense or board.terrain_areas[i].light) and sight_crosses_terrain_area(observer, target, board.terrain_areas[i]) and !board.model_in_terrain_area(observer, i) and !board.model_in_terrain_area(target, i):
             return true
     return false
@@ -41,13 +69,12 @@ fun model_visible_to_model(Board board, Model observer, Unit target_unit, Model 
         return true
     if model_is_offboard(board, observer) or model_is_offboard(board, target):
         return false
-    if terrain_blocks_sight(board, observer, target):
-        return false
     # User-supplied appendix 02.02.01 clamps modified detection to 9–30in.
     let lone_range = 12
     if target_unit.lone_operative_range.value > 0:
         lone_range = characteristic_limit(ModifiedCharacteristic::detection_range, target_unit.lone_operative_range.value)
-    return (!faction_lone_operative(board, target_unit) or observer.distance(target) <= float(lone_range)) and detection_range >= 0 and (!model_is_hidden(board, target_unit, target) or observer.distance(target) <= float(characteristic_limit(ModifiedCharacteristic::detection_range, detection_range + faction_detection_modifier(board, target_unit))))
+    # the line of sight comes last, since it costs the most
+    return (!faction_lone_operative(board, target_unit) or observer.distance(target) <= float(lone_range)) and detection_range >= 0 and (!model_is_hidden(board, target_unit, target) or observer.distance(target) <= float(characteristic_limit(ModifiedCharacteristic::detection_range, detection_range + faction_detection_modifier(board, target_unit)))) and !terrain_blocks_sight(board, observer, target)
 
 # Printed default detection is inclusive 15in; this is not model-silhouette LOS.
 fun model_visible_to_model(Board board, Model observer, Unit target_unit, Model target) -> Bool:

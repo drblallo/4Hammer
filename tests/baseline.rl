@@ -2509,6 +2509,22 @@ fun test_area_between_models_blocks_sight() -> Bool:
     target[0].position.y = 15
     return model_visible_to_model(board, board[0][0], target, target[0]) and !model_partially_obscured(board, board[0][0], target[0]) and !unit_has_benefit_of_cover(board, board[0][0], target)
 
+# The fast test never discards an area that the exact one says is crossed.
+fun test_fast_sight_test_agrees_with_the_exact_one() -> Bool:
+    let source = make_tantus()[0]
+    let target = source
+    let area = terrain_area(6, 4, 9, 6, 7, 9, 4, 7)
+    let missed = 0
+    for from_index in range(49):
+        for to_index in range(49):
+            source.position = board_position(1 + 2 * (from_index % 7), 1 + 2 * (from_index / 7))
+            target.position = board_position(1 + 2 * (to_index % 7), 1 + 2 * (to_index / 7))
+            if sight_misses_area(source.position, target.position, area):
+                missed = missed + 1
+                if sight_crosses_terrain_area(source, target, area):
+                    return false
+    return missed > 500
+
 # 13.10 leaves out the areas that one of the two models is within, but not
 # another one further along the line.
 fun test_area_does_not_block_sight_of_models_within_it() -> Bool:
