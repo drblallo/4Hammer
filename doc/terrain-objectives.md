@@ -7,7 +7,7 @@ Core authority: terrain categories, pp.46–47; cover and Hidden, pp.50–51; mo
 
 ## User-approved abstraction
 
-The user explicitly requested terrain **areas only**, always at least physical visibility, and partial obscuration when a sight line crosses terrain. The implementation uses the segment between model centres in the horizontal plane: intersecting an area, including its boundary or an endpoint, gives partial obscuration. This is a simulation approximation supplied by the user, not printed line-of-sight geometry. It does not create complete physical occlusion. Hidden remains a separate detection restriction.
+The user explicitly requested terrain **areas only**. Sight is the segment between model centres in the horizontal plane. Crossing an area, including its boundary or an endpoint, gives partial obscuration, and so cover. Since 2026-12-23 a light or dense area also blocks sight, as Obscuring (13.10) says, unless one of the two models is within it: `terrain_blocks_sight`. The rule asks for *every* line between the two models to be blocked; the user asked for the one between the centres alone. Heights, windows and Solid features are not modelled. Hidden remains a separate detection restriction.
 
 Physical features, silhouette tests, enclosed Solid openings, upper surfaces and feature-specific traversal are deferred by that instruction. Existing task-4 solid-box geometry remains available but is not expanded into terrain features here. Area footprints themselves do not obstruct movement. No mission layout or physical terrain was invented.
 

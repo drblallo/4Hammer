@@ -2488,16 +2488,43 @@ fun test_terrain_area_membership_uses_base_and_model_keywords() -> Bool:
     model.keywords.append(Keyword::swarm)
     return terrain_cover_model_kind(model)
 
-# User's area-only approximation: crossing means partial, never physical blocking.
-fun test_area_crossing_partial_visibility_and_cover() -> Bool:
+# 13.10: a dense or light area on the line between the centres hides the
+# target, and one that is neither only gives cover.
+fun test_area_between_models_blocks_sight() -> Bool:
     let board = geometry_fixture()
     let target = make_tantus()
+    board[0][0].position = board_position(4, 5)
     target[0].position = board_position(20, 5)
     board.terrain_areas.append(plain_area(10, 4, 12, 6, true))
-    if !model_visible_to_model(board, board[0][0], target, target[0]) or !model_partially_obscured(board, board[0][0], target[0]) or !unit_has_benefit_of_cover(board, board[0][0], target):
+    if model_visible_to_model(board, board[0][0], target, target[0]) or unit_visible_to_unit(board, board[0], target):
         return false
+    board.terrain_areas[0].dense = false
+    board.terrain_areas[0].light = true
+    if model_visible_to_model(board, board[0][0], target, target[0]):
+        return false
+    board.terrain_areas[0].light = false
+    if !model_visible_to_model(board, board[0][0], target, target[0]) or !unit_has_benefit_of_cover(board, board[0][0], target):
+        return false
+    board.terrain_areas[0].dense = true
     target[0].position.y = 15
     return model_visible_to_model(board, board[0][0], target, target[0]) and !model_partially_obscured(board, board[0][0], target[0]) and !unit_has_benefit_of_cover(board, board[0][0], target)
+
+# 13.10 leaves out the areas that one of the two models is within, but not
+# another one further along the line.
+fun test_area_does_not_block_sight_of_models_within_it() -> Bool:
+    let board = geometry_fixture()
+    let target = make_tantus()
+    board[0][0].position = board_position(4, 5)
+    target[0].position = board_position(20, 5)
+    board.terrain_areas.append(plain_area(18, 3, 22, 7, true))
+    if !model_visible_to_model(board, board[0][0], target, target[0], 30) or !unit_has_benefit_of_cover(board, board[0][0], target):
+        return false
+    board[0][0].position = board_position(20, 5)
+    target[0].position = board_position(4, 5)
+    if !model_visible_to_model(board, board[0][0], target, target[0], 30):
+        return false
+    board.terrain_areas.append(plain_area(10, 4, 12, 6, true))
+    return !model_visible_to_model(board, board[0][0], target, target[0], 30)
 
 # User's quad ray approximation includes tangent crossings and endpoints.
 fun test_area_crossing_boundary_and_endpoint() -> Bool:
@@ -2585,7 +2612,7 @@ fun test_hidden_detection_range_and_unit_visibility() -> Bool:
         return false
     board[0][0].position.x = 5
     let visible = target[0]
-    visible.position = board_position(25, 5)
+    visible.position = board_position(25, 12)
     target.models.append(visible)
     if !model_can_see_unit(board, board[0][0], target) or !unit_visible_to_unit(board, board[0], target):
         return false

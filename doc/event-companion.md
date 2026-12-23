@@ -24,7 +24,8 @@ secondary missions.
 - An objective in a terrain area has that area as its range. Areas that touch
   in the picture and are one area have the same number in `joined`.
 - Terrain is as in [the report about it](terrain-objectives.md): an area gives
-  cover and hides, and neither stops a model nor blocks a line of sight.
+  cover, hides the models within it and, when light or dense, blocks the line
+  of sight between models outside it. It does not stop a model.
 - A `Board` that a test or an example builds has no layout: it keeps the four
   markers, and strips of 5 inches as deployment zones (`open_table`).
 

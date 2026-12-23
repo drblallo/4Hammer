@@ -44,7 +44,7 @@ Several deliberate choices affect what you see:
 | Mission | A layout and secondary missions of [the Event Companion](event-companion.md); each objective held gives 5 points in the Command phase | The published primary missions are not there |
 | Position | Whole-inch positions on a 44-by-60-inch grid | A legal tabletop placement between grid points may be unavailable here |
 | Bases and hulls | Circular bases; ovals intentionally use a circle based on their long axis; Use-model hulls have explicitly imprecise circular proxies | Distances, overlap and fitting through gaps reflect the proxy, not a sculpted hull |
-| Visibility | Physical body occlusion is assumed away; terrain areas supply partial obscuring; Hidden, Lone Operative and offboard restrictions still apply | No model-body ray casting through windows or individual terrain features |
+| Visibility | Bodies block nothing; a light or dense terrain area between the centres of two models blocks sight unless one of them is within it, and any crossed area gives cover; Hidden, Lone Operative and offboard restrictions still apply | No model-body ray casting through windows or individual terrain features |
 | Coherency | Printed neighbour/distance checks plus one connected group of living models | Disconnected coherent-looking clusters are rejected by an explicit user ruling |
 | Source ordering | Current player's simultaneous effects first, in their chosen order, then the opponent's | This is the supplied sequencing ruling used by the engine |
 | Excluded data | Forge World and Legends, including Gargantuan Squiggoth | Historical catalog names for excluded units are not playable implementations |

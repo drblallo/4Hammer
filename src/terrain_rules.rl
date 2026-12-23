@@ -22,7 +22,17 @@ fun model_is_hidden(Board board, Unit unit, Model model) -> Bool:
             return true
     return false
 
-# The user explicitly assumes physical visibility instead of body/feature LOS.
+# 13.10: a light or dense area between two models hides them from each other,
+# except one that either of them is within. The rule asks for every line between
+# the models; the user asked for the one between their centres alone.
+# https://wahapedia.ru/wh40k11ed/the-rules/core-rules/#Obscuring-13.10
+fun terrain_blocks_sight(Board board, Model observer, Model target) -> Bool:
+    for i in range(board.terrain_areas.size()):
+        if (board.terrain_areas[i].dense or board.terrain_areas[i].light) and sight_crosses_terrain_area(observer, target, board.terrain_areas[i]) and !board.model_in_terrain_area(observer, i) and !board.model_in_terrain_area(target, i):
+            return true
+    return false
+
+# Bodies and terrain features do not block sight, only areas (13.10).
 # Hidden still restricts enemy detection to 15in by default (p.50); supplied
 # rules may call the override with their actual range, without invented data.
 fun model_visible_to_model(Board board, Model observer, Unit target_unit, Model target, Int detection_range) -> Bool:
@@ -30,6 +40,8 @@ fun model_visible_to_model(Board board, Model observer, Unit target_unit, Model 
     if observer.identity.value > 0 and target.identity == observer.identity:
         return true
     if model_is_offboard(board, observer) or model_is_offboard(board, target):
+        return false
+    if terrain_blocks_sight(board, observer, target):
         return false
     # User-supplied appendix 02.02.01 clamps modified detection to 9–30in.
     let lone_range = 12
@@ -59,10 +71,9 @@ fun unit_visible_to_unit(Board board, Unit source, Unit target) -> Bool:
             return true
     return false
 
-# User-approved approximation: a centre sight segment crossing a
-# terrain area gives partial visibility, including tangent/endpoint crossings.
-# It never creates complete physical occlusion; exact p.50 Solid/Obscuring and
-# physical feature/silhouette geometry are explicitly deferred by the user.
+# User-approved approximation: sight is the segment between the centres,
+# and touching an area is crossing it. It gives cover, and hides the target when
+# `terrain_blocks_sight` holds. Solid features and silhouettes are not modelled.
 fun sight_crosses_terrain_area(Model observer, Model target, TerrainArea area) -> Bool:
     let ax = float(observer.position.x.value * MICROMETRES_PER_INCH)
     let ay = float(observer.position.y.value * MICROMETRES_PER_INCH)
@@ -75,8 +86,8 @@ fun sight_crosses_terrain_area(Model observer, Model target, TerrainArea area) -
             return true
     return false
 
-# Intervening areas confer partial obscuration under the user's approximation,
-# never blocked physical visibility. Hiding is checked independently (p.50).
+# Any crossed area gives cover, also those the models are within and those
+# that do not block sight. Hiding is checked independently (p.50).
 fun model_partially_obscured(Board board, Model observer, Model target) -> Bool:
     for i in range(board.terrain_areas.size()):
         if sight_crosses_terrain_area(observer, target, board.terrain_areas[i]):
