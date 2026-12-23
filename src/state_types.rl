@@ -213,6 +213,8 @@ cls UnitHistory:
     PhaseStamp consolidation_fight_pending
     MovementKind move_kind
     Bool made_move_this_turn
+    # For the secondary mission Overwhelming Force.
+    Bool started_turn_on_objective
     Bool advanced_this_turn
     # Waaagh! grants charge permission when selected to Advance; retain it
     # for that move even if riled status later changes (Orks Army Rules).

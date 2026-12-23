@@ -5,6 +5,8 @@
 # not a tabletop rule. See doc/action-frame-lifetimes.json and the design guide.
 cls SharedActionFrames:
     Disembark disembark
+    ChooseGuards choose_guards
+    DrawSecondaries draw_secondaries
     OrksPsychicTest orks_psychic_test
     AttackDiceBatch collect_attack_dice
     AttackWithReactions attack_with_reactions

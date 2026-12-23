@@ -245,6 +245,7 @@ cls Board:
     LayoutLetter layout_letter
     DeploymentMap deployment_map
     MissionScoringMode mission_scoring
+    MissionState missions
 
     UnitID oath_of_moment_target
     # Insane Bravery is once per battle, not reset by phase/turn cleanup (p.56).

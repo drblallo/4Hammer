@@ -549,7 +549,9 @@ fun expire_carrier_passengers(Board board, Unit carrier):
     while passenger_index >= 0:
         if carrier.find_model(board.embarked_units[passenger_index].embarked_transport) >= 0:
             while !board.embarked_units[passenger_index].models.empty():
+                let removed = board.embarked_units[passenger_index].models.back()
                 board.embarked_units[passenger_index].remove_model(board.embarked_units[passenger_index].models.size() - 1)
+                record_mission_loss(board, board.embarked_units[passenger_index], removed)
             board.embarked_units[passenger_index].embarked_transport = 0
             board.expired_reserves.value.append(board.embarked_units[passenger_index])
             board.embarked_units.erase(passenger_index)

@@ -21,6 +21,12 @@ act play() -> Game:
     act choose_battlefield(frm Battlefield battlefield)
     act choose_layout(frm LayoutLetter letter)
     set_up_layout(board, battlefield, letter)
+    board.missions.enabled = true
+    frm mission_player = board.starting_player
+    frm mission_choice = select_secondaries(board, mission_player)
+    subaction*(board) mission_choice
+    mission_choice = select_secondaries(board, !mission_player)
+    subaction*(board) mission_choice
     subaction*(board) battle = battle(board)
 
 

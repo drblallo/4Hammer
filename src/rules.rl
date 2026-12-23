@@ -18,6 +18,7 @@ import movement_rules
 import charge_rules
 import fight_rules
 import core_stratagem_rules
+import missions
 import transport_rules
 import firing_deck_rules
 import source_effects
@@ -575,6 +576,7 @@ act resolve_damage_jobs(ctx Board board, frm DamageJobs jobs, frm Bool finish_at
                         source_bank_unit(board, current_job.bank, current_job.target.get()).models.append(unplaced)
                     else:
                         source_bank_unit(board, current_job.bank, current_job.target.get()).destroyed_models.value.append(unplaced)
+                    record_mission_loss(board, source_bank_unit(board, current_job.bank, current_job.target.get()), unplaced)
             continue
         if current_job.kind == DamageKind::deferred_demise:
             frm demise_index : ModelID
@@ -1430,7 +1432,9 @@ act regain_coherency(ctx Board board, frm Bool player) -> RegainCoherency:
         board.attack.target = unit
         while !board[unit].is_coherent():
             act remove_incoherent_model(ModelID model) {model.get() < board[unit].models.size()}
+            let removed = board[unit][model]
             board[unit].remove_model(model.get())
+            record_mission_loss(board, board[unit], removed)
     board.attack.target = previous_target
 
 # Spend on the selected reserve unit before its ingress effect (pp.54/57).
@@ -2552,11 +2556,13 @@ act turn(ctx Board board, frm Bool player_id) -> Turn:
     board.timing.active_player = player_id
     board.current_decision_maker = player_id
     board.start_turn_history()
+    subaction*(board) mission_start = mission_turn_start(board)
     frm retained_cleanup : PhaseRetainedCleanup
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::turn_start)
     subaction*(board) board.shared_actions.resolve_timing_window
     board.begin_phase(BattlePhase::command)
     on_command_phase_begins(board)
+    subaction*(board) mission_draw = mission_command_start(board)
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::command_start)
     subaction*(board) board.shared_actions.resolve_timing_window
     subaction*(board) command_phase = command_phase(board)
@@ -2564,6 +2570,7 @@ act turn(ctx Board board, frm Bool player_id) -> Turn:
     subaction*(board) retained_cleanup
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::command_end)
     subaction*(board) board.shared_actions.resolve_timing_window
+    subaction*(board) mission_swap = mission_command_end(board)
     retained_cleanup = cleanup_phase_retained(board)
     subaction*(board) retained_cleanup
     board.begin_phase(BattlePhase::movement)
@@ -2612,6 +2619,7 @@ act turn(ctx Board board, frm Bool player_id) -> Turn:
     board.timing.phase = BattlePhase::none
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::turn_end)
     subaction*(board) board.shared_actions.resolve_timing_window
+    subaction*(board) mission_end = mission_turn_end(board)
     return_opponent_aircraft(board)
     board.current_decision_maker = board.current_player
 
@@ -2624,6 +2632,8 @@ act round(ctx Board board) -> Round:
     board.timing.active_player = board.starting_player
     board.obtained_extra_cp_this_round[0] = false
     board.obtained_extra_cp_this_round[1] = false
+    board.missions.hands[0].round_points = 0
+    board.missions.hands[1].round_points = 0
     on_battle_round_begins(board)
     board.shared_actions.resolve_timing_window = resolve_timing_window(board, TimingWindow::round_start)
     subaction*(board) board.shared_actions.resolve_timing_window
@@ -2939,6 +2949,12 @@ act core_shooting_phase_choice(ctx Board board) -> CoreShootingPhaseChoice:
         act use_explosives(frm UnitID explosives_source) {explosives_source_valid(board, explosives_source)}
             started = true
             subaction*(board) explosives = resolve_explosives(board, explosives_source)
+        act plunder(UnitID unit) {can_plunder(board, unit)}
+            started = true
+            plunder_area(board, unit)
+        act cleanse(UnitID unit) {can_cleanse(board, unit)}
+            started = true
+            start_cleansing(board, unit)
         act select_shooting_unit(frm UnitID shooting_unit) {shooting_unit_valid(board, shooting_unit)}
             started = true
             board.shared_actions.selected_shooting = selected_shooting(board, shooting_unit, shooting_unit)

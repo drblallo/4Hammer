@@ -10537,6 +10537,10 @@ fun orks17h4_configured_game() -> Game:
 fun choose_test_layout(Game game):
     game.choose_battlefield(Battlefield::disruption_vs_disruption)
     game.choose_layout(LayoutLetter::a)
+    for player in range(2):
+        game.choose_secondary_approach(false)
+        game.choose_fixed_secondary(SecondaryMission::assassination)
+        game.choose_fixed_secondary(SecondaryMission::bring_it_down)
 
 # Source-backed starter has25 models in four units per army; no points/DP.
 fun test_orks17h4_public_current_roster_profiles() -> Bool:
@@ -17781,3 +17785,437 @@ fun test_joined_areas_are_one() -> Bool:
     board.terrain_areas[0].joined = 1
     board.terrain_areas[1].joined = 1
     return board.model_in_objective_range(board[0][0], board.objective_range_definition(0)) and valid_state_foundations(board)
+
+# ---- secondary missions
+# https://wahapedia.ru/wh40k11ed/the-rules/warhammer-event-companion/
+
+# Zones of 18 inches at both ends, two homes, two expansions and the centre.
+# The first player has unit 0, and the second one units 1 and 2.
+fun mission_fixture() -> Board:
+    let board = attack_declaration_fixture()
+    board.deployment_map = DeploymentMap::hammer_and_anvil
+    board.place_objective(board_position(22, 50), ObjectiveHome::army_0, false)
+    board.place_objective(board_position(22, 10), ObjectiveHome::army_1, false)
+    board.place_objective(board_position(6, 30), ObjectiveHome::none, true)
+    board.place_objective(board_position(38, 30), ObjectiveHome::none, true)
+    board.place_objective(board_position(22, 30), ObjectiveHome::none, false)
+    board.missions.enabled = true
+    for player in range(2):
+        board.missions.hands[player].tactical = true
+    board[0].starting_strenght = 1
+    board[0][0].position = board_position(30, 55)
+    board[1][0].position = board_position(4, 3)
+    board[2][0].position = board_position(10, 3)
+    board.current_round = 1
+    board.start_turn_history()
+    start_mission_turn(board)
+    return board
+
+fun mission_card(Board board, SecondaryMission card) -> Int:
+    return card_points(board, card, false)
+
+fun mission_unit_dies(Board board, Int unit):
+    board[unit][0].suffered_wounds = board[unit][0].max_wounds()
+    record_mission_loss(board, board[unit], board[unit][0])
+
+fun test_missions_count_destroyed_units() -> Bool:
+    let board = mission_fixture()
+    if mission_card(board, SecondaryMission::no_prisoners) != 0:
+        return false
+    mission_unit_dies(board, 1)
+    if mission_card(board, SecondaryMission::no_prisoners) != 2 or mission_card(board, SecondaryMission::overwhelming_force) != 0:
+        return false
+    board[2].history.started_turn_on_objective = true
+    board[2].starting_strenght = 13
+    mission_unit_dies(board, 2)
+    if mission_card(board, SecondaryMission::no_prisoners) != 4 or mission_card(board, SecondaryMission::overwhelming_force) != 3:
+        return false
+    # 5 for a tactical card, 4 for a fixed one
+    if mission_card(board, SecondaryMission::a_grievous_blow) != 5:
+        return false
+    board.missions.hands[0].tactical = false
+    if mission_card(board, SecondaryMission::a_grievous_blow) != 4:
+        return false
+    board.start_turn_history()
+    start_mission_turn(board)
+    return mission_card(board, SecondaryMission::no_prisoners) == 0
+
+# A unit that starts the turn within range of an objective is remembered.
+fun test_missions_remember_units_on_objectives() -> Bool:
+    let board = mission_fixture()
+    board[1][0].position = board_position(22, 11)
+    start_mission_turn(board)
+    return board[1].history.started_turn_on_objective and !board[2].history.started_turn_on_objective
+
+fun test_missions_count_characters() -> Bool:
+    let board = mission_fixture()
+    board[1][0].keywords.append(Keyword::character)
+    board[2][0].keywords.append(Keyword::character)
+    mission_unit_dies(board, 1)
+    let tough = int(board[1][0].max_wounds() >= 4)
+    if mission_card(board, SecondaryMission::assassination) != 5:
+        return false
+    board.missions.hands[0].tactical = false
+    if mission_card(board, SecondaryMission::assassination) != 3 + tough:
+        return false
+    # in a later turn a tactical card needs all of them to be destroyed
+    board.missions.hands[0].tactical = true
+    start_mission_turn(board)
+    if mission_card(board, SecondaryMission::assassination) != 0:
+        return false
+    mission_unit_dies(board, 2)
+    start_mission_turn(board)
+    return mission_card(board, SecondaryMission::assassination) == 5
+
+fun test_missions_display_of_might() -> Bool:
+    let board = mission_fixture()
+    board[0][0].position = board_position(22, 38)
+    if mission_card(board, SecondaryMission::display_of_might) != 2:
+        return false
+    board.current_player = true
+    if mission_card(board, SecondaryMission::display_of_might) != 5:
+        return false
+    # a part of the base in a deployment zone
+    board[0][0].position = board_position(22, 42)
+    if mission_card(board, SecondaryMission::display_of_might) != 0:
+        return false
+    board[0][0].position = board_position(22, 38)
+    board[1][0].position = board_position(22, 25)
+    if mission_card(board, SecondaryMission::display_of_might) != 0:
+        return false
+    board[1].battle_socked = true
+    return mission_card(board, SecondaryMission::display_of_might) == 5
+
+fun test_missions_outflank() -> Bool:
+    let board = mission_fixture()
+    board[0][0].position = board_position(4, 35)
+    if mission_card(board, SecondaryMission::outflank) != 0:
+        return false
+    board[0][0].position = board_position(4, 25)
+    if mission_card(board, SecondaryMission::outflank) != 3:
+        return false
+    board[2].owned_by_player1 = false
+    board[2][0].position = board_position(22, 55)
+    if mission_card(board, SecondaryMission::outflank) != 3:
+        return false
+    board[2][0].position = board_position(40, 50)
+    return mission_card(board, SecondaryMission::outflank) == 5
+
+fun test_missions_beacon() -> Bool:
+    let board = mission_fixture()
+    board.missions.hands[0].beacon = board[0].identity
+    board[0][0].position = board_position(22, 35)
+    # it scores at the end of the turn of the opponent
+    if mission_card(board, SecondaryMission::beacon) != 0:
+        return false
+    board.current_player = true
+    if mission_card(board, SecondaryMission::beacon) != 3:
+        return false
+    board[0][0].position = board_position(22, 25)
+    if mission_card(board, SecondaryMission::beacon) != 5:
+        return false
+    board[0][0].position = board_position(22, 45)
+    return mission_card(board, SecondaryMission::beacon) == 0
+
+# The last turn of the battle is of the second player, whose cards for the end
+# of the turn of the opponent are scored then too.
+fun test_missions_at_the_end_of_the_battle() -> Bool:
+    let board = mission_fixture()
+    board.current_player = true
+    if scores_this_turn(board, SecondaryMission::beacon, true) or !scores_this_turn(board, SecondaryMission::beacon, false) or !scores_this_turn(board, SecondaryMission::cleanse, true):
+        return false
+    board.current_round = 4
+    return scores_this_turn(board, SecondaryMission::beacon, true) and !scores_this_turn(board, SecondaryMission::cleanse, false)
+
+fun test_missions_defend_stronghold() -> Bool:
+    let board = mission_fixture()
+    board.current_player = true
+    if mission_card(board, SecondaryMission::defend_stronghold) != 0:
+        return false
+    board[0][0].position = board_position(22, 50)
+    board.update_objective_control(true)
+    if mission_card(board, SecondaryMission::defend_stronghold) != 5:
+        return false
+    board[1][0].position = board_position(4, 42)
+    if mission_card(board, SecondaryMission::defend_stronghold) != 3:
+        return false
+    board.current_round = 0
+    return mission_card(board, SecondaryMission::defend_stronghold) == 0
+
+fun test_missions_table_quarters() -> Bool:
+    let board = mission_fixture()
+    board[1].owned_by_player1 = false
+    board[2].owned_by_player1 = false
+    board[0][0].position = board_position(30, 55)
+    board[1][0].position = board_position(5, 5)
+    board[2][0].position = board_position(5, 50)
+    if mission_card(board, SecondaryMission::engage_on_all_fronts) != 3:
+        return false
+    board.missions.hands[0].tactical = false
+    if mission_card(board, SecondaryMission::engage_on_all_fronts) != 2:
+        return false
+    # on the border of two quarters, and close to the centre
+    board[2][0].position = board_position(22, 50)
+    if quarters_with_presence(board, false) != 2:
+        return false
+    board[2][0].position = board_position(19, 33)
+    return quarters_with_presence(board, false) == 2
+
+fun test_missions_about_objectives() -> Bool:
+    let board = mission_fixture()
+    board[2].owned_by_player1 = false
+    board[0][0].position = board_position(6, 30)
+    board[2][0].position = board_position(22, 30)
+    board.update_objective_control(true)
+    if mission_card(board, SecondaryMission::secure_no_mans_land) != 5 or mission_card(board, SecondaryMission::forward_position) != 0:
+        return false
+    board.missions.hands[0].tempting = 5
+    if mission_card(board, SecondaryMission::a_tempting_target) != 5:
+        return false
+    board.missions.hands[0].tempting = 4
+    if mission_card(board, SecondaryMission::a_tempting_target) != 0:
+        return false
+    # both expansions
+    board[2][0].position = board_position(38, 30)
+    board.update_objective_control(true)
+    if mission_card(board, SecondaryMission::forward_position) != 5:
+        return false
+    # or the home of the opponent
+    board[0][0].position = board_position(22, 10)
+    board.update_objective_control(true)
+    return mission_card(board, SecondaryMission::forward_position) == 5 and mission_card(board, SecondaryMission::secure_no_mans_land) == 0
+
+fun test_missions_centre_ground() -> Bool:
+    let board = mission_fixture()
+    board[0][0].position = board_position(22, 32)
+    if mission_card(board, SecondaryMission::centre_ground) != 5:
+        return false
+    board[1][0].position = board_position(22, 25)
+    if mission_card(board, SecondaryMission::centre_ground) != 3:
+        return false
+    board[1][0].position = board_position(22, 28)
+    return mission_card(board, SecondaryMission::centre_ground) == 0
+
+fun test_missions_behind_enemy_lines() -> Bool:
+    let board = mission_fixture()
+    board[0][0].position = board_position(30, 10)
+    if mission_card(board, SecondaryMission::behind_enemy_lines) != 3:
+        return false
+    board[2].owned_by_player1 = false
+    if mission_card(board, SecondaryMission::behind_enemy_lines) != 5:
+        return false
+    board[2].battle_socked = true
+    board[0][0].position = board_position(30, 18)
+    return mission_card(board, SecondaryMission::behind_enemy_lines) == 0
+
+fun test_missions_burden_of_trust() -> Bool:
+    let board = mission_fixture()
+    let guards = choose_guards(board, false)
+    if can guards.guard_objective(board, unit_id(1)):
+        return false
+    guards.leave_unguarded(board)
+    guards.leave_unguarded(board)
+    guards.guard_objective(board, unit_id(0))
+    guards.leave_unguarded(board)
+    guards.leave_unguarded(board)
+    if !guards.is_done():
+        return false
+    board[0][0].position = board_position(6, 30)
+    board.update_objective_control(true)
+    board.current_player = true
+    if mission_card(board, SecondaryMission::burden_of_trust) != 2:
+        return false
+    board[0][0].position = board_position(6, 40)
+    return mission_card(board, SecondaryMission::burden_of_trust) == 0
+
+# An action in the Shooting phase in terrain that is not in the own territory.
+fun test_missions_plunder() -> Bool:
+    let board = mission_fixture()
+    board.terrain_areas.append(plain_area(2, 20, 8, 26, false))
+    board.terrain_areas.append(plain_area(30, 26, 36, 32, false))
+    board.begin_phase(BattlePhase::shooting)
+    board[0][0].position = board_position(5, 23)
+    if can_plunder(board, unit_id(0)):
+        return false
+    board.missions.hands[0].active[SecondaryMission::plunder.value] = true
+    # an area that reaches over the middle is within both territories
+    board[0][0].position = board_position(33, 28)
+    if can_plunder(board, unit_id(0)):
+        return false
+    board[0][0].position = board_position(5, 23)
+    if !can_plunder(board, unit_id(0)) or can_plunder(board, unit_id(1)):
+        return false
+    let choice = core_shooting_phase_choice(board)
+    choice.plunder(board, unit_id(0))
+    return !can_plunder(board, unit_id(0)) and mission_card(board, SecondaryMission::plunder) == 5 and !shooting_unit_valid(board, unit_id(0))
+
+# It completes at the end of the turn, for a unit that controls the objective.
+fun test_missions_cleanse() -> Bool:
+    let board = mission_fixture()
+    board.missions.hands[0].active[SecondaryMission::cleanse.value] = true
+    board.begin_phase(BattlePhase::shooting)
+    board[2].owned_by_player1 = false
+    board[0][0].position = board_position(22, 50)
+    if can_cleanse(board, unit_id(0)):
+        return false
+    board[0][0].position = board_position(22, 30)
+    board[2][0].position = board_position(22, 32)
+    if !can_cleanse(board, unit_id(0)) or !can_cleanse(board, unit_id(2)):
+        return false
+    start_cleansing(board, unit_id(0))
+    # another unit needs another objective
+    if can_cleanse(board, unit_id(2)):
+        return false
+    board[2][0].position = board_position(6, 30)
+    start_cleansing(board, unit_id(2))
+    if mission_card(board, SecondaryMission::cleanse) != 0:
+        return false
+    let moved = board
+    board.update_objective_control(false)
+    finish_cleansing(board)
+    moved[2][0].position = board_position(6, 40)
+    moved.update_objective_control(false)
+    finish_cleansing(moved)
+    return mission_card(board, SecondaryMission::cleanse) == 5 and mission_card(moved, SecondaryMission::cleanse) == 2
+
+fun two_draws() -> BInt<0, 3>:
+    let out : BInt<0, 3>
+    out = 2
+    return out
+
+# The deck gives each card once, and the first round changes some of them.
+fun test_missions_draw() -> Bool:
+    let board = mission_fixture()
+    board.current_round = 0
+    ref hand = board.missions.hands[0]
+    let draw = draw_secondaries(board, false, two_draws())
+    if !board.missions.drawing:
+        return false
+    # it goes back to the deck after the next card
+    draw.draw_secondary(board, SecondaryMission::defend_stronghold)
+    if hand.active[SecondaryMission::defend_stronghold.value] or can draw.draw_secondary(board, SecondaryMission::defend_stronghold):
+        return false
+    draw.draw_secondary(board, SecondaryMission::behind_enemy_lines)
+    if board.missions.drawing or !can draw.replace_secondary(board, true):
+        return false
+    draw.replace_secondary(board, false)
+    if can draw.draw_secondary(board, SecondaryMission::behind_enemy_lines) or !can draw.draw_secondary(board, SecondaryMission::defend_stronghold):
+        return false
+    draw.draw_secondary(board, SecondaryMission::no_prisoners)
+    return draw.is_done() and active_cards(hand) == 2 and !board.missions.drawing
+
+# A Grievous Blow is discarded when the enemy has no large unit.
+fun test_missions_draw_discards() -> Bool:
+    let board = mission_fixture()
+    let draw = draw_secondaries(board, false, two_draws())
+    draw.draw_secondary(board, SecondaryMission::a_grievous_blow)
+    draw.replace_secondary(board, true)
+    draw.draw_secondary(board, SecondaryMission::cleanse)
+    if can draw.draw_secondary(board, SecondaryMission::a_grievous_blow):
+        return false
+    # Plunder can be changed while Cleanse is active
+    draw.draw_secondary(board, SecondaryMission::plunder)
+    draw.replace_secondary(board, false)
+    if !draw.is_done():
+        return false
+    board[1].starting_strenght = 13
+    let other = draw_secondaries(board, true, two_draws())
+    board[0].starting_strenght = 13
+    other.draw_secondary(board, SecondaryMission::a_grievous_blow)
+    return !can other.replace_secondary(board, true) and board.missions.drawing
+
+# The opponent chooses the tempting target, and the player the beacon.
+fun test_missions_choices_when_drawn() -> Bool:
+    let board = mission_fixture()
+    let draw = draw_secondaries(board, false, two_draws())
+    draw.draw_secondary(board, SecondaryMission::a_tempting_target)
+    if !board.current_decision_maker or can draw.choose_tempting_target(board, fight14_objective(0)):
+        return false
+    draw.choose_tempting_target(board, fight14_objective(4))
+    draw.draw_secondary(board, SecondaryMission::beacon)
+    if board.current_decision_maker or can draw.choose_beacon(board, unit_id(1)):
+        return false
+    draw.choose_beacon(board, unit_id(0))
+    return draw.is_done() and board.missions.hands[0].tempting.value == 5 and board.missions.hands[0].beacon == board[0].identity
+
+fun test_missions_swap_costs_a_command_point() -> Bool:
+    let board = mission_fixture()
+    board.current_player = false
+    board.command_points[0] = 1
+    ref hand = board.missions.hands[0]
+    let empty = mission_command_end(board)
+    if !empty.is_done():
+        return false
+    hand.active[SecondaryMission::outflank.value] = true
+    hand.drawn[SecondaryMission::outflank.value] = true
+    let menu = mission_command_end(board)
+    menu.swap_secondary(board, SecondaryMission::outflank)
+    menu.draw_secondary(board, SecondaryMission::centre_ground)
+    board.command_points[0] = 3
+    return menu.is_done() and hand.has_swapped and !can_swap(board, false) and hand.active[SecondaryMission::centre_ground.value] and !hand.active[SecondaryMission::outflank.value]
+
+# A scored tactical card is discarded, and discarding others gives 1CP once.
+fun test_missions_turn_end() -> Bool:
+    let board = mission_fixture()
+    ref hand = board.missions.hands[0]
+    board.command_points[0] = 0
+    board[0][0].position = board_position(22, 32)
+    hand.active[SecondaryMission::centre_ground.value] = true
+    hand.active[SecondaryMission::plunder.value] = true
+    hand.active[SecondaryMission::cleanse.value] = true
+    let end = mission_turn_end(board)
+    if can end.score_secondary(board, SecondaryMission::plunder):
+        return false
+    end.score_secondary(board, SecondaryMission::centre_ground)
+    if board.score[0].value != 5 or hand.active[SecondaryMission::centre_ground.value]:
+        return false
+    end.discard_secondary(board, SecondaryMission::plunder)
+    if board.command_points[0].value != 1:
+        return false
+    end.discard_secondary(board, SecondaryMission::cleanse)
+    return end.is_done() and board.command_points[0].value == 1
+
+# At most 15 points in a round, 45 in the battle and 20 from a fixed card.
+fun test_missions_point_limits() -> Bool:
+    let board = mission_fixture()
+    ref hand = board.missions.hands[0]
+    board[0][0].position = board_position(22, 32)
+    hand.active[SecondaryMission::centre_ground.value] = true
+    if secondary_points(board, SecondaryMission::centre_ground, false) != 5:
+        return false
+    hand.round_points = 12
+    if secondary_points(board, SecondaryMission::centre_ground, false) != 3:
+        return false
+    hand.round_points = 0
+    hand.points = 44
+    if secondary_points(board, SecondaryMission::centre_ground, false) != 1:
+        return false
+    hand.points = 0
+    hand.tactical = false
+    hand.fixed_points[SecondaryMission::centre_ground.value] = 18
+    return secondary_points(board, SecondaryMission::centre_ground, false) == 2
+
+# A fixed card is scored without a choice, and stays.
+fun test_missions_fixed_cards_stay() -> Bool:
+    let board = mission_fixture()
+    ref hand = board.missions.hands[0]
+    hand.tactical = false
+    hand.active[SecondaryMission::bring_it_down.value] = true
+    board.missions.hands[1].losses.big_models = 1
+    let end = mission_turn_end(board)
+    return end.is_done() and board.score[0].value == 4 and hand.active[SecondaryMission::bring_it_down.value] and hand.fixed_points[SecondaryMission::bring_it_down.value].value == 4
+
+# Before the battle each player takes one of the two approaches.
+fun test_missions_approach() -> Bool:
+    let board = mission_fixture()
+    let fixed = select_secondaries(board, false)
+    fixed.choose_secondary_approach(board, false)
+    if can fixed.choose_fixed_secondary(board, SecondaryMission::plunder):
+        return false
+    fixed.choose_fixed_secondary(board, SecondaryMission::assassination)
+    if can fixed.choose_fixed_secondary(board, SecondaryMission::assassination):
+        return false
+    fixed.choose_fixed_secondary(board, SecondaryMission::a_grievous_blow)
+    let tactical = select_secondaries(board, true)
+    tactical.choose_secondary_approach(board, true)
+    return fixed.is_done() and tactical.is_done() and active_cards(board.missions.hands[0]) == 2 and active_cards(board.missions.hands[1]) == 0

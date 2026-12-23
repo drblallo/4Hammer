@@ -52,6 +52,8 @@ fun fuzz(Vector<Byte> input):
 fun default_get_current_player(Game g) -> Int:
     if g.is_done():
         return -4
+    if g.board.missions.drawing:
+        return -1
     let d : Dice
     d.value = 1
     if can g.roll(d):
