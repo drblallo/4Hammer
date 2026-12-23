@@ -2205,3 +2205,16 @@ Evidence: `tests/test_ui.py` finished the games of seeds 1 to 3 without a
 failure, and drew 64,786 names, all with a free place. The browser page was
 built and shows the same. The rule tests were not run again, since only the
 interface changed.
+
+## Places refused before a unit is copied —2026-12-23
+
+Done: a rigid move, a rigid charge move and the setup of a unit first ask of
+the unit where it is whether each model has the movement, is on the table and
+ends clear of the other units, and copy it only for the places that pass
+(`translation_possible`, `charge_translation_possible`, `setup_anchor_free`).
+The full validation still follows, so no place becomes legal. Schemas are the
+same.
+
+Evidence: the legal actions of 8 games played to the end by random decisions,
+12,511 decisions, are the same as before. Three tests compare the early answer
+with the full one for every square of the table.

@@ -206,9 +206,14 @@ cls Model:
     # Nearest points of circular bases, clamped to zero for intersecting bases
     # (p.9). Unsupported footprints must not acquire fabricated round geometry.
     fun horizontal_distance_micrometres(Model model) -> Float:
+        return self.horizontal_distance_from(self.geometry_position(), model)
+
+    # The same distance if this model stood at another place, so that a place
+    # can be judged without a moved copy of the model (p.9).
+    fun horizontal_distance_from(GeometryPoint place, Model model) -> Float:
         if self.geometry.unsupported_footprint or model.geometry.unsupported_footprint:
             return 1000000000.0
-        let result = horizontal_length(self.geometry_position(), model.geometry_position()) - self.base_radius_micrometres() - model.base_radius_micrometres()
+        let result = horizontal_length(place, model.geometry_position()) - self.base_radius_micrometres() - model.base_radius_micrometres()
         if result < 0.0:
             return 0.0
         return result

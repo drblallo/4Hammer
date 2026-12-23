@@ -246,31 +246,53 @@ fun charge_finish_valid(Board board, Unit original, Unit candidate, UnitID sourc
                 return false
     return true
 
+# Whether each model can make its part of a rigid charge move, asked of the
+# unit where it is, before it is copied (pp.12/37).
+fun charge_translation_possible(Board board, Unit original, UnitID source, BoardPosition position, Int maximum, Bool skies) -> Bool:
+    for i in range(original.models.size()):
+        if !original[i].is_alive():
+            continue
+        let x = translated_x(original, i, position)
+        let y = translated_y(original, i, position)
+        if x < 0 or x >= BOARD_WIDTH or y < 0 or y >= BOARD_HEIGHT:
+            return false
+        let path : ModelPath
+        path.model = i
+        if !charge_waypoint_valid(board, original, path, make_board_position(x, y), maximum, skies):
+            return false
+        let place = original[i].geometry_position()
+        place.x = x * MICROMETRES_PER_INCH
+        place.y = y * MICROMETRES_PER_INCH
+        if !original[i].off_battlefield and !base_can_end_at(board, original, i, place, source.get(), false):
+            return false
+    return true
+
 # Rigid formation movement remains an optional editor convenience, checked
 # against exactly the same per-model costs and final constraints (pp.12/37).
 fun charge_translate_candidate(Board board, Unit original, Unit candidate, UnitID source, BoardPosition position, Bool[MAX_UNIT_COUNT] targets, Int maximum, Bool skies) -> Bool:
-    let dx = position.x.value - original[0].position.x.value
-    let dy = position.y.value - original[0].position.y.value
+    if !charge_translation_possible(board, original, source, position, maximum, skies):
+        return false
+    return finish_charge_translation(board, original, candidate, source, position, targets, maximum, skies)
+
+# Moves the candidate of a possible charge, and checks the unit as a whole
+# where it ends (p.37).
+fun finish_charge_translation(Board board, Unit original, Unit candidate, UnitID source, BoardPosition position, Bool[MAX_UNIT_COUNT] targets, Int maximum, Bool skies) -> Bool:
     for i in range(original.models.size()):
         if original[i].is_alive():
-            let x = original[i].position.x.value + dx
-            let y = original[i].position.y.value + dy
-            if x < 0 or x >= BOARD_WIDTH or y < 0 or y >= BOARD_HEIGHT:
-                return false
-            let endpoint = make_board_position(x, y)
-            let path : ModelPath
-            path.model = i
-            if !charge_waypoint_valid(board, original, path, endpoint, maximum, skies):
-                return false
-            candidate[i].position = endpoint
+            candidate[i].position = make_board_position(translated_x(original, i, position), translated_y(original, i, position))
             record_geometry_movement(candidate[i].history, original[i].geometry_position(), candidate[i].geometry_position(), skies and original[i].has_keyword(Keyword::fly))
     return charge_finish_valid(board, original, candidate, source, targets, maximum, skies)
 
 # Single-exit owning staging keeps repeated legality enumeration leak-free;
 # invalid charge proposals never change battlefield positions/history (p.37).
 fun charge_translate_valid(Board board, Unit original, UnitID source, BoardPosition position, Bool[MAX_UNIT_COUNT] targets, Int maximum, Bool skies) -> Bool:
+    if !charge_translation_possible(board, original, source, position, maximum, skies):
+        return false
+    return staged_charge_translation_valid(board, original, source, position, targets, maximum, skies)
+
+fun staged_charge_translation_valid(Board board, Unit original, UnitID source, BoardPosition position, Bool[MAX_UNIT_COUNT] targets, Int maximum, Bool skies) -> Bool:
     let candidate = original
-    let valid = charge_translate_candidate(board, original, candidate, source, position, targets, maximum, skies)
+    let valid = finish_charge_translation(board, original, candidate, source, position, targets, maximum, skies)
     return valid
 
 # Only a completed charge move grants Fights First and Lance. Phase stamps

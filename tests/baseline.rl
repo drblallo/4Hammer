@@ -18864,3 +18864,106 @@ fun test_primary_consecrate() -> Bool:
     board.missions.primary[0].objective_markers[2] = 1
     board.missions.primary[0].objective_markers[3] = 1
     return turn_score(board) == 6 and final_score(board) == 5
+
+# Three models of the first player, one beside them and an enemy near by.
+fun early_checks_fixture() -> Board:
+    let board = movement11_fixture()
+    let alone = board[0]
+    let model = board[0][0]
+    for i in range(2):
+        model.identity = 0
+        model.position = board_position(5, 7 + 2 * i)
+        board[0].models.append(model)
+    alone.identity = 0
+    alone[0].identity = 0
+    alone[0].position = board_position(8, 9)
+    board.units.append(alone)
+    alone.owned_by_player1 = true
+    alone[0].position = board_position(9, 14)
+    board.units.append(alone)
+    board.identify_units()
+    return board
+
+# How many squares a setup allows, or -1 when the checks made before the unit
+# is copied refuse one that the full validation allows (pp.14/69/84).
+fun squares_of_setup(Board board, Unit unit, MovementKind kind, Bool infiltrates) -> Int:
+    let allowed = 0
+    for x in range(BOARD_WIDTH):
+        for y in range(BOARD_HEIGHT):
+            let full = staged_setup_at_valid(board, unit, board_position(x, y), kind, infiltrates)
+            if full != setup_at_valid(board, unit, board_position(x, y), kind, infiltrates):
+                return -1
+            allowed = allowed + int(full)
+    return allowed
+
+fun test_early_setup_checks_refuse_nothing_legal() -> Bool:
+    let board = early_checks_fixture()
+    let unit = board[0]
+    unit.identity = 0
+    board[0][0].position = board_position(20, 30)
+    mark_unit_offboard(unit, true)
+    board.current_round = 2
+    let normal = squares_of_setup(board, unit, MovementKind::normal, false)
+    let infiltrators = squares_of_setup(board, unit, MovementKind::normal, true)
+    let scouts = squares_of_setup(board, unit, MovementKind::scout, false)
+    let edges = squares_of_setup(board, unit, MovementKind::ingress, false)
+    for i in range(unit.models.size()):
+        unit[i].abilities.append(AbilityKind::deep_strike)
+    let anywhere = squares_of_setup(board, unit, MovementKind::ingress, false)
+    return normal > 0 and infiltrators > normal and scouts > 0 and edges > 0 and anywhere > edges
+
+# The same for a rigid move, whose full validation is asked of a moved copy
+# (pp.12/33/84).
+fun squares_of_move(Board board, MovementKind kind) -> Int:
+    let allowed = 0
+    ref original = board[0]
+    for x in range(BOARD_WIDTH):
+        for y in range(BOARD_HEIGHT):
+            let position = board_position(x, y)
+            let full = true
+            for i in range(original.models.size()):
+                let to_x = translated_x(original, i, position)
+                let to_y = translated_y(original, i, position)
+                let path : ModelPath
+                path.model = i
+                full = full and to_x >= 0 and to_x < BOARD_WIDTH and to_y >= 0 and to_y < BOARD_HEIGHT
+                if full:
+                    full = waypoint_valid(board, original, path, board_position(to_x, to_y), kind, 0, 0, false)
+            if full:
+                full = staged_translation_valid(board, original, unit_id(0), position, kind, 0)
+            if full != rigid_move_valid(board, original, unit_id(0), position, kind, 0, 0, false):
+                return -1
+            allowed = allowed + int(full)
+    return allowed
+
+fun test_early_move_checks_refuse_nothing_legal() -> Bool:
+    let board = early_checks_fixture()
+    let normal = squares_of_move(board, MovementKind::normal)
+    board.surge_target = 2
+    let surge = squares_of_move(board, MovementKind::surge)
+    # a scout ends more than 8 inches from the enemy
+    board[2][0].position = board_position(9, 20)
+    let scouts = squares_of_move(board, MovementKind::scout)
+    return normal > 0 and surge > 0 and scouts > 0 and scouts < normal
+
+# The same for a rigid charge move (p.37).
+fun test_early_charge_checks_refuse_nothing_legal() -> Bool:
+    let board = charge13_fixture()
+    let friend = board[0]
+    friend.identity = 0
+    friend[0].identity = 0
+    friend[0].position = board_position(12, 7)
+    board.units.append(friend)
+    let targets : Bool[MAX_UNIT_COUNT]
+    targets[1] = true
+    let allowed = 0
+    for x in range(BOARD_WIDTH):
+        for y in range(BOARD_HEIGHT):
+            let path : ModelPath
+            let full = charge_waypoint_valid(board, board[0], path, board_position(x, y), 8, false)
+            if full:
+                full = staged_charge_translation_valid(board, board[0], unit_id(0), board_position(x, y), targets, 8, false)
+            if full != charge_translate_valid(board, board[0], unit_id(0), board_position(x, y), targets, 8, false):
+                return false
+            allowed = allowed + int(full)
+    return allowed > 0

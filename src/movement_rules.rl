@@ -25,8 +25,12 @@ fun separated_from_enemies(Board board, Unit candidate, Int ignored, Int inches)
 # Circular fixtures fit the union iff their farthest corner-inward extent
 # does not enter the central open rectangle (ingress p.69).
 fun model_in_edge_strip(Model model) -> Bool:
-    let x = float(model.position.x.value * MICROMETRES_PER_INCH)
-    let y = float(model.position.y.value * MICROMETRES_PER_INCH)
+    return base_in_edge_strip(model, model.geometry_position())
+
+# The same if the model stood at another place (p.69).
+fun base_in_edge_strip(Model model, GeometryPoint place) -> Bool:
+    let x = float(place.x.value)
+    let y = float(place.y.value)
     let radius = model.base_radius_micrometres()
     let left = float(6 * MICROMETRES_PER_INCH)
     let right = float((BOARD_WIDTH - 6) * MICROMETRES_PER_INCH)
@@ -64,7 +68,7 @@ fun setup_rules_valid(Board board, Unit candidate, MovementKind kind, Bool infil
 # Single-exit staging avoids owning-local cleanup omissions; reject invalid
 # formation setup before removing the original reserve entry (p.14).
 fun setup_at_valid(Board board, Unit unit, BoardPosition anchor, MovementKind kind, Bool infiltrates) -> Bool:
-    if !setup_anchor_possible(board, unit, anchor, kind, infiltrates):
+    if !setup_anchor_possible(board, unit, anchor, kind, infiltrates) or !setup_anchor_free(board, unit, anchor, kind, infiltrates):
         return false
     return staged_setup_at_valid(board, unit, anchor, kind, infiltrates)
 
@@ -90,6 +94,24 @@ fun setup_anchor_possible(Board board, Unit unit, BoardPosition anchor, Movement
         return false
     if kind == MovementKind::scout or (kind == MovementKind::normal and !infiltrates):
         return depth_in_zone(board.deployment_map, unit.owned_by_player1, x, y) >= radius
+    return true
+
+# Whether the first model could stand on the anchor among the other units, as
+# setup_rules_valid asks of every model (pp.14/69/84). It refuses most places
+# before the unit is copied, and grants none: the full validation follows.
+fun setup_anchor_free(Board board, Unit unit, BoardPosition anchor, MovementKind kind, Bool infiltrates) -> Bool:
+    let place = geometry_point(anchor.x.value * MICROMETRES_PER_INCH, anchor.y.value * MICROMETRES_PER_INCH, 0)
+    if !base_can_end_at(board, unit, 0, place, -1, true):
+        return false
+    if kind == MovementKind::scout or !(kind == MovementKind::ingress or infiltrates):
+        return true
+    for other in range(board.units.size()):
+        if board[other].owned_by_player1 != unit.owned_by_player1:
+            for i in range(board[other].models.size()):
+                if board[other][i].is_alive() and unit[0].horizontal_distance_from(place, board[other][i]) <= float(8 * MICROMETRES_PER_INCH):
+                    return false
+    if kind == MovementKind::ingress and !base_in_edge_strip(unit[0], place):
+        return unit.all_have_ability(AbilityKind::deep_strike)
     return true
 
 # No pending corpse can move; ingress locks all further move types until the
@@ -355,6 +377,18 @@ fun path_distance(Model model, ModelPath path, Bool skies) -> Float:
 # Probe a waypoint against the original model's whole path, without mutating
 # shared state or requiring intermediate unit coherency (p.12).
 fun waypoint_valid(Board board, Unit original, ModelPath path, BoardPosition position, MovementKind kind, Int extra, Int override_m, Bool skies) -> Bool:
+    if !waypoint_in_reach(original, path, position, kind, extra, override_m, skies):
+        return false
+    ref model = original[path.model]
+    let start = model.geometry_position()
+    if path.points.size() > 0:
+        start = path.points.back().as_geometry_point()
+    let finish = geometry_point(position.x.value * MICROMETRES_PER_INCH, position.y.value * MICROMETRES_PER_INCH, start.z.value)
+    return model_segment_valid(board, original, model, start, finish, movement_policy(original, model, kind, skies))
+
+# Whether the model has the movement left to go there, without looking at what
+# is on the way (pp.12/71/82).
+fun waypoint_in_reach(Unit original, ModelPath path, BoardPosition position, MovementKind kind, Int extra, Int override_m, Bool skies) -> Bool:
     if path.model.get() >= original.models.size() or path.points.size() >= 16 or !original[path.model].is_alive():
         return false
     ref model = original[path.model]
@@ -362,7 +396,6 @@ fun waypoint_valid(Board board, Unit original, ModelPath path, BoardPosition pos
     if path.points.size() > 0:
         start = path.points.back().as_geometry_point()
     let finish = geometry_point(position.x.value * MICROMETRES_PER_INCH, position.y.value * MICROMETRES_PER_INCH, start.z.value)
-    let policy = movement_policy(original, model, kind, skies)
     let segment = segment_length(start, finish)
     if skies and model.has_keyword(Keyword::fly) or kind == MovementKind::pulse_jet:
         segment = horizontal_length(start, finish)
@@ -371,9 +404,7 @@ fun waypoint_valid(Board board, Unit original, ModelPath path, BoardPosition pos
     let budget = model_move_budget(model, kind, extra, override_m, skies_penalty)
     if original.movement_distance_limit.value > 0:
         budget = max(0, original.movement_distance_limit.value - 1 - 2 * int(skies_penalty))
-    if path_distance(model, path, skies and model.has_keyword(Keyword::fly) or kind == MovementKind::pulse_jet) + segment > float(budget * MICROMETRES_PER_INCH):
-        return false
-    return model_segment_valid(board, original, model, start, finish, policy)
+    return path_distance(model, path, skies and model.has_keyword(Keyword::fly) or kind == MovementKind::pulse_jet) + segment <= float(budget * MICROMETRES_PER_INCH)
 
 # Final after-moving constraints apply to every base. Scout distance uses
 # strict >8; ordinary/Fall Back finishes unengaged (pp.12/33/84).
@@ -386,25 +417,62 @@ fun movement_finish_valid(Board board, Unit candidate, UnitID slot, MovementKind
         return separated_from_enemies(board, candidate, slot.get(), 8)
     return true
 
-# Preserve a rigid preset as an editor convenience alongside independent
-# paths; validate every member's budget/traversal and final conditions (p.12).
-fun translate_move_candidate(Board board, Unit original, Unit candidate, UnitID slot, BoardPosition position, MovementKind kind, Int extra, Int override_m, Bool skies) -> Bool:
-    let dx = position.x.value - original[0].position.x.value
-    let dy = position.y.value - original[0].position.y.value
+# The place of a model after its whole unit moved so that the first model is at
+# position, which can be outside of the table: the callers check it (p.12).
+fun translated_x(Unit original, Int model, BoardPosition position) -> Int:
+    return original[model].position.x.value + position.x.value - original[0].position.x.value
+
+fun translated_y(Unit original, Int model, BoardPosition position) -> Int:
+    return original[model].position.y.value + position.y.value - original[0].position.y.value
+
+# Whether each model can make its part of a rigid move: its budget, the place
+# where it ends and its way there (pp.12/33). It reads the unit where it is, so
+# that most places are refused without a copy of the unit. The cheapest
+# questions are first, for all the models.
+fun translation_possible(Board board, Unit original, UnitID slot, BoardPosition position, MovementKind kind, Int extra, Int override_m, Bool skies) -> Bool:
     for i in range(original.models.size()):
         if !original[i].is_alive():
             continue
-        let x = original[i].position.x.value + dx
-        let y = original[i].position.y.value + dy
+        let x = translated_x(original, i, position)
+        let y = translated_y(original, i, position)
         if x < 0 or x >= BOARD_WIDTH or y < 0 or y >= BOARD_HEIGHT:
             return false
-        let point = make_board_position(x, y)
         let path : ModelPath
         path.model = i
-        if !waypoint_valid(board, original, path, point, kind, extra, override_m, skies):
+        if !waypoint_in_reach(original, path, make_board_position(x, y), kind, extra, override_m, skies):
             return false
-        candidate[i].position = point
-        record_geometry_movement(candidate[i].history, original[i].geometry_position(), candidate[i].geometry_position(), false)
+    for i in range(original.models.size()):
+        if !original[i].is_alive() or original[i].off_battlefield:
+            continue
+        let place = original[i].geometry_position()
+        place.x = translated_x(original, i, position) * MICROMETRES_PER_INCH
+        place.y = translated_y(original, i, position) * MICROMETRES_PER_INCH
+        # only a surge can end engaged (p.70)
+        if !base_can_end_at(board, original, i, place, slot.get(), !(kind == MovementKind::surge)):
+            return false
+    for i in range(original.models.size()):
+        if !original[i].is_alive():
+            continue
+        let path : ModelPath
+        path.model = i
+        if !waypoint_valid(board, original, path, make_board_position(translated_x(original, i, position), translated_y(original, i, position)), kind, extra, override_m, skies):
+            return false
+    return true
+
+# Preserve a rigid preset as an editor convenience alongside independent
+# paths; validate every member's budget/traversal and final conditions (p.12).
+fun translate_move_candidate(Board board, Unit original, Unit candidate, UnitID slot, BoardPosition position, MovementKind kind, Int extra, Int override_m, Bool skies) -> Bool:
+    if !translation_possible(board, original, slot, position, kind, extra, override_m, skies):
+        return false
+    return finish_translation(board, original, candidate, slot, position, kind, extra)
+
+# Moves the candidate of a possible translation, and checks the unit as a whole
+# where it ends (pp.12/33).
+fun finish_translation(Board board, Unit original, Unit candidate, UnitID slot, BoardPosition position, MovementKind kind, Int extra) -> Bool:
+    for i in range(original.models.size()):
+        if original[i].is_alive():
+            candidate[i].position = make_board_position(translated_x(original, i, position), translated_y(original, i, position))
+            record_geometry_movement(candidate[i].history, original[i].geometry_position(), candidate[i].geometry_position(), false)
     return complete_move_valid(board, original, candidate, slot, kind, extra)
 
 # Candidate owning copy has one exit so repeated action enumeration remains
@@ -412,8 +480,13 @@ fun translate_move_candidate(Board board, Unit original, Unit candidate, UnitID 
 fun rigid_move_valid(Board board, Unit original, UnitID slot, BoardPosition position, MovementKind kind, Int extra, Int override_m, Bool skies) -> Bool:
     if original.empty() or slot.get() >= board.units.size():
         return false
+    if !translation_possible(board, original, slot, position, kind, extra, override_m, skies):
+        return false
+    return staged_translation_valid(board, original, slot, position, kind, extra)
+
+fun staged_translation_valid(Board board, Unit original, UnitID slot, BoardPosition position, MovementKind kind, Int extra) -> Bool:
     let candidate = original
-    let valid = translate_move_candidate(board, original, candidate, slot, position, kind, extra, override_m, skies)
+    let valid = finish_translation(board, original, candidate, slot, position, kind, extra)
     return valid
 
 # Enforce selection of every eligible friendly battlefield/reserve unit once

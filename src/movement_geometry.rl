@@ -31,14 +31,17 @@ fun model_inside_battlefield(Model model, GeometryPoint point) -> Bool:
 fun model_bases_overlap(Model a, Model b) -> Bool:
     if a.off_battlefield or b.off_battlefield:
         return false
+    return bases_overlap_at(a, a.geometry_position(), b)
+
+# The same if a stood at another place, for both on the battlefield (p.12).
+fun bases_overlap_at(Model a, GeometryPoint place, Model b) -> Bool:
     if a.geometry.unsupported_footprint or b.geometry.unsupported_footprint:
         return true
-    if a.geometry.elevation != b.geometry.elevation:
-        return false
-    let a_point = a.geometry_position()
     let b_point = b.geometry_position()
-    let dx = float(a_point.x.value - b_point.x.value)
-    let dy = float(a_point.y.value - b_point.y.value)
+    if place.z.value != b_point.z.value:
+        return false
+    let dx = float(place.x.value - b_point.x.value)
+    let dy = float(place.y.value - b_point.y.value)
     let radii = a.base_radius_micrometres() + b.base_radius_micrometres()
     return dx * dx + dy * dy < radii * radii
 
@@ -96,6 +99,28 @@ fun unit_placement_valid(Board board, Unit candidate, Int ignored_slot, Bool req
                     k = k + 1
             j = j + 1
         i = i + 1
+    return true
+
+# Whether a model of the unit could end at a place, as far as the table and the
+# other units tell (pp.12/14). It is what unit_placement_valid asks of each
+# model, but it needs no moved copy of the unit: legal places are searched
+# among thousands, and most are refused here. True does not make it legal.
+fun base_can_end_at(Board board, Unit unit, Int model, GeometryPoint place, Int ignored_slot, Bool require_unengaged) -> Bool:
+    ref moved = unit[model]
+    if !model_inside_battlefield(moved, place):
+        return false
+    for other in range(board.units.size()):
+        if other == ignored_slot or board[other].off_battlefield:
+            continue
+        let avoids = require_unengaged and board[other].owned_by_player1 != unit.owned_by_player1
+        for i in range(board[other].models.size()):
+            ref obstacle = board[other][i]
+            if obstacle.off_battlefield:
+                continue
+            if bases_overlap_at(moved, place, obstacle):
+                return false
+            if avoids and within_geometry_limits(moved.horizontal_distance_from(place, obstacle), abs(place.z.value - obstacle.geometry_position().z.value), 2, 5):
+                return false
     return true
 
 # Sweep a circular base against an enemy base. Height changes must not skip a
