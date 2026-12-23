@@ -20,7 +20,7 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 from rlc import Program, compile, generate_module, load_generated_module, stdlib_file
 from rlc.pygame_ui.base import (
-    Context, Filled, Players, as_text, dispatch, draw, hit, items, prepare, theme_of, window_size,
+    Context, Filled, Players, animate, as_number, as_text, dispatch, draw, hit, items, prepare, theme_of, window_size,
 )
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
@@ -48,7 +48,31 @@ class Table:
         self.root = root
         self.ctx = Context(theme_of(root))
         self.chance = Players(self.state, delay=0, seed=seed)
+        # what the animations start, checked while the game is as it was before
+        # the action
+        animate(self.ctx, self.state)
+        self.start = self.state.before_step
+        self.state.before_step = self.before_step
+        self.shots, self.stray = 0, []
         self.frame()
+
+    def before_step(self, action):
+        before = [len(animation.playing) for animation in self.ctx.animations]
+        self.start(action)
+        for animation, count in zip(self.ctx.animations, before):
+            for _, shot, _, _ in animation.playing[count:]:
+                self.shots += 1
+                attack = self.state.state.board.attack_info
+                for at, unit in ((shot.start, attack.source_unit_id), (shot.end, attack.target_unit_id)):
+                    if (as_number(at.x), as_number(at.y)) not in self.models_of(as_number(unit.id)):
+                        self.stray.append(f"a shot at {as_number(at.x)}, {as_number(at.y)} is not at a model of its unit")
+
+    def models_of(self, unit):
+        """The pixels of the models of a unit that are on the table."""
+        module, game = self.state.module, self.state.state
+        models = range(game.board.units.get(unit).contents.models.size())
+        pixels = [module.model_at(game, unit, model) for model in models if module.can_model_at(game, unit, model)]
+        return {(as_number(at.x), as_number(at.y)) for at in pixels}
 
     def frame(self):
         while self.chance.update():
@@ -223,7 +247,7 @@ def main():
     check_table(module)
     pygame.font.init()
     made, checked, failures = Counter(), Counter(), []
-    named = unplaced = 0
+    named = unplaced = shots = 0
     if options.program:
         game = Program(options.program)
     else:
@@ -250,12 +274,16 @@ def main():
                         failures.append(f"no click for {action}")
                 made[table.click(rng, table.pick())] += 1
                 table.frame()
+            shots += table.shots
+            failures += table.stray
             score = [table.state.state.board.score[i].value for i in range(2)]
             print(f"game {seed}: finished, score {score[0]} - {score[1]}", flush=True)
     print(f"{sum(made.values())} clicks on {len(made)} labels, {sum(checked.values())} decisions checked")
     print("  " + ", ".join(sorted(made)))
     print(f"{named} names of units drawn, {unplaced} without a free place")
+    print(f"{shots} shots drawn")
     assert named, "no name of a unit was found"
+    assert shots, "nothing was shot"
     for failure in sorted(set(failures)):
         print("FAIL:", failure)
     sys.exit(1 if failures else 0)

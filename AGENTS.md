@@ -136,6 +136,10 @@ For every changed mechanic, trace execution from the initial frame through its s
 
 A new action works without changes, as a button. Add a text to `choice_text` when its name says too little, and a line to `advice` in `game_ui.rl` for a new kind of decision. Keep the arguments of actions enumerable and their preconditions exact, since the interface offers what `can apply` accepts.
 
+The shots are an `Animation` of the interface library: `shot_fired` reads the
+game just before a `GameRoll` is applied, and `Shot -> ...` in `to_scene` says
+how it looks. Keep what an animation shows out of the state of the game.
+
 After changing actions run `python tests/test_ui.py`. It plays by clicking, and fails when a legal decision has no click. `rlc-pygame src/game_ui.rl -i src --player 0=random --player 1=random --frames 200 --screenshot out.png` with `SDL_VIDEODRIVER=dummy` draws the game without a display.
 
 ## Validation after rule changes

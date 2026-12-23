@@ -1228,6 +1228,7 @@ using Table = Layers<
     Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Unmarked<Models>>>>,
     Computed<names, PlacedAt<name_at, UnitName>>,
     Computed<shown_markers, PlacedAt<marker_at, MarkerFace>>,
+    Animation<GameRoll, shot_fired>,
     ActionSpotsAt<GameChooseArea, area_spot, PlaceMark>,
     ActionSpotsAt<GameChooseSite, objective_at, PlaceMark>,
     Computed<many_choices, Boxed<Area{padding: 24}, Wrap<910, Field<"list", List<ChoiceButton>>>>>
@@ -1400,6 +1401,68 @@ map to_scene:
         Boxed<Area{width: 384, height: 752}, SidePanel>,
         UnitTooltip
     >>
+
+# ---- shots
+
+# An attack of a ranged weapon, from the model that makes it to one of the
+# models it can hit.
+cls Shot:
+    Pixel start
+    Pixel end
+
+# The rules roll one die for each attack to hit (core p.18). A weapon that hits
+# without a roll rolls its first dice to wound, one for each hit (p.85).
+fun rolls_shots(Game game) -> Bool:
+    ref attack = game.board.attack_info
+    if game.is_done() or attack.source.range() <= 0:
+        return false
+    if game.board.current_state.value == CurrentStateDescription::wound_roll.value:
+        return attack.has_weapon_rule(game.board, WeaponRuleKind::torrent)
+    return game.board.current_state.value == CurrentStateDescription::hit_roll.value
+
+fun carries(Model model, Weapon weapon) -> Bool:
+    for i in range(model.weapons.size()):
+        if model.weapons[i].profile.value == weapon.value:
+            return true
+    return false
+
+# The models of a unit on the table, only those with weapon when armed.
+fun models_there(Game game, UnitID unit, Weapon weapon, Bool armed) -> Vector<Int>:
+    let out : Vector<Int>
+    if !is_on_table(game, unit.get()):
+        return out
+    ref models = game.board[unit].models
+    for i in range(models.size()):
+        if is_placed(game, unit.get(), i) and (!armed or carries(models[i], weapon)):
+            out.append(i)
+    return out
+
+# The shot that a die decides. The rules roll the attacks of a unit together,
+# without telling the models apart, so the ones that shoot and the ones that are
+# shot at take turns.
+fun shot_fired(Game game, GameRoll action) -> Shot {
+    rolls_shots(game),
+    models_there(game, game.board.attack_info.source_unit_id, Weapon::none, false).size() > 0,
+    models_there(game, game.board.attack_info.target_unit_id, Weapon::none, false).size() > 0
+}:
+    ref attack = game.board.attack_info
+    let shooters = models_there(game, attack.source_unit_id, attack.source, true)
+    # the weapons of a unit in a transport are not on its model
+    if shooters.empty():
+        shooters = models_there(game, attack.source_unit_id, attack.source, false)
+    let targets = models_there(game, attack.target_unit_id, attack.source, false)
+    let die = game.board.shared_actions.collect_attack_dice.pool.total.value
+    let shot : Shot
+    shot.start = model_at(game, attack.source_unit_id.get(), shooters.get(die % shooters.size()))
+    shot.end = model_at(game, attack.target_unit_id.get(), targets.get(die % targets.size()))
+    return shot
+
+map to_scene:
+    Shot -> Layers<
+        Lasts<350, Travels<"start", "end", Layers<Ring<Circle{radius: 5, color: Rgb{r: 20, g: 26, b: 34}}>, Ring<Circle{radius: 4, color: Rgb{r: 255, g: 226, b: 120}}>>>>,
+        Lasts<150, Expands<"start", Circle{radius: 10, width: 3, color: Rgb{r: 255, g: 226, b: 120}}>>,
+        Delayed<350, Lasts<250, Expands<"end", Circle{radius: 20, width: 4, color: Rgb{r: 255, g: 138, b: 60}}>>>
+    >
 
 map simulation_events:
     for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, OnClick<Callback<order_model>, U, M>>

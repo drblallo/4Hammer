@@ -2218,3 +2218,25 @@ same.
 Evidence: the legal actions of 8 games played to the end by random decisions,
 12,511 decisions, are the same as before. Three tests compare the early answer
 with the full one for every square of the table.
+
+## Shots drawn on the table —2026-12-23
+
+Done: each attack of a ranged weapon is drawn as a shot, from a model of the
+unit that shoots to a model of its target, when its die to hit is rolled. A
+weapon that hits without a roll shoots with its dice to wound. The rules roll
+the attacks of a unit together and do not say which model makes each, so the
+models that carry the weapon, and those of the target, take turns.
+
+`shot_fired` in `src/game_ui.rl` makes the shots and a rule of `to_scene` says
+how they look, with the animations of the interface library of RLC. The rules
+and the state did not change, and no copy of the game is made. When the dice
+are chosen by hand, with `--no-chance`, no shot is drawn, since the interface
+does not see the actions that its buttons make inside the game.
+`rlc-pygame --no-animations` draws none.
+
+`tests/test_ui.py` checks that each shot goes from a model of the attacker to
+one of the target.
+
+Evidence: `tests/test_ui.py` finished the games of seeds 1 to 3 without a
+failure and drew 222 shots. The browser page was built and shows them too.
+The rule tests were not run again, since only the interface changed.
