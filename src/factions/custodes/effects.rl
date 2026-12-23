@@ -30,6 +30,15 @@ fun grant_custodes_payload(Board board, EntityIdentity source, Bool owner, Entit
         board.source_instances[found].duration = duration
     commit_source_effect_to_unit(board, board.source_instances[found], found, target)
 
+# Whom an effect of a unit comes from. A character that outlives its bodyguard
+# still leads the attached unit, whose identity is that of the bodyguard
+# (core 19.03), so a part with living models is named instead.
+fun living_component(Unit unit) -> EntityIdentity:
+    for member in range(unit.models.size()):
+        if unit[member].is_alive() and unit[member].original_unit.value > 0:
+            return unit[member].original_unit
+    return unit.identity
+
 # The same for an effect that is only present or absent.
 fun grant_custodes_effect(Board board, Unit source, Unit target, Int rule, RuleEffectKind kind, Int amount, SourceDuration duration):
     let grant : RuleEffectGrant
@@ -37,7 +46,7 @@ fun grant_custodes_effect(Board board, Unit source, Unit target, Int rule, RuleE
     grant.amount = amount
     let payload : SourceGrant
     payload = grant
-    grant_custodes_payload(board, source.identity, source.owned_by_player1, target.identity, rule, payload, duration)
+    grant_custodes_payload(board, living_component(source), source.owned_by_player1, target.identity, rule, payload, duration)
 
 # Whether an effect is on a unit, for the core's questions that only pass the
 # unit. Expired effects leave their models, so presence is enough.

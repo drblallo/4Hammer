@@ -16189,6 +16189,30 @@ fun custodes_with_katah(CustodesKatah katah) -> Board:
     use_custodes_katah(board, board[0], katah)
     return board
 
+# A captain whose bodyguards are all dead still uses his ka'tah.
+fun test_custodes_katah_of_a_captain_left_alone() -> Bool:
+    let board = custodes_fixture(CustodesDatasheet::custodian_wardens, custodes_plain_foe())
+    let captain = make_custodes_unit(CustodesDatasheet::shield_captain)
+    let bodyguard = make_custodes_unit(CustodesDatasheet::custodian_wardens)
+    board.reserve_units.append(captain)
+    board.reserve_units.append(bodyguard)
+    board.identify_units()
+    if !attachment_valid(board, unit_id(0), unit_id(1), false):
+        return false
+    attach_reserved_unit(board, unit_id(0), unit_id(1), false)
+    let joined = board.reserve_units[0]
+    while joined.models.size() > 1:
+        if joined[0].has_keyword(Keyword::character):
+            joined.models.erase(1)
+        else:
+            joined.models.erase(0)
+    board.reserve_units.clear()
+    joined[0].position = board_position(20, 6)
+    joined.katah_readied = true
+    board.units.append(joined)
+    use_custodes_katah(board, board[2], CustodesKatah::dacatarai)
+    return board[2][0].has_keyword(Keyword::character) and unit_shows_effect(board[2], RuleEffectKind::katah_dacatarai)
+
 # Dacatarai re-rolls the 1s to hit in melee, but not against tanks.
 fun test_custodes_dacatarai() -> Bool:
     let board = custodes_with_katah(CustodesKatah::dacatarai)

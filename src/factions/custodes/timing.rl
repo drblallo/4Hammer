@@ -69,7 +69,7 @@ fun mark_enemy(Board board, Bool player, UnitID enemy):
     mark.associated_unit = champion
     let payload : SourceGrant
     payload = mark
-    grant_custodes_payload(board, source_bank_unit(board, location.bank, location.unit.value).identity, player, board[enemy].identity, CUSTODES_MARK_RULE, payload, SourceDuration::battle)
+    grant_custodes_payload(board, living_component(source_bank_unit(board, location.bank, location.unit.value)), player, board[enemy].identity, CUSTODES_MARK_RULE, payload, SourceDuration::battle)
 
 # ---- the targets of the others
 
