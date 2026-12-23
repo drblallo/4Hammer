@@ -66,7 +66,7 @@ fun call_war_cry(Board board, Bool player):
         for unit_index in range(source_bank_size(board, bank)):
             ref unit = source_bank_unit(board, bank, unit_index)
             if unit.owned_by_player1 == player and unit_has_waaagh(unit):
-                instance.source_unit = unit.identity
+                instance.source_unit = living_component(unit)
     let source = register_source_instance(board, instance)
     for bank_index in range(3):
         bank.value = bank_index

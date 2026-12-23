@@ -865,6 +865,15 @@ fun remove_scoped_source_effect(Board board, SourceEffectKey key):
             board.source_effects.erase(index)
         index = index - 1
 
+# Whom an effect of a unit comes from. A character that outlives its bodyguard
+# still leads the attached unit, whose identity is that of the bodyguard
+# (core 19.03), so a part with living models is named instead.
+fun living_component(Unit unit) -> EntityIdentity:
+    for member in range(unit.models.size()):
+        if unit[member].is_alive() and unit[member].original_unit.value > 0:
+            return unit[member].original_unit
+    return unit.identity
+
 # Shared keyed installer for unit-owned persisting grants (appendix01.02.02).
 # Caller supplies label, recipient, duration and offboard/retained-source policy.
 # Reusing the prototype never merges the separate committed effect identities.

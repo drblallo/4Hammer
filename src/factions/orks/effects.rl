@@ -16,7 +16,7 @@ fun grant_orks_effect(Board board, UnitID source, UnitID target, Int rule, RuleE
     grant.associated_unit = associated
     let payload : SourceGrant
     payload = grant
-    grant_orks_typed_payload(board, board[source].identity, board[source].owned_by_player1, board[target].identity, rule, payload, duration)
+    grant_orks_typed_payload(board, living_component(board[source]), board[source].owned_by_player1, board[target].identity, rule, payload, duration)
 
 # Characteristic grants use the same keyed lifecycle as flag grants. Multiple
 # typed payloads remain separate sources, not flattened final values (02.02.01).
@@ -36,12 +36,12 @@ fun grant_orks_typed_payload(Board board, EntityIdentity source, Bool owner, Ent
 # UnitID callers and own-unit bank adapters share one keyed source installer.
 # Effects retain identity and duration across transfers (01.02.02/01.02.04).
 fun grant_orks_typed_payload(Board board, UnitID source, UnitID target, Int rule, SourceGrant payload, SourceDuration duration):
-    grant_orks_typed_payload(board, board[source].identity, board[source].owned_by_player1, board[target].identity, rule, payload, duration)
+    grant_orks_typed_payload(board, living_component(board[source]), board[source].owned_by_player1, board[target].identity, rule, payload, duration)
 
 # Own-unit grants never measure a range; use the same lifetime/key handling
 # on battlefield, in reserves and embarked (appendix01.02.04).
 fun grant_orks_own_payload(Board board, Unit unit, Int rule, SourceGrant payload, SourceDuration duration):
-    grant_orks_typed_payload(board, unit.identity, unit.owned_by_player1, unit.identity, rule, payload, duration)
+    grant_orks_typed_payload(board, living_component(unit), unit.owned_by_player1, unit.identity, rule, payload, duration)
 
 # The typed overload preserves the finite generated binding surface while
 # sharing the same installer and expiry logic (appendix01.02.02).

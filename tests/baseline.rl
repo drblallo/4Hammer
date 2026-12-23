@@ -8903,6 +8903,41 @@ fun test_orks17f_war_cry_reserves_and_passengers() -> Bool:
     board.close_timing_window()
     return unit_is_riled_up(board[0]) and unit_is_riled_up(board.reserve_units[0]) and unit_is_riled_up(board.embarked_units[0]) and !unit_is_riled_up(board[1]) and board.source_effects.size() == 3
 
+# A Warboss whose bodyguards are all dead: the attached unit keeps the identity
+# of the dead Boyz (19.03), but its rules come from the living Warboss.
+fun orks_warboss_left_alone() -> Board:
+    let board = orks17f_fixture()
+    # units are attached before the first turn
+    board.turn_serial = 0
+    board.reserve_units.append(make_orks_warboss())
+    board.reserve_units.append(make_orks_boyz(1, 9))
+    board.identify_units()
+    assert(attachment_valid(board, unit_id(0), unit_id(1), false), "the Warboss leads the Boyz")
+    attach_reserved_unit(board, unit_id(0), unit_id(1), false)
+    let joined = board.reserve_units[0]
+    while joined.models.size() > 1:
+        if joined[0].has_keyword(Keyword::character):
+            joined.models.erase(1)
+        else:
+            joined.models.erase(0)
+    board.reserve_units.clear()
+    joined[0].position = board_position(20, 6)
+    board[0] = joined
+    board.start_turn_history()
+    return board
+
+fun test_orks17f_war_cry_of_a_warboss_left_alone() -> Bool:
+    let board = orks_warboss_left_alone()
+    board.open_timing_window(TimingWindow::command_start)
+    call_war_cry(board, false)
+    board.close_timing_window()
+    return board[0][0].has_keyword(Keyword::character) and unit_is_riled_up(board[0])
+
+fun test_orks_effect_of_a_warboss_left_alone() -> Bool:
+    let board = orks_warboss_left_alone()
+    grant_orks_effect(board, unit_id(0), unit_id(0), 500, RuleEffectKind::reroll_hits_ones, 1, SourceDuration::phase, invalid_entity_identity())
+    return board[0][0].rule_effects.size() == 1
+
 # A retained/destroyed source cannot cancel the accepted army-wide War Cry.
 # Archived grants are nevertheless cleaned up at their printed expiry.
 fun test_orks17f_war_cry_source_death_archive_cleanup() -> Bool:
