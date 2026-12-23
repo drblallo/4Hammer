@@ -5,7 +5,7 @@ import string
 # See doc/factions/orks/orks-named-identities.tsv and the 67-datasheet audit.
 # IDs are append-only within a storage schema; stored fields use standard
 # LinearlyDistributedInt rather than one-hot catalog enums.
-const MAX_DATASHEETCODE = 68
+const MAX_DATASHEETCODE = 102
 using DatasheetCode = LinearlyDistributedInt<0, MAX_DATASHEETCODE>
 
 enum OrksDatasheet:
@@ -217,3 +217,127 @@ enum OrksDatasheet:
         if self.value == OrksDatasheet::zodgrod_wortsnagga.value:
             return "Zodgrod Wortsnagga"
         return "Invalid"
+
+# The non-Forge-World datasheets of the Adeptus Custodes. Their codes follow
+# those of the Orks, so that one bounded code names any datasheet.
+# https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+enum CustodesDatasheet:
+    unknown
+    aleya
+    allarus_custodians
+    anathema_psykana_rhino
+    aquilon_terminators_with_solarite_power_gauntlets
+    aquilon_terminators_with_solarite_power_talons
+    blade_champion
+    caladius_annihilator_grav_tank
+    caladius_grav_tank
+    contemptor_achillus_dreadnought
+    contemptor_galatus_dreadnought
+    coronus_grav_carrier
+    custodian_guard_sodality_with_adrasite_spears
+    custodian_guard_sodality_with_pyrithite_spears
+    custodian_guard_sodality
+    custodian_wardens
+    gyrfalcon_jetbike_sodality
+    knight_centura
+    pallas_grav_attack
+    prosecutor_squad
+    sagittarum_custodians_sodality
+    sentinel_guard_sodality
+    shield_captain_in_allarus_terminator_armour
+    shield_captain_on_dawneagle_jetbike
+    shield_captain
+    telemon_heavy_dreadnought
+    trajann_valoris
+    valerian
+    venatari_with_kinetic_destroyers
+    venatari_with_verutum_lances
+    venerable_contemptor_dreadnought
+    venerable_land_raider
+    vertus_praetors
+    vigilator_squad
+    witchseeker_squad
+
+    # The name printed on the datasheet.
+    fun label() -> StringLiteral:
+        if self.value == CustodesDatasheet::aleya.value:
+            return "Aleya"
+        if self.value == CustodesDatasheet::allarus_custodians.value:
+            return "Allarus Custodians"
+        if self.value == CustodesDatasheet::anathema_psykana_rhino.value:
+            return "Anathema Psykana Rhino"
+        if self.value == CustodesDatasheet::aquilon_terminators_with_solarite_power_gauntlets.value:
+            return "Aquilon Terminators with Solarite Power Gauntlets"
+        if self.value == CustodesDatasheet::aquilon_terminators_with_solarite_power_talons.value:
+            return "Aquilon Terminators with Solarite Power Talons"
+        if self.value == CustodesDatasheet::blade_champion.value:
+            return "Blade Champion"
+        if self.value == CustodesDatasheet::caladius_annihilator_grav_tank.value:
+            return "Caladius Annihilator Grav-tank"
+        if self.value == CustodesDatasheet::caladius_grav_tank.value:
+            return "Caladius Grav-tank"
+        if self.value == CustodesDatasheet::contemptor_achillus_dreadnought.value:
+            return "Contemptor-Achillus Dreadnought"
+        if self.value == CustodesDatasheet::contemptor_galatus_dreadnought.value:
+            return "Contemptor-Galatus Dreadnought"
+        if self.value == CustodesDatasheet::coronus_grav_carrier.value:
+            return "Coronus Grav-Carrier"
+        if self.value == CustodesDatasheet::custodian_guard_sodality_with_adrasite_spears.value:
+            return "Custodian Guard Sodality with Adrasite Spears"
+        if self.value == CustodesDatasheet::custodian_guard_sodality_with_pyrithite_spears.value:
+            return "Custodian Guard Sodality with Pyrithite Spears"
+        if self.value == CustodesDatasheet::custodian_guard_sodality.value:
+            return "Custodian Guard Sodality"
+        if self.value == CustodesDatasheet::custodian_wardens.value:
+            return "Custodian Wardens"
+        if self.value == CustodesDatasheet::gyrfalcon_jetbike_sodality.value:
+            return "Gyrfalcon Jetbike Sodality"
+        if self.value == CustodesDatasheet::knight_centura.value:
+            return "Knight-Centura"
+        if self.value == CustodesDatasheet::pallas_grav_attack.value:
+            return "Pallas Grav-Attack"
+        if self.value == CustodesDatasheet::prosecutor_squad.value:
+            return "Prosecutor Squad"
+        if self.value == CustodesDatasheet::sagittarum_custodians_sodality.value:
+            return "Sagittarum Custodians Sodality"
+        if self.value == CustodesDatasheet::sentinel_guard_sodality.value:
+            return "Sentinel Guard Sodality"
+        if self.value == CustodesDatasheet::shield_captain_in_allarus_terminator_armour.value:
+            return "Shield-Captain in Allarus Terminator Armour"
+        if self.value == CustodesDatasheet::shield_captain_on_dawneagle_jetbike.value:
+            return "Shield-Captain on Dawneagle Jetbike"
+        if self.value == CustodesDatasheet::shield_captain.value:
+            return "Shield-Captain"
+        if self.value == CustodesDatasheet::telemon_heavy_dreadnought.value:
+            return "Telemon Heavy Dreadnought"
+        if self.value == CustodesDatasheet::trajann_valoris.value:
+            return "Trajann Valoris"
+        if self.value == CustodesDatasheet::valerian.value:
+            return "Valerian"
+        if self.value == CustodesDatasheet::venatari_with_kinetic_destroyers.value:
+            return "Venatari with Kinetic Destroyers"
+        if self.value == CustodesDatasheet::venatari_with_verutum_lances.value:
+            return "Venatari with Verutum Lances"
+        if self.value == CustodesDatasheet::venerable_contemptor_dreadnought.value:
+            return "Venerable Contemptor Dreadnought"
+        if self.value == CustodesDatasheet::venerable_land_raider.value:
+            return "Venerable Land Raider"
+        if self.value == CustodesDatasheet::vertus_praetors.value:
+            return "Vertus Praetors"
+        if self.value == CustodesDatasheet::vigilator_squad.value:
+            return "Vigilator Squad"
+        if self.value == CustodesDatasheet::witchseeker_squad.value:
+            return "Witchseeker Squad"
+        return "Unknown"
+
+    fun equal(CustodesDatasheet other) -> Bool:
+        return self.value == other.value
+
+    fun not_equal(CustodesDatasheet other) -> Bool:
+        return self.value != other.value
+
+    # The shared code of this datasheet; unknown is 0 for every faction.
+    fun code() -> Int:
+        if self.value == 0:
+            return 0
+        return self.value + 67

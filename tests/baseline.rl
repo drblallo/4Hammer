@@ -7403,11 +7403,11 @@ fun test_named17c2c_saved_name_and_grant_round_trip() -> Bool:
 
 # Catalog enums are used transiently; stored codes have exactly their domain.
 fun test_named17c2c_catalog_bounds_and_profile_family() -> Bool:
-    let datasheet : OrksDatasheet
+    let datasheet : CustodesDatasheet
     let weapon : Weapon
     let profile : Weapon
     let family = weapon_family(Weapon::orks_meganobz_kustom_shoota_point_blank)
-    return max(datasheet) + 1 == MAX_DATASHEETCODE and max(weapon) + 1 == MAX_WEAPON_CODE and max(profile) + 1 == MAX_WEAPON_CODE and family.value == Weapon::orks_kustom_shoota.value
+    return max(datasheet) + 68 == MAX_DATASHEETCODE and max(weapon) + 1 == MAX_WEAPON_CODE and max(profile) + 1 == MAX_WEAPON_CODE and family.value == Weapon::orks_kustom_shoota.value
 
 # Squighog Boyz Stikka is printed once in each attack table. Same-name
 # ranged/melee profiles require distinct identity (datasheet/04.01.03):
@@ -11979,7 +11979,7 @@ fun test_orks17all_extra_leader_permission_seven_slot_envelope() -> Bool:
     apply_orks_option(board, unit_id(0), damage_test_model(0), OrksEnhancement::kill_kommanda, false)
     let added = board.reserve_units[0].permitted_bodyguards.size() == original + 1
     orks_extra_bodyguard_permission(board.reserve_units[0], OrksDatasheet::kommandos)
-    return added and board.reserve_units[0].permitted_bodyguards.size() == original + 1 and MAX_BODYGUARD_TYPES == 7
+    return added and board.reserve_units[0].permitted_bodyguards.size() == original + 1 and MAX_BODYGUARD_TYPES >= 7
 
 # Kill Kommanda's attached bearer gets Stealth/Infiltrators; bodyguard death
 # ends that conditional active conferral, including a still-archived component.

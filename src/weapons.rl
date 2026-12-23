@@ -3520,6 +3520,1002 @@ enum Weapon:
         Stat damage = raw_stat(2)
         WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::psychic))
 
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aleya
+    custodes_somnus:
+        Int family_id = Weapon::custodes_somnus.value
+        StringLiteral label = "Somnus"
+        Int range = 0
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -3
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 5, Keyword::psyker), weapon_rule(WeaponRuleKind::devastating_wounds))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Allarus-Custodians
+    custodes_balistus_grenade_launcher:
+        Int family_id = Weapon::custodes_balistus_grenade_launcher.value
+        StringLiteral label = "Balistus Grenade Launcher"
+        Int range = 18
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::blast, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Allarus-Custodians
+    custodes_castellan_axe_ranged:
+        Int family_id = Weapon::custodes_castellan_axe_ranged.value
+        StringLiteral label = "Castellan Axe"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::rapid_fire, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Allarus-Custodians
+    custodes_guardian_spear_ranged:
+        Int family_id = Weapon::custodes_guardian_spear_ranged.value
+        StringLiteral label = "Guardian Spear"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::rapid_fire, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Allarus-Custodians
+    custodes_castellan_axe_melee:
+        Int family_id = Weapon::custodes_castellan_axe_melee.value
+        StringLiteral label = "Castellan Axe"
+        Int range = 0
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -2
+        Stat damage = raw_stat(4)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Allarus-Custodians
+    custodes_guardian_spear_melee:
+        Int family_id = Weapon::custodes_guardian_spear_melee.value
+        StringLiteral label = "Guardian Spear"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Anathema-Psykana-Rhino
+    custodes_hunter_killer_missile:
+        Int family_id = Weapon::custodes_hunter_killer_missile.value
+        StringLiteral label = "Hunter-killer Missile"
+        Int range = 48
+        Stat attacks = raw_stat(1)
+        Int skill = 2
+        Int strenght = 14
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::one_shot))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Anathema-Psykana-Rhino
+    custodes_storm_bolter:
+        Int family_id = Weapon::custodes_storm_bolter.value
+        StringLiteral label = "Storm Bolter"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 3
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Anathema-Psykana-Rhino
+    custodes_armoured_tracks:
+        Int family_id = Weapon::custodes_armoured_tracks.value
+        StringLiteral label = "Armoured Tracks"
+        Int range = 0
+        Stat attacks = raw_stat(3)
+        Int skill = 4
+        Int strenght = 6
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aquilon-Terminators-with-Solarite-Power-Gauntlets
+    custodes_adrathic_combi_destructor:
+        Int family_id = Weapon::custodes_adrathic_combi_destructor.value
+        StringLiteral label = "Adrathic Combi-destructor"
+        Int range = 12
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -2
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aquilon-Terminators-with-Solarite-Power-Gauntlets
+    custodes_solarite_power_gauntlet:
+        Int family_id = Weapon::custodes_solarite_power_gauntlet.value
+        StringLiteral label = "Solarite Power Gauntlet"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -2
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aquilon-Terminators-with-Solarite-Power-Talons
+    custodes_infernus_firepike:
+        Int family_id = Weapon::custodes_infernus_firepike.value
+        StringLiteral label = "Infernus Firepike"
+        Int range = 12
+        Stat attacks = raw_stat(3)
+        Int skill = 0
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::blast, 2), weapon_rule(WeaponRuleKind::torrent))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aquilon-Terminators-with-Solarite-Power-Talons
+    custodes_lastrum_storm_bolter:
+        Int family_id = Weapon::custodes_lastrum_storm_bolter.value
+        StringLiteral label = "Lastrum Storm Bolter"
+        Int range = 24
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 3))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aquilon-Terminators-with-Solarite-Power-Talons
+    custodes_solarite_power_talon:
+        Int family_id = Weapon::custodes_solarite_power_talon.value
+        StringLiteral label = "Solarite Power Talon"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::sustained_hit, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Blade-Champion
+    custodes_vaultswords_behemor:
+        Int family_id = Weapon::custodes_vaultswords_behemor.value
+        StringLiteral label = "Vaultswords - Behemor"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::devastating_wounds))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Blade-Champion
+    custodes_vaultswords_hurricanis:
+        Int family_id = Weapon::custodes_vaultswords_behemor.value
+        StringLiteral label = "Vaultswords - Hurricanis"
+        Int range = 0
+        Stat attacks = raw_stat(10)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::cleave, 1), weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Blade-Champion
+    custodes_vaultswords_victus:
+        Int family_id = Weapon::custodes_vaultswords_behemor.value
+        StringLiteral label = "Vaultswords - Victus"
+        Int range = 0
+        Stat attacks = raw_stat(8)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -3
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::precision))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Caladius-Annihilator-Grav-Tank
+    custodes_arachnus_blaze_carronade:
+        Int family_id = Weapon::custodes_arachnus_blaze_carronade.value
+        StringLiteral label = "Arachnus Blaze Carronade"
+        Int range = 48
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 12
+        Int penetration = -3
+        Stat damage = compound_stat(1, 6, 2)
+        WeaponRules rules = weapon_rules(monster_vehicle_weapon_rule(WeaponRuleKind::letal_hits, 0))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Caladius-Annihilator-Grav-Tank
+    custodes_twin_lastrum_bolt_cannon:
+        Int family_id = Weapon::custodes_twin_lastrum_bolt_cannon.value
+        StringLiteral label = "Twin Lastrum Bolt Cannon"
+        Int range = 36
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::sustained_hit, 1), weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Caladius-Annihilator-Grav-Tank
+    custodes_twin_neutronium_cascade_projectors:
+        Int family_id = Weapon::custodes_twin_neutronium_cascade_projectors.value
+        StringLiteral label = "Twin Neutronium Cascade Projectors"
+        Int range = 12
+        Stat attacks = raw_stat(3)
+        Int skill = 0
+        Int strenght = 7
+        Int penetration = -2
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::blast, 1), weapon_rule(WeaponRuleKind::torrent), weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Caladius-Annihilator-Grav-Tank
+    custodes_armoured_hull:
+        Int family_id = Weapon::custodes_armoured_hull.value
+        StringLiteral label = "Armoured Hull"
+        Int range = 0
+        Stat attacks = raw_stat(4)
+        Int skill = 4
+        Int strenght = 6
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Caladius-Grav-Tank
+    custodes_iliastus_accelerator_cannon:
+        Int family_id = Weapon::custodes_iliastus_accelerator_cannon.value
+        StringLiteral label = "Iliastus Accelerator Cannon"
+        Int range = 48
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -1
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 4), non_monster_vehicle_weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Contemptor-Achillus-Dreadnought
+    custodes_dreadspear_ranged:
+        Int family_id = Weapon::custodes_dreadspear_ranged.value
+        StringLiteral label = "Dreadspear"
+        Int range = 18
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 2)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Contemptor-Achillus-Dreadnought
+    custodes_twin_infernus_incinerator:
+        Int family_id = Weapon::custodes_twin_infernus_incinerator.value
+        StringLiteral label = "Twin Infernus Incinerator"
+        Int range = 12
+        Stat attacks = raw_stat(3)
+        Int skill = 0
+        Int strenght = 6
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::blast, 2), weapon_rule(WeaponRuleKind::torrent), weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Contemptor-Achillus-Dreadnought
+    custodes_dreadspear_melee:
+        Int family_id = Weapon::custodes_dreadspear_melee.value
+        StringLiteral label = "Dreadspear"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 12
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::lance))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Contemptor-Galatus-Dreadnought
+    custodes_warblade_ranged:
+        Int family_id = Weapon::custodes_warblade_ranged.value
+        StringLiteral label = "Warblade"
+        Int range = 12
+        Stat attacks = raw_stat(4)
+        Int skill = 0
+        Int strenght = 6
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::blast, 2), weapon_rule(WeaponRuleKind::torrent), weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Contemptor-Galatus-Dreadnought
+    custodes_warblade_melee:
+        Int family_id = Weapon::custodes_warblade_melee.value
+        StringLiteral label = "Warblade"
+        Int range = 0
+        Stat attacks = raw_stat(8)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -2
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::cleave, 1), non_monster_vehicle_weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Coronus-Grav-Carrier
+    custodes_twin_arachnus_blaze_cannon:
+        Int family_id = Weapon::custodes_twin_arachnus_blaze_cannon.value
+        StringLiteral label = "Twin Arachnus Blaze Cannon"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Coronus-Grav-Carrier
+    custodes_armoured_hull_coronus:
+        Int family_id = Weapon::custodes_armoured_hull_coronus.value
+        StringLiteral label = "Armoured Hull"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 4
+        Int strenght = 8
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Guard-Sodality-with-Adrasite-Spears
+    custodes_adrasite_spear_ranged:
+        Int family_id = Weapon::custodes_adrasite_spear_ranged.value
+        StringLiteral label = "Adrasite Spear"
+        Int range = 18
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Guard-Sodality-with-Adrasite-Spears
+    custodes_adrasite_spear_melee:
+        Int family_id = Weapon::custodes_adrasite_spear_melee.value
+        StringLiteral label = "Adrasite Spear"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Guard-Sodality-with-Pyrithite-Spears
+    custodes_pyrithite_spear_ranged:
+        Int family_id = Weapon::custodes_pyrithite_spear_ranged.value
+        StringLiteral label = "Pyrithite Spear"
+        Int range = 12
+        Stat attacks = raw_stat(1)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::melta, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Guard-Sodality-with-Pyrithite-Spears
+    custodes_pyrithite_spear_melee:
+        Int family_id = Weapon::custodes_pyrithite_spear_melee.value
+        StringLiteral label = "Pyrithite Spear"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Gyrfalcon-Jetbike-Sodality
+    custodes_adrathic_devastator:
+        Int family_id = Weapon::custodes_adrathic_devastator.value
+        StringLiteral label = "Adrathic Devastator"
+        Int range = 18
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Gyrfalcon-Jetbike-Sodality
+    custodes_arachnus_volley_cannon:
+        Int family_id = Weapon::custodes_arachnus_volley_cannon.value
+        StringLiteral label = "Arachnus Volley Cannon"
+        Int range = 24
+        Stat attacks = raw_stat(8)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::devastating_wounds), weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Gyrfalcon-Jetbike-Sodality
+    custodes_lastrum_bolt_cannon:
+        Int family_id = Weapon::custodes_lastrum_bolt_cannon.value
+        StringLiteral label = "Lastrum Bolt Cannon"
+        Int range = 36
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Gyrfalcon-Jetbike-Sodality
+    custodes_twin_corvae_las_pulser:
+        Int family_id = Weapon::custodes_twin_corvae_las_pulser.value
+        StringLiteral label = "Twin Corvae Las-pulser"
+        Int range = 18
+        Stat attacks = raw_stat(1)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Gyrfalcon-Jetbike-Sodality
+    custodes_solarite_power_lance:
+        Int family_id = Weapon::custodes_solarite_power_lance.value
+        StringLiteral label = "Solarite Power Lance"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::lance))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Knight-Centura
+    custodes_master_crafted_boltgun:
+        Int family_id = Weapon::custodes_master_crafted_boltgun.value
+        StringLiteral label = "Master-crafted Boltgun"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 4, Keyword::psyker), weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::rapid_fire, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Knight-Centura
+    custodes_master_crafted_flamer:
+        Int family_id = Weapon::custodes_master_crafted_flamer.value
+        StringLiteral label = "Master-crafted Flamer"
+        Int range = 12
+        Stat attacks = raw_stat(4)
+        Int skill = 0
+        Int strenght = 4
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 4, Keyword::psyker), weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::blast, 2), weapon_rule(WeaponRuleKind::torrent))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Knight-Centura
+    custodes_executioner_greatblade:
+        Int family_id = Weapon::custodes_executioner_greatblade.value
+        StringLiteral label = "Executioner Greatblade"
+        Int range = 0
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 5, Keyword::psyker), weapon_rule(WeaponRuleKind::cleave, 1), conditional_weapon_rule(WeaponRuleKind::devastating_wounds, 0, Keyword::psyker))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Knight-Centura
+    custodes_gun_stock:
+        Int family_id = Weapon::custodes_gun_stock.value
+        StringLiteral label = "Gun Stock"
+        Int range = 0
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 3
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Pallas-Grav-Attack
+    custodes_twin_iliastus_accelerator_fusil:
+        Int family_id = Weapon::custodes_twin_iliastus_accelerator_fusil.value
+        StringLiteral label = "Twin Iliastus Accelerator Fusil"
+        Int range = 48
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -1
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 2), weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Pallas-Grav-Attack
+    custodes_armoured_hull_pallas:
+        Int family_id = Weapon::custodes_armoured_hull_pallas.value
+        StringLiteral label = "Armoured Hull"
+        Int range = 0
+        Stat attacks = raw_stat(3)
+        Int skill = 4
+        Int strenght = 6
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Prosecutor-Squad
+    custodes_boltgun:
+        Int family_id = Weapon::custodes_boltgun.value
+        StringLiteral label = "Boltgun"
+        Int range = 24
+        Stat attacks = raw_stat(1)
+        Int skill = 3
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 4, Keyword::psyker), weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::rapid_fire, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Prosecutor-Squad
+    custodes_gun_stock_squad:
+        Int family_id = Weapon::custodes_gun_stock_squad.value
+        StringLiteral label = "Gun Stock"
+        Int range = 0
+        Stat attacks = raw_stat(2)
+        Int skill = 3
+        Int strenght = 3
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Sagittarum-Custodians-Sodality
+    custodes_adrastus_bolt_caliver:
+        Int family_id = Weapon::custodes_adrastus_bolt_caliver.value
+        StringLiteral label = "Adrastus Bolt Caliver"
+        Int range = 36
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 7
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Sagittarum-Custodians-Sodality
+    custodes_misericordia:
+        Int family_id = Weapon::custodes_misericordia.value
+        StringLiteral label = "Misericordia"
+        Int range = 0
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Sentinel-Guard-Sodality
+    custodes_sentinel_blade_ranged:
+        Int family_id = Weapon::custodes_sentinel_blade_ranged.value
+        StringLiteral label = "Sentinel Blade"
+        Int range = 12
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::close_quarters))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Sentinel-Guard-Sodality
+    custodes_sentinel_blade_melee:
+        Int family_id = Weapon::custodes_sentinel_blade_melee.value
+        StringLiteral label = "Sentinel Blade"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain-in-Allarus-Terminator-Armour
+    custodes_castellan_axe_melee_captain:
+        Int family_id = Weapon::custodes_castellan_axe_melee_captain.value
+        StringLiteral label = "Castellan Axe"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -2
+        Stat damage = raw_stat(4)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain-in-Allarus-Terminator-Armour
+    custodes_guardian_spear_melee_captain:
+        Int family_id = Weapon::custodes_guardian_spear_melee_captain.value
+        StringLiteral label = "Guardian Spear"
+        Int range = 0
+        Stat attacks = raw_stat(8)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::cleave, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain-on-Dawneagle-Jetbike
+    custodes_hurricane_bolter:
+        Int family_id = Weapon::custodes_hurricane_bolter.value
+        StringLiteral label = "Hurricane Bolter"
+        Int range = 18
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 3), weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain-on-Dawneagle-Jetbike
+    custodes_salvo_launcher:
+        Int family_id = Weapon::custodes_salvo_launcher.value
+        StringLiteral label = "Salvo Launcher"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -2
+        Stat damage = compound_stat(1, 3, 2)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain-on-Dawneagle-Jetbike
+    custodes_interceptor_lance:
+        Int family_id = Weapon::custodes_interceptor_lance.value
+        StringLiteral label = "Interceptor Lance"
+        Int range = 0
+        Stat attacks = raw_stat(8)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::lance))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain
+    custodes_pyrithite_spear_ranged_captain:
+        Int family_id = Weapon::custodes_pyrithite_spear_ranged_captain.value
+        StringLiteral label = "Pyrithite Spear"
+        Int range = 12
+        Stat attacks = raw_stat(1)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::melta, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain
+    custodes_eternity_pattern_paragon_blade:
+        Int family_id = Weapon::custodes_eternity_pattern_paragon_blade.value
+        StringLiteral label = "Eternity-pattern Paragon Blade"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::precision))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain
+    custodes_pyrithite_spear_melee_captain:
+        Int family_id = Weapon::custodes_pyrithite_spear_melee_captain.value
+        StringLiteral label = "Pyrithite Spear"
+        Int range = 0
+        Stat attacks = raw_stat(8)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::cleave, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Telemon-Heavy-Dreadnought
+    custodes_adrathic_desolator:
+        Int family_id = Weapon::custodes_adrathic_desolator.value
+        StringLiteral label = "Adrathic Desolator"
+        Int range = 24
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -2
+        Stat damage = raw_stat(4)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Telemon-Heavy-Dreadnought
+    custodes_arachnus_storm_cannon:
+        Int family_id = Weapon::custodes_arachnus_storm_cannon.value
+        StringLiteral label = "Arachnus Storm Cannon"
+        Int range = 24
+        Stat attacks = raw_stat(12)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::devastating_wounds), weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Telemon-Heavy-Dreadnought
+    custodes_iliastus_accelerator_culverin:
+        Int family_id = Weapon::custodes_iliastus_accelerator_culverin.value
+        StringLiteral label = "Iliastus Accelerator Culverin"
+        Int range = 48
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -1
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 3))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Telemon-Heavy-Dreadnought
+    custodes_spiculus_bolt_launcher:
+        Int family_id = Weapon::custodes_spiculus_bolt_launcher.value
+        StringLiteral label = "Spiculus Bolt Launcher"
+        Int range = 36
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::blast, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Telemon-Heavy-Dreadnought
+    custodes_caestus_fist:
+        Int family_id = Weapon::custodes_caestus_fist.value
+        StringLiteral label = "Caestus Fist"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 14
+        Int penetration = -3
+        Stat damage = raw_stat(4)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Telemon-Heavy-Dreadnought
+    custodes_dual_caestus_fists:
+        Int family_id = Weapon::custodes_dual_caestus_fists.value
+        StringLiteral label = "Dual Caestus Fists"
+        Int range = 0
+        Stat attacks = raw_stat(7)
+        Int skill = 2
+        Int strenght = 14
+        Int penetration = -3
+        Stat damage = raw_stat(4)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Trajann-Valoris
+    custodes_eagles_scream:
+        Int family_id = Weapon::custodes_eagles_scream.value
+        StringLiteral label = "Eagle’s Scream"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::rapid_fire, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Trajann-Valoris
+    custodes_watchers_axe:
+        Int family_id = Weapon::custodes_watchers_axe.value
+        StringLiteral label = "Watcher’s Axe"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 12
+        Int penetration = -3
+        Stat damage = raw_stat(4)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::cleave, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Valerian
+    custodes_gnosis_ranged:
+        Int family_id = Weapon::custodes_gnosis_ranged.value
+        StringLiteral label = "Gnosis"
+        Int range = 24
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::rapid_fire, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Valerian
+    custodes_gnosis_melee:
+        Int family_id = Weapon::custodes_gnosis_melee.value
+        StringLiteral label = "Gnosis"
+        Int range = 0
+        Stat attacks = raw_stat(7)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -3
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venatari-with-Kinetic-Destroyers
+    custodes_kinetic_destroyer:
+        Int family_id = Weapon::custodes_kinetic_destroyer.value
+        StringLiteral label = "Kinetic Destroyer"
+        Int range = 18
+        Stat attacks = raw_stat(4)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::close_quarters), weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venatari-with-Kinetic-Destroyers
+    custodes_tarsus_buckler:
+        Int family_id = Weapon::custodes_tarsus_buckler.value
+        StringLiteral label = "Tarsus Buckler"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 6
+        Int penetration = -2
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venatari-with-Verutum-Lances
+    custodes_verutum_lance_ranged:
+        Int family_id = Weapon::custodes_verutum_lance_ranged.value
+        StringLiteral label = "Verutum Lance"
+        Int range = 18
+        Stat attacks = raw_stat(1)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -2
+        Stat damage = raw_stat(3)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::assault))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venatari-with-Verutum-Lances
+    custodes_verutum_lance_melee:
+        Int family_id = Weapon::custodes_verutum_lance_melee.value
+        StringLiteral label = "Verutum Lance"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 7
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::lance), weapon_rule(WeaponRuleKind::precision))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Contemptor-Dreadnought
+    custodes_combi_bolter:
+        Int family_id = Weapon::custodes_combi_bolter.value
+        StringLiteral label = "Combi-bolter"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Contemptor-Dreadnought
+    custodes_kheres_pattern_assault_cannon:
+        Int family_id = Weapon::custodes_kheres_pattern_assault_cannon.value
+        StringLiteral label = "Kheres-pattern Assault Cannon"
+        Int range = 24
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 7
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::sustained_hit, 1))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Contemptor-Dreadnought
+    custodes_multi_melta:
+        Int family_id = Weapon::custodes_multi_melta.value
+        StringLiteral label = "Multi-melta"
+        Int range = 18
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 10
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::melta, 3))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Contemptor-Dreadnought
+    custodes_contemptor_fist:
+        Int family_id = Weapon::custodes_contemptor_fist.value
+        StringLiteral label = "Contemptor Fist"
+        Int range = 0
+        Stat attacks = raw_stat(5)
+        Int skill = 2
+        Int strenght = 12
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 3)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Land-Raider
+    custodes_godhammer_lascannon:
+        Int family_id = Weapon::custodes_godhammer_lascannon.value
+        StringLiteral label = "Godhammer Lascannon"
+        Int range = 48
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 12
+        Int penetration = -3
+        Stat damage = compound_stat(1, 3, 3)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Land-Raider
+    custodes_storm_bolter_land_raider:
+        Int family_id = Weapon::custodes_storm_bolter_land_raider.value
+        StringLiteral label = "Storm Bolter"
+        Int range = 24
+        Stat attacks = raw_stat(2)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 2))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Land-Raider
+    custodes_twin_heavy_bolter:
+        Int family_id = Weapon::custodes_twin_heavy_bolter.value
+        StringLiteral label = "Twin Heavy Bolter"
+        Int range = 36
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -1
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::rapid_fire, 2), weapon_rule(WeaponRuleKind::sustained_hit, 1), weapon_rule(WeaponRuleKind::twin_linked))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Land-Raider
+    custodes_armoured_tracks_land_raider:
+        Int family_id = Weapon::custodes_armoured_tracks_land_raider.value
+        StringLiteral label = "Armoured Tracks"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 4
+        Int strenght = 8
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules()
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Vertus-Praetors
+    custodes_interceptor_lance_praetor:
+        Int family_id = Weapon::custodes_interceptor_lance_praetor.value
+        StringLiteral label = "Interceptor Lance"
+        Int range = 0
+        Stat attacks = raw_stat(6)
+        Int skill = 2
+        Int strenght = 8
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::lance))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Vigilator-Squad
+    custodes_executioner_greatblade_vigilator:
+        Int family_id = Weapon::custodes_executioner_greatblade_vigilator.value
+        StringLiteral label = "Executioner Greatblade"
+        Int range = 0
+        Stat attacks = raw_stat(3)
+        Int skill = 3
+        Int strenght = 5
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 5, Keyword::psyker), conditional_weapon_rule(WeaponRuleKind::devastating_wounds, 0, Keyword::psyker))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Witchseeker-Squad
+    custodes_flamer:
+        Int family_id = Weapon::custodes_flamer.value
+        StringLiteral label = "Flamer"
+        Int range = 12
+        Stat attacks = raw_stat(3)
+        Int skill = 0
+        Int strenght = 4
+        Int penetration = -1
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 4, Keyword::psyker), weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::blast, 1), weapon_rule(WeaponRuleKind::torrent))
+
     # Magnitude lookup retains the first declared parameter, distinct from
     # Non-attacking roster equipment uses the same finite catalog. These
     # entries install datasheet permissions, never an attack (Orks cards).
@@ -3650,6 +4646,8 @@ fun parse_string(Stat result, String buffer, Int index) -> Bool:
 # Presentation only: resolve a family's fixed label from its actual catalog
 # representative; names are never stored as gameplay selectors (core p16).
 fun weapon_family_label(Weapon profile) -> StringLiteral:
+    if profile.family_id() == Weapon::custodes_vaultswords_behemor.value:
+        return "Vaultswords"
     if profile.family_id() == Weapon::stompa_supa_gatler_point_blank.value:
         return "Supa-gatler"
     if profile.family_id() == Weapon::stompa_deffkannon_and_supa_rokkits.value:

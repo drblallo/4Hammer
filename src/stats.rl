@@ -119,6 +119,52 @@ enum AbilityKind:
     full_throttle
     da_jump
     weirdboy_warpath
+    martial_katah
+    aegis_of_the_emperor
+    daughters_of_the_abyss
+    vexilla
+    tactical_perception
+    tenacious_spirit
+    slayer_of_tyrants
+    assault_vehicle
+    dread_foe
+    reap_a_terrible_tally
+    swift_onslaught
+    sword_of_the_throne
+    advanced_firepower
+    destructor_optics
+    unyielding_ancient
+    repulsor_suspensors
+    stand_vigil
+    no_foe_shall_stand
+    impenetrable_defence
+    living_fortress
+    death_blow
+    seekers_instincts
+    corner_the_quarry
+    mobile_hunter
+    purity_of_execution
+    disintegration_beams
+    saturation_volleys
+    sentinel_vigil
+    aquila_commander
+    master_of_katahs
+    teleport_shunter
+    sweeping_advance
+    vengeful_surge
+    guardian_eternal
+    captain_general
+    moment_shackle
+    hero_of_lions_gate
+    take_wing
+    cascade_mine
+    strike_from_the_skies
+    swift_ruin
+    ancient_revival
+    assault_ramp
+    quicksilver_execution
+    deft_parry
+    sanctified_flames
 
     fun equal(AbilityKind other) -> Bool:
         return self.value == other.value
@@ -136,6 +182,7 @@ enum Faction:
     zarkan_daemonkin
     morgrim_butchas
     vengeful_brethren
+    adeptus_custodes
 
     fun equal(Faction other) -> Bool:
         return self.value == other.value
@@ -228,6 +275,14 @@ enum Keyword:
     runtherd
 
     frame
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+    adeptus_custodes
+    anathema_psykana
+    trusted_sentinel
+    shield_captain
+    dreadnought
+    caladius
+    grav_assault
 
     fun equal(Keyword other) -> Bool:
         return self.value == other.value
@@ -1189,6 +1244,414 @@ enum Profile:
         Int feel_no_pain = 10
         Float base_size = 50.0
 
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aleya
+    custodes_aleya:
+        Int movement = 7
+        Int thoughness = 3
+        Int save = 3
+        Int wounds = 4
+        Int leadership = 6
+        Int control = 1
+        Int invuln_save = 5
+        Int feel_no_pain = 5
+        Float base_size = 32.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Allarus-Custodians
+    custodes_allarus_custodians:
+        Int movement = 7
+        Int thoughness = 8
+        Int save = 2
+        Int wounds = 6
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Anathema-Psykana-Rhino
+    custodes_anathema_psykana_rhino:
+        Int movement = 12
+        Int thoughness = 9
+        Int save = 3
+        Int wounds = 10
+        Int leadership = 6
+        Int control = 2
+        Int invuln_save = 10
+        Int feel_no_pain = 10
+        Float base_size = 0.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aquilon-Terminators-with-Solarite-Power-Gauntlets
+    custodes_aquilon_terminators_with_solarite_power_gauntlets:
+        Int movement = 7
+        Int thoughness = 8
+        Int save = 2
+        Int wounds = 6
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 50.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Aquilon-Terminators-with-Solarite-Power-Talons
+    custodes_aquilon_terminators_with_solarite_power_talons:
+        Int movement = 7
+        Int thoughness = 8
+        Int save = 2
+        Int wounds = 6
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 50.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Blade-Champion
+    custodes_blade_champion:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 7
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Caladius-Annihilator-Grav-Tank
+    custodes_caladius_annihilator_grav_tank:
+        Int movement = 10
+        Int thoughness = 11
+        Int save = 2
+        Int wounds = 14
+        Int leadership = 5
+        Int control = 4
+        Int invuln_save = 5
+        Int feel_no_pain = 10
+        Float base_size = 150.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Caladius-Grav-Tank
+    custodes_caladius_grav_tank:
+        Int movement = 10
+        Int thoughness = 11
+        Int save = 2
+        Int wounds = 14
+        Int leadership = 5
+        Int control = 4
+        Int invuln_save = 5
+        Int feel_no_pain = 10
+        Float base_size = 150.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Contemptor-Achillus-Dreadnought
+    custodes_contemptor_achillus_dreadnought:
+        Int movement = 9
+        Int thoughness = 10
+        Int save = 2
+        Int wounds = 12
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 5
+        Int feel_no_pain = 10
+        Float base_size = 60.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Contemptor-Galatus-Dreadnought
+    custodes_contemptor_galatus_dreadnought:
+        Int movement = 9
+        Int thoughness = 10
+        Int save = 2
+        Int wounds = 12
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 60.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Coronus-Grav-Carrier
+    custodes_coronus_grav_carrier:
+        Int movement = 12
+        Int thoughness = 12
+        Int save = 2
+        Int wounds = 16
+        Int leadership = 5
+        Int control = 5
+        Int invuln_save = 5
+        Int feel_no_pain = 10
+        Float base_size = 150.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Guard-Sodality-with-Adrasite-Spears
+    custodes_custodian_guard_sodality_with_adrasite_spears:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 5
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Guard-Sodality-with-Pyrithite-Spears
+    custodes_custodian_guard_sodality_with_pyrithite_spears:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 5
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Guard-Sodality
+    custodes_custodian_guard_sodality:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 5
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Custodian-Wardens
+    custodes_custodian_wardens:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 6
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Gyrfalcon-Jetbike-Sodality
+    custodes_gyrfalcon_jetbike_sodality:
+        Int movement = 12
+        Int thoughness = 8
+        Int save = 2
+        Int wounds = 9
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 75.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Knight-Centura
+    custodes_knight_centura:
+        Int movement = 7
+        Int thoughness = 3
+        Int save = 3
+        Int wounds = 4
+        Int leadership = 6
+        Int control = 1
+        Int invuln_save = 5
+        Int feel_no_pain = 10
+        Float base_size = 32.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Pallas-Grav-Attack
+    custodes_pallas_grav_attack:
+        Int movement = 12
+        Int thoughness = 9
+        Int save = 2
+        Int wounds = 10
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 5
+        Int feel_no_pain = 10
+        Float base_size = 105.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Prosecutor-Squad
+    custodes_prosecutor_squad:
+        Int movement = 7
+        Int thoughness = 3
+        Int save = 3
+        Int wounds = 1
+        Int leadership = 6
+        Int control = 2
+        Int invuln_save = 10
+        Int feel_no_pain = 10
+        Float base_size = 32.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Sagittarum-Custodians-Sodality
+    custodes_sagittarum_custodians_sodality:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 5
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Sentinel-Guard-Sodality
+    custodes_sentinel_guard_sodality:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 5
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain-in-Allarus-Terminator-Armour
+    custodes_shield_captain_in_allarus_terminator_armour:
+        Int movement = 7
+        Int thoughness = 8
+        Int save = 2
+        Int wounds = 9
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain-on-Dawneagle-Jetbike
+    custodes_shield_captain_on_dawneagle_jetbike:
+        Int movement = 12
+        Int thoughness = 8
+        Int save = 2
+        Int wounds = 10
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 75.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Shield-Captain
+    custodes_shield_captain:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 8
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Telemon-Heavy-Dreadnought
+    custodes_telemon_heavy_dreadnought:
+        Int movement = 10
+        Int thoughness = 11
+        Int save = 2
+        Int wounds = 14
+        Int leadership = 5
+        Int control = 4
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 100.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Trajann-Valoris
+    custodes_trajann_valoris:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 10
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 5
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Valerian
+    custodes_valerian:
+        Int movement = 8
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 8
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 6
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venatari-with-Kinetic-Destroyers
+    custodes_venatari_with_kinetic_destroyers:
+        Int movement = 12
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 5
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venatari-with-Verutum-Lances
+    custodes_venatari_with_verutum_lances:
+        Int movement = 12
+        Int thoughness = 7
+        Int save = 2
+        Int wounds = 5
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 40.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Contemptor-Dreadnought
+    custodes_venerable_contemptor_dreadnought:
+        Int movement = 9
+        Int thoughness = 10
+        Int save = 2
+        Int wounds = 12
+        Int leadership = 5
+        Int control = 3
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 60.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Venerable-Land-Raider
+    custodes_venerable_land_raider:
+        Int movement = 10
+        Int thoughness = 12
+        Int save = 2
+        Int wounds = 16
+        Int leadership = 7
+        Int control = 1
+        Int invuln_save = 10
+        Int feel_no_pain = 10
+        Float base_size = 0.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Vertus-Praetors
+    custodes_vertus_praetors:
+        Int movement = 12
+        Int thoughness = 8
+        Int save = 2
+        Int wounds = 7
+        Int leadership = 5
+        Int control = 2
+        Int invuln_save = 4
+        Int feel_no_pain = 10
+        Float base_size = 75.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Vigilator-Squad
+    custodes_vigilator_squad:
+        Int movement = 7
+        Int thoughness = 3
+        Int save = 3
+        Int wounds = 1
+        Int leadership = 6
+        Int control = 1
+        Int invuln_save = 10
+        Int feel_no_pain = 10
+        Float base_size = 32.0
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/Witchseeker-Squad
+    custodes_witchseeker_squad:
+        Int movement = 7
+        Int thoughness = 3
+        Int save = 3
+        Int wounds = 1
+        Int leadership = 6
+        Int control = 1
+        Int invuln_save = 10
+        Int feel_no_pain = 10
+        Float base_size = 32.0
+
     fun equal(Profile other) -> Bool:
         return self.value == other.value
 
@@ -1237,6 +1700,20 @@ fun profile_base_width(Profile profile) -> Float:
         return 92.0
     if profile == Profile::orks_wazdakka_gutsmek:
         return 92.0
+    if profile == Profile::custodes_caladius_annihilator_grav_tank:
+        return 95.0
+    if profile == Profile::custodes_caladius_grav_tank:
+        return 95.0
+    if profile == Profile::custodes_coronus_grav_carrier:
+        return 95.0
+    if profile == Profile::custodes_gyrfalcon_jetbike_sodality:
+        return 42.0
+    if profile == Profile::custodes_pallas_grav_attack:
+        return 70.0
+    if profile == Profile::custodes_shield_captain_on_dawneagle_jetbike:
+        return 42.0
+    if profile == Profile::custodes_vertus_praetors:
+        return 42.0
     return profile.base_size()
 
 enum Stratagem:
@@ -1413,4 +1890,4 @@ enum Stratagem:
 # Original shape metadata survives the user-authorized long-axis circle proxy.
 # Sources: Orks/Squighog-Boyz75x42 and90x52mm; exact ovals are deferred.
 fun profile_has_oval_base(Profile profile) -> Bool:
-    return profile == Profile::orks_squighog_boy or profile == Profile::orks_nob_on_smasha_squig or profile == Profile::orks_warbiker or profile == Profile::orks_biker_nob or profile == Profile::orks_blitza_bommer or profile == Profile::orks_burna_bommer or profile == Profile::orks_dakkajet or profile == Profile::orks_deffkilla_wartrike or profile == Profile::orks_deffkoptas or profile == Profile::orks_gorkanaut or profile == Profile::orks_hunta_rig or profile == Profile::orks_kill_rig or profile == Profile::orks_morkanaut or profile == Profile::orks_rukkatrukk_squigbuggies or profile == Profile::orks_warbuggies or profile == Profile::orks_wartrakks or profile == Profile::orks_wazbom_blastajet or profile == Profile::orks_wazdakka_gutsmek
+    return profile == Profile::orks_squighog_boy or profile == Profile::orks_nob_on_smasha_squig or profile == Profile::orks_warbiker or profile == Profile::orks_biker_nob or profile == Profile::orks_blitza_bommer or profile == Profile::orks_burna_bommer or profile == Profile::orks_dakkajet or profile == Profile::orks_deffkilla_wartrike or profile == Profile::orks_deffkoptas or profile == Profile::orks_gorkanaut or profile == Profile::orks_hunta_rig or profile == Profile::orks_kill_rig or profile == Profile::orks_morkanaut or profile == Profile::orks_rukkatrukk_squigbuggies or profile == Profile::orks_warbuggies or profile == Profile::orks_wartrakks or profile == Profile::orks_wazbom_blastajet or profile == Profile::orks_wazdakka_gutsmek or profile == Profile::custodes_caladius_annihilator_grav_tank or profile == Profile::custodes_caladius_grav_tank or profile == Profile::custodes_coronus_grav_carrier or profile == Profile::custodes_gyrfalcon_jetbike_sodality or profile == Profile::custodes_pallas_grav_attack or profile == Profile::custodes_shield_captain_on_dawneagle_jetbike or profile == Profile::custodes_vertus_praetors

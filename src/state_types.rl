@@ -4,9 +4,9 @@ import bounded_arg
 
 # These are storage schemas, not edition or mission identifiers. Finite action
 # domains remain separate from bounded storage and persistent identities.
-const STATE_SCHEMA_VERSION = 48
-const ACTION_SCHEMA_VERSION = 28
-const OBSERVATION_SCHEMA_VERSION = 48
+const STATE_SCHEMA_VERSION = 49
+const ACTION_SCHEMA_VERSION = 29
+const OBSERVATION_SCHEMA_VERSION = 49
 
 # Compatibility metadata for save/replay/ML callers; no tabletop rule defines this version.
 fun get_state_schema_version() -> Int:
@@ -38,7 +38,7 @@ const MAX_ATTACK_MODIFIER_INDEX = 74
 const MAX_WEAPONS = 13
 
 # One linear Weapon catalog ID; None/zero means no selector.
-const MAX_WEAPON_CODE = 285
+const MAX_WEAPON_CODE = 368
 using WeaponCode = LinearlyDistributedInt<0, MAX_WEAPON_CODE>
 
 # RLC const declarations require literals; keep this at MAX_WEAPONS+1.
@@ -143,7 +143,7 @@ fun<T, Int capacity> size_as_observation_tensor(CheckedVector<T, capacity> obj) 
 # Nonnegative bounds keep generated Python/Godot names valid in RLC 0.4.14.
 const MAX_ENTITY_IDENTITIES = 16384
 const MAX_IDENTITY_SEQUENCE = 16385
-const NEXT_STATE_SCHEMA_VERSION = 49
+const NEXT_STATE_SCHEMA_VERSION = 50
 const MAX_PHASE_SERIAL = 64
 const MAX_TURN_SERIAL = 16
 const MAX_PHASE_STAMP = 65
@@ -302,7 +302,7 @@ enum AttachmentRole:
     support
 
 # Big Mek has six native permissions plus at most one enhancement permission.
-const MAX_BODYGUARD_TYPES = 7
+const MAX_BODYGUARD_TYPES = 9
 using BodyguardPermissions = CheckedVector<DatasheetCode, MAX_BODYGUARD_TYPES>
 
 # Component identity/starting strength/source data persists after its models
@@ -433,6 +433,7 @@ enum DisembarkMode:
     combat
     emergency
     assault
+    shock
 
     fun equal(DisembarkMode other) -> Bool:
         return self.value == other.value

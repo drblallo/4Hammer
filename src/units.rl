@@ -355,6 +355,9 @@ cls Unit:
     Bool has_charged
     Bool can_shoot
     Bool can_charge
+    # Martial Ka'tah: the unit can use one more ka'tah until its army readies
+    # again. https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/#Martial-Ka-tah
+    Bool katah_readied
     StartingStrength starting_strenght
     EntityIdentity identity
     Hidden<Vector<Model>> destroyed_models
@@ -1650,6 +1653,22 @@ fun unit_matches_datasheet(Unit unit, OrksDatasheet tag) -> Bool:
 fun set_model_datasheet(Model model, OrksDatasheet tag):
     assert(tag.value >= 0 and tag.value < MAX_DATASHEETCODE, "invalid datasheet identity")
     model.datasheet = tag.value
+
+# The Custodes keep their own list of datasheets, whose codes follow those of
+# the Orks. https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+fun model_matches_datasheet(Model model, CustodesDatasheet tag) -> Bool:
+    return tag.value > 0 and model.datasheet.value == tag.code()
+
+# As for the other army, one model of the datasheet is enough (core 19.02).
+fun unit_matches_datasheet(Unit unit, CustodesDatasheet tag) -> Bool:
+    let matches = false
+    for i in range(unit.models.size()):
+        matches = matches or model_matches_datasheet(unit[i], tag)
+    return matches
+
+# Names the datasheet of a model that a factory makes.
+fun set_model_datasheet(Model model, CustodesDatasheet tag):
+    model.datasheet = tag.code()
 
 # A datasheet-scoped grant affects only its matching constituents, including
 # mixed attachments (core pp66-67; individual source eligibility remains separate).
