@@ -192,7 +192,7 @@ fun<A> bank_of(Game game, A order) -> Bank:
         return Bank::reserves
     if order is GameChooseOrksOptionUnit or order is GameChooseWarlordUnit or order is GameRemoveOrksMusterUnit or order is GameAttachUnit:
         return Bank::reserves
-    if order is GameRemoveCustodesUnit or order is GameChooseSwiftUnit:
+    if order is GameRemoveCustodesUnit or order is GameChooseSwiftUnit or order is GameChooseEnhancedUnit:
         return Bank::reserves
     if order is GameSelectDisembarkingUnit or order is GameChooseEmergencyPassenger or order is GameSelectFiringDeckPassenger or order is GameChoosePilinOutPassenger:
         return Bank::embarked
@@ -232,7 +232,7 @@ fun<A> needs_name(A order) -> Bool:
         return true
     if order is GameChooseOrksPackageSource or order is GameChooseOrksAttackReactionUnit or order is GameChooseOrksMoveReactionUnit:
         return true
-    if order is GameChooseMobMentalitySource or order is GameChooseSupremeKunninUnit or order is GameRemoveOrksMusterUnit or order is GameRemoveCustodesUnit:
+    if order is GameChooseMobMentalitySource or order is GameChooseSupremeKunninUnit or order is GameRemoveOrksMusterUnit or order is GameRemoveCustodesUnit or order is GameFactionCounteroffensive or order is GameProsecuteUnit:
         return true
     if order is GameAttachUnit or order is GameSelectNeuralDisruptionTarget:
         return true
@@ -322,6 +322,8 @@ fun<A> choice_text(Game game, A order, Bool value) -> String:
         return yes_no(value, wargear, "Without it"s)
     if order is GameUseSalvus:
         return yes_no(value, "Ka'tah Salvus: ignore what makes the shots worse"s, "No ka'tah"s)
+    if order is GameUseEaglesEye:
+        return yes_no(value, "Eagle's Eye: 3+ invulnerable save (once per battle)"s, "Keep the Eagle's Eye"s)
     if order is GameUseRendax:
         return yes_no(value, "Ka'tah Rendax: lethal hits on monsters and vehicles"s, "No ka'tah"s)
     if order is GameUseCalistus:
@@ -363,7 +365,100 @@ fun custodes_rule_text(CustodesTimingRule rule) -> String:
         return "Take Wing: go into reserve"s
     if rule == CustodesTimingRule::ancient_revival:
         return "Unyielding Ancient: roll to stand up again"s
+    if rule == CustodesTimingRule::dreadful_foe:
+        return "Dreadful Foe: characters wound one enemy better"s
+    if rule == CustodesTimingRule::gilded_wings:
+        return "Gilded Wings: go into strategic reserves"s
+    if rule == CustodesTimingRule::pareldors_caducatrix:
+        return "Pareldor's Caducatrix: heal D3+3 wounds"s
+    if rule == CustodesTimingRule::inspirational_exemplar:
+        return "Inspirational Exemplar: steady a shocked unit"s
+    if rule == CustodesTimingRule::sally_forth:
+        return "Sally Forth: let a unit that advanced charge"s
+    if rule == CustodesTimingRule::superior_creation:
+        return "Superior Creation: roll to stand up again"s
+    if rule == CustodesTimingRule::huntress_eye:
+        return "Huntress' Eye: shock an enemy within 12 inches"s
+    if rule == CustodesTimingRule::leonine_ferocity:
+        return "Leonine Ferocity: free Rapid Ingress"s
+    if rule == CustodesTimingRule::celeritous_sentries:
+        return "Celeritous Sentries: cheaper Heroic Intervention"s
+    if rule == CustodesTimingRule::shield_of_honour:
+        return "Shield of Honour: enemies must fight this unit (1 CP)"s
+    if rule == CustodesTimingRule::superhuman_focus:
+        return "Superhuman Focus: ready a ka'tah again (1 CP)"s
+    if rule == CustodesTimingRule::impenetrable_bastion:
+        return "Impenetrable Bastion: secure an objective (1 CP)"s
+    if rule == CustodesTimingRule::gravimetric_grenade:
+        return "Gravimetric Grenade: -1 to the charge of an enemy (1 CP)"s
+    if rule == CustodesTimingRule::selfless_service:
+        return "Selfless Service: charge an enemy within 6 inches (1 CP)"s
+    if rule == CustodesTimingRule::unleash_the_lions:
+        return "Unleash the Lions: split into single models (1 CP)"s
+    if rule == CustodesTimingRule::honoured_interred:
+        return "Honoured Interred: re-roll 1s to hit within 6 inches (1 CP)"s
+    if rule == CustodesTimingRule::gilded_champion:
+        return "Gilded Champion: get a used ability back (1 CP)"s
     return "Swift Ruin: free Rapid Ingress"s
+
+# what each stratagem of the Custodes that has its button does
+fun custodes_card_text(Stratagem card) -> String:
+    let effect = ""s
+    if card == Stratagem::custodes_in_auramite_clad:
+        effect = "-1 AP of this attacker"s
+    if card == Stratagem::custodes_prime_target:
+        effect = "re-roll one hit, wound and damage"s
+    if card == Stratagem::custodes_unlimited_endurance:
+        effect = "shoot and charge after the advance"s
+    if card == Stratagem::custodes_swift_as_the_eagle:
+        effect = "move D3+3 inches"s
+    if card == Stratagem::custodes_manoeuvre_and_fire:
+        effect = "shoot and charge after falling back"s
+    if card == Stratagem::custodes_tip_of_the_talon:
+        effect = "+1 strength within 9 inches"s
+    if card == Stratagem::custodes_rapid_reactions:
+        effect = "shoot the unit that fell back"s
+    if card == Stratagem::custodes_lightning_wrath:
+        effect = "pile in up to D3+3 inches"s
+    if card == Stratagem::custodes_golden_light:
+        effect = "-1 to be hit, no snap shooting"s
+    if card == Stratagem::custodes_preternatural_rapidity:
+        effect = "charge after the advance"s
+    if card == Stratagem::custodes_bearers_of_his_light:
+        effect = "ignore hit and wound modifiers"s
+    if card == Stratagem::custodes_slayers_of_nightmares:
+        effect = "+1 to wound the tougher"s
+    if card == Stratagem::custodes_grim_responsibility:
+        effect = "lethal hits on characters and monsters"s
+    if card == Stratagem::custodes_no_escape:
+        effect = "charge the unit that fell back"s
+    if card == Stratagem::custodes_inexorable:
+        effect = "ignore modifiers to moves and charges"s
+    if card == Stratagem::custodes_at_spears_length:
+        effect = "shoot after falling back"s
+    if card == Stratagem::custodes_emperors_domain:
+        effect = "consolidate to an objective"s
+    if card == Stratagem::custodes_avenge_the_fallen:
+        effect = "2 more attacks in melee"s
+    if card == Stratagem::custodes_duty_unto_death:
+        effect = "the fallen fight on 3+"s
+    if card == Stratagem::custodes_vigil_unending:
+        effect = "-1 damage of this attacker"s
+    if card == Stratagem::custodes_fury_of_the_emperor:
+        effect = "+2 to the charge"s
+    if card == Stratagem::custodes_unceasing_onslaught:
+        effect = "shoot and charge after the advance"s
+    if card == Stratagem::custodes_unstoppable_momentum:
+        effect = "become mobile"s
+    if card == Stratagem::custodes_advanced_stabilisers:
+        effect = "shoot after the advance"s
+    if card == Stratagem::custodes_inevitable_annihilation:
+        effect = "ignore hit modifiers"s
+    if card == Stratagem::custodes_anathema_blademastery:
+        effect = "sustained or lethal hits"s
+    if card == Stratagem::custodes_purgation_sweep:
+        effect = "more attacks for the flamers"s
+    return card_text(card) + ": "s + effect
 
 fun<A> enum_order_text(Game game, A order) -> String:
     ref board = game.board
@@ -375,6 +470,10 @@ fun<A> enum_order_text(Game game, A order) -> String:
         return "Detachment: "s + readable(to_string(order.custodes_detachment))
     if order is GameChooseCustodesEnhancement:
         return yes_no(order.enhancement.is_upgrade(), "Upgrade: "s, "Enhancement: "s) + readable(to_string(order.enhancement))
+    if order is GameUseCustodesCard:
+        return custodes_card_text(order.custodes_card)
+    if order is GameAnswerWithCard:
+        return custodes_card_text(order.custodes_card)
     if order is GameUseCustodesRule:
         return custodes_rule_text(order.custodes_rule)
     if order is GameChooseCustodesUnit:
@@ -449,6 +548,10 @@ fun<A> number_text(Game game, A order) -> String:
         return "Mark the "s + objective_text(order.phero_objective.value) + " (1 CP)"s
     if order is GameChooseOrksSecuredObjective:
         return "Secure the "s + objective_text(order.objective.value)
+    if order is GameSecureBastion:
+        return "Secure the "s + objective_text(order.objective.value)
+    if order is GameVictoryBeforeDeath:
+        return "Victory Before Death: secure the "s + objective_text(order.objective.value) + " (1 CP)"s
     if order is GameChooseMeleeObjective:
         return "Consolidate to the "s + objective_text(order.objective_id.value)
     for field of order:
@@ -475,6 +578,20 @@ fun<A> plain_text(Game game, A order) -> String:
         return "Adeptus Custodes, with your own units"s
     if order is GameFinishCustodesRoster:
         return "Finish the army"s
+    if order is GameFinishCustodesDetachments:
+        return "No more detachments"s
+    if order is GameFinishCustodesEnhancements:
+        return "No more enhancements"s
+    if order is GameCancelCustodesEnhancement:
+        return "Choose another enhancement"s
+    if order is GameFinishCustodesCards:
+        return "Go on"s
+    if order is GameFinishCastellansMark:
+        return "Move no other unit"s
+    if order is GameCastellansStrategicReserves:
+        return "Leave it in strategic reserves"s
+    if order is GameDeclineRendaxWounds or order is GameDeclinePsychaffVolley or order is GameDeclineVictoryBeforeDeath:
+        return "Not now"s
     if order is GameDeclineShunterIngress or order is GameDeclineSwiftIngress:
         return "Keep the unit in reserve"s
     if order is GameDeclineSaturationVolleys:

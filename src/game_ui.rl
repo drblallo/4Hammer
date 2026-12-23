@@ -214,6 +214,16 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         say(out, "Equip the unit"s, "Choose how many models it has."s)
     else if arms_custodes(game):
         say(out, "Equip the unit"s, "Choose the weapon of each model, one after the other."s)
+    else if can game.finish_custodes_cards():
+        say(out, "Stratagems"s, "Use one on the unit, or go on."s)
+    else if can game.use_eagles_eye(true):
+        say(out, "You are attacked"s, "Use the enhancement of the character?"s)
+    else if can game.finish_castellans_mark():
+        say(out, "Deploy again"s, "Click up to three units to place them elsewhere."s)
+    else if can game.castellans_strategic_reserves():
+        say(out, "Deploy again"s, "Click a marked place, or leave the unit in reserve."s)
+    else if can game.decline_victory_before_death():
+        say(out, "The unit is destroyed"s, "Secure an objective it held?"s)
     else if can game.finish_custodes_reactions():
         say(out, "React to the shots"s, "Click a unit that was hurt to move it."s)
     else if can game.decline_shunter_ingress() or can game.decline_swift_ingress():
@@ -695,6 +705,7 @@ using Table = Layers<
     on_square(GameShadowsIngressAt),
     on_square(GameSwiftIngressAt),
     on_square(GameShunterIngressAt),
+    on_square(GamePlaceCastellansUnit),
     on_square(GamePlaceAt),
     on_square(GamePlaceReturnedModel),
     on_square(GameMoveTo),
