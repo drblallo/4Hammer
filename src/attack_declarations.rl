@@ -273,9 +273,11 @@ fun snapshot_weapon_target(Board board, UnitID source, DeclaredWeapon weapon, Un
 fun may_finish_all_weapon_selection(Board board, UnitID source, Int model, Bool melee, Bool[MAX_WEAPONS] selected, Bool main_selected) -> Bool:
     if !may_finish_weapon_selection(board, source, model, melee, main_selected):
         return false
+    # Only one profile of a weapon can be selected (appendix 04.01.03), so the
+    # other one of a Killa Jet is not asked for.
     if melee:
         for i in range(board[source][model].weapons.size()):
-            if board[source][model].weapons[i].profile.range() == 0 and model_weapon_has_rule(board[source][model], i, WeaponRuleKind::extra_attacks) and !selected[i]:
+            if model_weapon_has_rule(board[source][model], i, WeaponRuleKind::extra_attacks) and weapon_selection_valid(board, source, model, i, melee, selected, main_selected):
                 return false
     return true
 

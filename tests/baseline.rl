@@ -8921,6 +8921,17 @@ fun test_orks17f_war_cry_reserves_and_passengers() -> Bool:
     board.close_timing_window()
     return unit_is_riled_up(board[0]) and unit_is_riled_up(board.reserve_units[0]) and unit_is_riled_up(board.embarked_units[0]) and !unit_is_riled_up(board[1]) and board.source_effects.size() == 3
 
+# The two profiles of a Killa Jet are both Extra Attacks, and only one of them
+# is selected. https://wahapedia.ru/wh40k11ed/factions/orks/Deffkilla-Wartrike
+fun test_orks_killa_jet_needs_one_profile() -> Bool:
+    let board = orks17p1_fixture(make_orks_deffkilla_wartrike())
+    let selected : Bool[MAX_WEAPONS]
+    selected[2] = true
+    let without_jet = may_finish_all_weapon_selection(board, unit_id(0), 0, true, selected, true)
+    selected[4] = true
+    let burna = weapon_selection_valid(board, unit_id(0), 0, 3, true, selected, true)
+    return !without_jet and !burna and may_finish_all_weapon_selection(board, unit_id(0), 0, true, selected, true)
+
 # A Warboss whose bodyguards are all dead: the attached unit keeps the identity
 # of the dead Boyz (19.03), but its rules come from the living Warboss.
 fun orks_warboss_left_alone() -> Board:
