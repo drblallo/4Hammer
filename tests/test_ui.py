@@ -2,10 +2,11 @@
 display, and checks that every legal decision has a click.
 
     python tests/test_ui.py [--games N] [--seed N] [--rlc PATH] [--stdlib DIR]
+                            [--program WRAPPER --ui MODULE]
 
 Each click lands on the middle of a widget, as that of a mouse, and must
-make the action it promises. The first times that each kind of decision
-comes up, all the legal actions must be reachable, with some selection.
+change the game. The first times that each kind of decision comes up, each
+legal action must lead to the same game as some click.
 """
 import argparse
 import os
@@ -17,17 +18,26 @@ from collections import Counter
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 
 import pygame
-from rlc import compile, generate_module, stdlib_file
+from rlc import Program, compile, generate_module, load_generated_module, stdlib_file
 from rlc.pygame_ui.base import (
-    Context, Filled, Players, as_text, dispatch, draw, hit, prepare, selection, theme_of, window_size,
+    Context, Filled, Players, as_text, dispatch, draw, hit, items, prepare, theme_of, window_size,
 )
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 # how many times each kind of decision is checked for unreachable actions
 CHECKS = 3
-# the orders that end a phase or refuse an occasion, which are clicked less
+CUSTOM = "Orks, with your own units"
+# the buttons that end a phase or refuse an occasion, which are clicked less
 # often so that more of the game is played
-ENDS = "Game(Done|End|Skip|No|Nothing)"
+ENDS = "(Done|End|Finish|Skip|No|Nothing|Pass|Cancel|Restart|Go on|Keep)\\b"
+# Decisions without a click. Units turn by eighths, and target selection has a
+# second entry kept for the scripts written before weapons were split.
+HIDDEN = "select_target "
+
+
+def turns_by_eighths(action):
+    degrees = re.search(r"(?:facing|rotation|orientation)\w*: \{?(?:value: )?(-?\d+)", action)
+    return degrees is None or int(degrees.group(1)) % 45 == 0
 
 
 class Table:
@@ -62,51 +72,59 @@ class Table:
                 if effect is not None:
                     yield node, button, effect
 
-    def actions(self):
-        return {self.name(effect) for _, _, effect in self.effects() if not callable(effect)}
+    def after(self, change):
+        """The game after change, which is undone."""
+        before, version = self.state.state, self.state.version
+        self.state.state = before.clone()
+        change()
+        after = self.state.as_byte_vector()
+        self.state.state, self.state.version = before, version
+        return after
 
     def unreachable(self):
-        """The legal actions that no click makes, whatever is selected."""
-        missing = {self.name(action) for action in self.state.legal_actions} - self.actions()
-        chosen = selection(self.state)
-        before = dict(chosen)
-        selects = [effect for _, _, effect in self.effects() if callable(effect)]
-        for select in selects if missing else []:
-            chosen.clear()
-            select()
-            self.frame()
-            missing -= self.actions()
-            if not missing:
-                break
-        chosen.clear()
-        chosen.update(before)
-        self.frame()
-        return sorted(missing)
+        """The legal actions that no click makes."""
+        effects = [effect for _, _, effect in self.effects()]
+        named = {self.name(effect) for effect in effects if not callable(effect)}
+        missing = [action for action in self.state.legal_actions if self.name(action) not in named]
+        reached = {self.after(effect) for effect in effects if callable(effect)} if missing else set()
+        missing = [self.name(action) for action in missing
+                   if self.after(lambda: self.state.step(action)) not in reached]
+        return [name for name in missing if not name.startswith(HIDDEN) and turns_by_eighths(name)]
 
-    def click(self, rng):
+    def label(self, node, effect):
+        """What is clicked: the kind of a square, or the text of a button."""
+        if not callable(effect):
+            return type(effect).__name__
+        if self.is_button(node):
+            return self.orders()[node.indices[0]]
+        return type(node).__name__
+
+    def is_button(self, node):
+        """Whether it is of an order that has no place on the table."""
+        return len(node.indices) == 1 and "Reserve" not in type(node).__name__
+
+    def orders(self):
+        # kept, since the elements are inside of it
+        buttons = self.state.module.choices(self.state.state)
+        return [as_text(order.text) for order in items(buttons.list)]
+
+    def click(self, rng, wanted=None):
         """Clicks a widget that is not covered by another one, and returns
-        whether that made an action."""
-        choices = [(node, button, effect) for node, button, effect in self.effects()
+        what it was. The one labeled wanted is preferred."""
+        choices = [(node, button, effect, self.label(node, effect)) for node, button, effect in self.effects()
                    if hit(self.ctx, node.rect.center, button, self.state)[0] is node]
-        assert choices, "nothing can be clicked"
-        actions = [choice for choice in choices if not callable(choice[2])]
-        selects = [choice for choice in choices if callable(choice[2])]
-        if actions and (not selects or rng.random() < 0.7):
-            # a kind of action first, so that those with many squares do not
-            # hide the others
-            kinds = sorted({type(effect).__name__ for _, _, effect in actions})
-            kind = rng.choices(kinds, [0.1 if re.match(ENDS, name) else 1 for name in kinds])[0]
-            node, button, effect = rng.choice([c for c in actions if type(c[2]).__name__ == kind])
-        else:
-            node, button, effect = rng.choice(selects)
-        moves, chosen = self.state.version, dict(selection(self.state))
+        assert choices, "nothing can be clicked: " + ", ".join(map(self.name, self.state.legal_actions[:5]))
+        # a label first, so that those with many squares do not hide the others
+        labels = sorted({choice[3] for choice in choices})
+        label = rng.choices(labels, [0.1 if re.match(ENDS, name) else 1 for name in labels])[0]
+        label = wanted if wanted in labels else label
+        node, button, effect, _ = rng.choice([choice for choice in choices if choice[3] == label])
+        before = self.state.as_byte_vector()
         event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=node.rect.center, button=button)
         dispatch(self.ctx, self.state, event)
-        if callable(effect):
-            assert dict(selection(self.state)) != chosen, f"a click on {type(node).__name__} selected nothing"
-            return None
-        assert self.state.version != moves, f"a click on {type(node).__name__} did nothing"
-        return type(effect).__name__
+        # there can be nothing to undo, or to change
+        assert label.startswith("Restart") or label.endswith("(chosen)") or self.state.as_byte_vector() != before, f"a click on {label} did nothing"
+        return label
 
 
 def constant(file, name):
@@ -130,20 +148,32 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--rlc", default="rlc")
     parser.add_argument("--stdlib", default=None, help="the stdlib of rlc, when not the installed one")
+    parser.add_argument("--program", help="the python wrapper of the game compiled earlier, beside its library")
+    parser.add_argument("--ui", help="the interface generated earlier")
     options = parser.parse_args()
 
     source = os.path.join(SRC, "game_ui.rl")
-    entry = stdlib_file("ui/pygame_entry.rl", options.rlc, options.stdlib)
-    module = generate_module("four_hammer_ui", [source, entry], "emit_ui",
-                             rlc_compiler=options.rlc, rlc_includes=[SRC], stdlib=options.stdlib)
+    if options.ui:
+        module = load_generated_module("four_hammer_ui", options.ui)
+    else:
+        entry = stdlib_file("ui/pygame_entry.rl", options.rlc, options.stdlib)
+        module = generate_module("four_hammer_ui", [source, entry], "emit_ui",
+                                 rlc_compiler=options.rlc, rlc_includes=[SRC], stdlib=options.stdlib)
     check_table(module)
     pygame.font.init()
     made, checked, failures = Counter(), Counter(), []
-    with compile([source], rlc_compiler=options.rlc, rlc_includes=[SRC],
-                 stdlib=options.stdlib, optimized=True) as program:
+    if options.program:
+        game = Program(options.program)
+    else:
+        game = compile([source], rlc_compiler=options.rlc, rlc_includes=[SRC], stdlib=options.stdlib)
+    with game as program:
         for seed in range(options.seed, options.seed + options.games):
             table = Table(program, module.build(), seed)
             rng = random.Random(seed)
+            # every other game with armies made of single units
+            for _ in range(2 if seed % 2 == 0 else 0):
+                made[table.click(rng, CUSTOM)] += 1
+                table.frame()
             while not table.state.is_done():
                 kinds = frozenset(str(a).split()[0] for a in table.state.legal_actions)
                 if checked[kinds] < CHECKS:
@@ -154,8 +184,7 @@ def main():
                 table.frame()
             score = [table.state.state.board.score[i].value for i in range(2)]
             print(f"game {seed}: finished, score {score[0]} - {score[1]}", flush=True)
-    del made[None]
-    print(f"{sum(made.values())} actions of {len(made)} kinds, {sum(checked.values())} decisions checked")
+    print(f"{sum(made.values())} clicks on {len(made)} labels, {sum(checked.values())} decisions checked")
     print("  " + ", ".join(sorted(made)))
     for failure in sorted(set(failures)):
         print("FAIL:", failure)

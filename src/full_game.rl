@@ -5,8 +5,13 @@ import game_utils
 @classes
 act play() -> Game:
     frm board : Board
-    subaction*(board) p1 = pick_army(board, false)
-    subaction*(board) p2 = pick_army(board, true)
+    # Preserve the old playable mission only as an explicit fixture (p.52);
+    # real mission scoring/layout must be supplied in task 17.
+    board.mission_scoring = MissionScoringMode::legacy_four_markers
+    board.shared_actions.pick_army = pick_army(board, false)
+    subaction*(board) board.shared_actions.pick_army
+    board.shared_actions.pick_army = pick_army(board, true)
+    subaction*(board) board.shared_actions.pick_army
     subaction*(board) battle = battle(board)
 
 

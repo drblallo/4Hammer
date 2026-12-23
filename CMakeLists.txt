@@ -1,6 +1,17 @@
 cmake_minimum_required(VERSION 3.21)
 project(FourHammer NONE)
 
+include(CTest)
+option(BUILD_GAME "Configure the python wrapper, the interface, the fuzzer and the documentation" ON)
+if (BUILD_TESTING)
+	# of the program that runs the assertions
+	enable_language(C)
+	include(cmake/RuleTests.cmake)
+endif()
+if (NOT BUILD_GAME)
+	return()
+endif()
+
 # rlc from the virtual environment, unless -Drlc_DIR says otherwise
 find_package(rlc REQUIRED HINTS "${CMAKE_CURRENT_SOURCE_DIR}/.venv/share/rlc/cmake")
 
@@ -34,7 +45,6 @@ if (TARGET rlc::pygame)
 	rlc_add_pygame(run INPUT ${UI} INCLUDES ${SRC})
 
 	find_package(Python3 COMPONENTS Interpreter)
-	enable_testing()
 	add_test(NAME ui
 		COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_ui.py --rlc $<TARGET_FILE:rlc::rlc>)
 endif()
@@ -62,7 +72,7 @@ if (EMCC)
 		DEPENDS ${RULE_FILES} VERBATIM)
 	add_custom_command(OUTPUT ${WEB}/module.mjs ${WEB}/module.wasm
 		COMMAND ${EMCC} ${OBJECTS}/game.o ${RLC_INCLUDE_DIR}/rlc/runtime/Runtime.c -I ${RLC_INCLUDE_DIR}
-			-O2 -o ${WEB}/module.mjs -sMODULARIZE -sEXPORT_ES6 -sALLOW_MEMORY_GROWTH
+			-O2 -o ${WEB}/module.mjs -sMODULARIZE -sSTACK_SIZE=8MB -sEXPORT_ES6 -sALLOW_MEMORY_GROWTH
 			-sEXPORT_ALL -Wl,--export-all -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8
 		DEPENDS ${OBJECTS}/game.o VERBATIM)
 	add_custom_command(OUTPUT ${WEB}/index.html ${WEB}/base.mjs

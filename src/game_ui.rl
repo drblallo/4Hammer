@@ -3,11 +3,12 @@
 #
 #     rlc-pygame src/game_ui.rl -i src --player 1=random
 #
-# On the table, a click on a base gives the order that is legal for its unit,
-# such as moving it or shooting at it with the selected one, and selects the
-# unit otherwise. The unit under the mouse is described beside the table.
+# On the table, a click on a base gives the order that is legal for its unit
+# or its model, such as moving it or shooting at it. Those that can be clicked
+# are circled, and game_orders.rl tells which they are and what the buttons
+# say. The unit under the mouse is described beside the table.
 
-import full_game
+import game_orders
 import ui.scene
 
 # pixels for each inch of the table
@@ -28,12 +29,7 @@ fun square_at(Game game, Int x, Int y) -> Pixel:
 
 # ---- where units and models are
 
-fun has_model(Game game, Int unit, Int model) -> Bool:
-    if unit < 0 or unit >= game.board.units.size():
-        return false
-    return model < game.board.units[unit].models.size()
-
-fun model_at(Game game, Int unit, Int model) -> Pixel { has_model(game, unit, model) }:
+fun model_at(Game game, Int unit, Int model) -> Pixel { is_placed(game, unit, model) }:
     return shown_at(game.board.units[unit], model)
 
 # The rules stop a line of models at the edge of the table, where several can
@@ -43,17 +39,13 @@ fun shown_at(Unit unit, Int model) -> Pixel:
     let at = square_pixel(models[model].position)
     let before = 0
     for i in range(model):
-        if models[i].position.x.value == models[model].position.x.value and models[i].position.y.value == models[model].position.y.value:
+        if models[i].is_alive() and models[i].position.x.value == models[model].position.x.value and models[i].position.y.value == models[model].position.y.value:
             before = before + 1
     let step = 2 * base_radius(models[model]) + 4
     if at.y > BOARD_HEIGHT * SQUARE / 2:
         step = step * -1
     at.y = at.y + before * step
     return at
-
-# the first model of a unit, which stands for all of it
-fun unit_at(Game game, Int unit) -> Pixel { has_model(game, unit, 0) }:
-    return model_at(game, unit, 0)
 
 # about the pixels of a letter of a name
 const LETTER = 8
@@ -70,6 +62,8 @@ fun name_over(Unit unit) -> Pixel:
     let top = BOARD_HEIGHT * SQUARE
     let bottom = 0
     for i in range(unit.models.size()):
+        if !unit.models[i].is_alive() or unit.models[i].off_battlefield:
+            continue
         let at = shown_at(unit, i)
         left = min(left, at.x)
         right = max(right, at.x)
@@ -84,7 +78,7 @@ fun name_over(Unit unit) -> Pixel:
     return out
 
 # the name of a unit moves up while it covers that of an earlier one
-fun name_at(Game game, Int unit) -> Pixel { has_model(game, unit, 0) }:
+fun name_at(Game game, Int unit) -> Pixel { is_on_table(game, unit) }:
     let names : Vector<Pixel>
     for i in range(unit + 1):
         ref shown = game.board.units[i]
@@ -92,7 +86,7 @@ fun name_at(Game game, Int unit) -> Pixel { has_model(game, unit, 0) }:
         let j = 0
         while j < i:
             let apart = half_width(shown) + half_width(game.board.units[j])
-            let covers = !game.board.units[j].empty() and abs(names[j].x - at.x) < apart and abs(names[j].y - at.y) < NAME_HEIGHT
+            let covers = is_on_table(game, i) and is_on_table(game, j) and abs(names[j].x - at.x) < apart and abs(names[j].y - at.y) < NAME_HEIGHT
             if covers and at.y >= NAME_HEIGHT:
                 at.y = names[j].y - NAME_HEIGHT
                 j = 0
@@ -101,35 +95,12 @@ fun name_at(Game game, Int unit) -> Pixel { has_model(game, unit, 0) }:
         names.append(at)
     return names[unit]
 
-fun target_at(Game game, Int source, Int target) -> Pixel { has_model(game, target, 0) }:
-    return unit_at(game, target)
-
-fun attacker_at(Game game, Int model) -> Pixel { has_model(game, game.board.attack.source.get(), model) }:
-    return model_at(game, game.board.attack.source.get(), model)
-
-fun wounded_at(Game game, Int model) -> Pixel { has_model(game, game.board.attack_info.target_unit_id.get(), model) }:
-    return model_at(game, game.board.attack_info.target_unit_id.get(), model)
-
 # the units are drawn from the corner of the table, where their models are
 fun corner(Game game, Int unit) -> Pixel:
     let at : Pixel
     return at
 
 # ---- the texts beside the table
-
-# "Captain storm bolter" for captain_storm_bolter
-fun readable(String name) -> String:
-    let out = ""s
-    let i = 0
-    while i < name.size():
-        let c = name.get(i)
-        if c == '_':
-            c = ' '
-        else if i == 0 and c >= 'a' and c <= 'z':
-            c = c - byte(32)
-        out.append(c)
-        i = i + 1
-    return out
 
 fun player_name(Bool player) -> String:
     return "Player "s + to_string(int(player) + 1)
@@ -139,16 +110,28 @@ fun turn_text(Game game) -> String:
         return "The battle is over"s
     if !has_armies(game):
         return "Choose the armies"s
-    if game.board.units.empty() or can game.done_deploying():
+    if !has_started(game):
         return "Before the battle"s
     return "Round "s + to_string(game.board.current_round.value + 1) + " of 5"s
 
 # whose turn it is, which is not always who decides now
-fun turn_owner_text(Game game) -> String { !game.is_done() and has_armies(game) and !game.board.units.empty() and !(can game.done_deploying()) }:
+fun turn_owner_text(Game game) -> String { !game.is_done() and has_started(game) }:
     return player_name(game.board.current_player) + "'s turn"s
+
+fun has_units(Game game, Bool player) -> Bool:
+    for i in range(game.board.units.size()):
+        if game.board.units[i].owned_by_player1 == player:
+            return true
+    for i in range(game.board.reserve_units.size()):
+        if game.board.reserve_units[i].owned_by_player1 == player:
+            return true
+    return false
 
 fun has_armies(Game game) -> Bool:
     return !game.board.units.empty() or !game.board.reserve_units.empty()
+
+fun has_started(Game game) -> Bool:
+    return game.board.turn_serial.value != 0
 
 # the part of the panel about one player
 cls Side:
@@ -170,7 +153,7 @@ fun side(Game game, Bool player) -> Side:
     if commands == 1:
         out.commands = "1 command point"s
     out.decides = !game.is_done() and game.board.current_decision_maker == player
-    if has_armies(game):
+    if has_started(game) or has_units(game, player):
         out.faction = faction_text(game.board.players_faction[int(player)])
     else:
         out.faction = "No army yet"s
@@ -192,6 +175,9 @@ fun second_decides(Side side) -> Bool:
     return side.decides and side.second
 
 fun faction_text(Faction faction) -> String:
+    # also orks with units of their own
+    if faction == Faction::morgrim_butchas:
+        return "Orks"s
     return titled(to_string(faction))
 
 # ---- what the player has to do
@@ -207,11 +193,23 @@ fun say(Advice out, String title, String text):
 fun rolls_pair(Game game) -> Bool:
     return can game.board.current_pair_roll.keep_it(game.board, true)
 
-fun advice(Game game) -> Advice { !game.is_done() }:
+# What the player chooses now, from the names of the actions that are legal.
+# The last line is for those without a text of their own.
+fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >= 0 }:
     let out : Advice
     let state = game.board.current_state.value
-    if !has_armies(game):
-        say(out, "Pick an army"s, "Each player leads one of the six armies."s)
+    if can game.pick_strike_force_octavious():
+        say(out, "Pick an army"s, "Each player leads one of these armies, or orks with units of their own."s)
+    else if can game.finish_detachment_selection() or chooses_detachment(game):
+        say(out, "Choose detachments"s, "Each gives rules to the army."s)
+    else if can game.finish_orks_roster() or chooses_datasheet(game):
+        say(out, "Gather the army"s, "Add up to 16 units, and then finish."s)
+    else if can game.cancel_orks_muster_unit():
+        say(out, "Equip the unit"s, "Choose its size and weapons, and then add it."s)
+    else if can game.finish_orks_options():
+        say(out, "Enhancements"s, "Give them to characters, or go on without."s)
+    else if can game.cancel_orks_option() or can game.cancel_orks_option_bearer():
+        say(out, "Enhancements"s, "Choose who has it."s)
     else if can game.keep_it(true):
         let roll = "Dice roll"s
         if rolls_pair(game):
@@ -219,63 +217,130 @@ fun advice(Game game) -> Advice { !game.is_done() }:
         else if state != CurrentStateDescription::none.value:
             roll = readable(to_string(game.board.current_state))
         say(out, roll, "Keep the result, or roll again?"s)
+    else if can game.keep_batch():
+        say(out, readable(to_string(game.board.current_state)), "Keep the dice, or roll one of them again?"s)
     else if can game.done_attaching():
-        say(out, "Attach leaders"s, "Click a leader in reserve, then the unit it joins."s)
-    else if can game.done_deploying():
+        say(out, "Attach leaders"s, "Characters can join a unit, and fight with it."s)
+    else if can game.finish_transport_formations():
+        say(out, "Transports"s, "Click a unit in reserve that starts the battle in a transport."s)
+    else if can game.cancel_formation_embark() or can game.cancel_formation_carrier():
+        say(out, "Transports"s, "Click the transport in reserve that carries the unit."s)
+    else if can game.finish_reserve_selection():
+        say(out, "Strategic reserves"s, "Click the units that arrive later in the battle."s)
+    else if can game.done_deploying() or deploys(game):
         say(out, "Deploy"s, "Click a unit in reserve, then a marked place on the table."s)
+    else if can game.finish_scouts():
+        say(out, "Scouts"s, "Click a unit that moves before the battle."s)
+    else if can game.finish_kaptin_redeploy():
+        say(out, "Deploy again"s, "Click a unit to place it elsewhere."s)
     else if can game.end_move():
-        say(out, "Movement phase"s, "Click one of the circled units to move it."s)
+        say(out, "Movement phase"s, "Click a circled unit to move it, or one in reserve to bring it in."s)
     else if can game.end_shooting_phase():
-        say(out, "Shooting phase"s, "Click one of your units, then the enemy to shoot at."s)
+        say(out, "Shooting phase"s, "Click a circled unit to shoot with it."s)
     else if can game.end_charge():
-        say(out, "Charge phase"s, "Click one of your units, then the enemy to charge."s)
-    else if can game.end_fight_step():
-        say(out, "Fight phase"s, "Click one of your units, then an enemy next to it."s)
+        say(out, "Charge phase"s, "Click a circled unit to charge with it."s)
+    else if can game.normal_move():
+        say(out, "Move the unit"s, "An advance adds a die to the distance, but the unit can then only shoot assault weapons."s)
+    else if can game.advance(true):
+        say(out, "Move the unit"s, "Advance? The unit can then only shoot assault weapons."s)
+    else if can game.finish_model() or can game.finish_charge_model() or can game.finish_melee_model():
+        say(out, "Move the model"s, "Click the marked places it goes through, and then finish it."s)
+    else if can game.finish_charge_move() or can game.restart_charge_move():
+        say(out, "Charge move"s, "Click a marked place for the whole unit, or a model to move it alone."s)
+    else if can game.cancel_charge():
+        say(out, "Charge"s, "Click the enemies to charge, and then go on."s)
+    else if can game.finish_melee_move() or can game.restart_melee_move():
+        say(out, "Close in"s, "Click a model to move it towards the enemy."s)
+    else if can game.finish_melee_step():
+        say(out, "Close in"s, "Click a circled unit to move it towards the enemy."s)
+    else if can game.finish_melee_targets() or can game.cancel_melee_move():
+        say(out, "Close in"s, "Click the enemies to get close to."s)
+    else if can game.use_legal_disembark_setup() or can game.restart_disembark_setup():
+        say(out, "Disembark"s, "Click a marked place, or let the unit find one."s)
+    else if can game.pass_fight() or fights(game):
+        say(out, "Fight phase"s, "Click a circled unit to fight with it."s)
     else if can game.no_defensive_stratagem():
         say(out, "You are attacked"s, "Use a stratagem to defend the unit?"s)
     else if can game.no_offensive_stratagem():
         say(out, "Attack"s, "Use a stratagem or an ability for this attack?"s)
-    else if can game.advance(true):
-        say(out, "Move the unit"s, "An advance adds a die to the distance, but the unit can then only shoot assault weapons."s)
     else if can game.insane_bravery(true):
         say(out, "Battle-shock test"s, "Use Insane Bravery to pass it without rolling?"s)
     else if can game.use_shadow_in_the_warp(true):
         say(out, "Shadow in the Warp"s, "Unleash it now, once in the battle?"s)
     else if can game.use_gilded_spear(true):
         say(out, "The Gilded Spear"s, "Use the stratagem to move two inches more?"s)
-    else if can game.use_predators_not_prey(true):
-        say(out, "Predators, not prey"s, "Use the stratagem to escape without tests?"s)
     else if can game.select_ability(true):
         say(out, "Choose an ability"s, "Which one do the weapons of the unit gain?"s)
-    else if can game.nothing_to_deploy():
-        say(out, "Reinforcements"s, "Click a unit in reserve, then a marked place on the table."s)
+    else if can game.apply_attack_modifier(true):
+        say(out, "Modify the attack"s, readable(modifier_choice_label(game.board)) + ": apply it?"s)
+    else if can game.skip_target() or declares(game):
+        say(out, "Choose the targets"s, "Click the enemies that this weapon attacks."s)
+    else if can game.finish_timing_rules():
+        say(out, readable(to_string(game.board.timing.window)), "Use an ability or a stratagem before going on?"s)
     else if state == CurrentStateDescription::overwatch.value:
-        say(out, "Overwatch"s, "Click a circled unit to shoot at the enemy that is moving."s)
+        say(out, "Overwatch"s, "Shoot at the enemy that is moving?"s)
     else if state == CurrentStateDescription::select_oath_of_moment_target.value:
         say(out, "Oath of Moment"s, "Click the enemy unit that your army swears to destroy."s)
     else if state == CurrentStateDescription::use_duty_and_honour.value:
         say(out, "Hold the ground"s, "Keep an objective you control also when nobody is near it?"s)
     else if state == CurrentStateDescription::allocate_wound.value:
         say(out, "Allocate the wound"s, "Click the circled model that suffers it."s)
+    else if state == CurrentStateDescription::allocation_order.value:
+        say(out, "Order of the wounds"s, "Which models are hit first?"s)
     else if state == CurrentStateDescription::select_weapon.value and can game.skip():
         say(out, "Choose a weapon"s, "For model "s + to_string(game.board.attack.model.value + 1) + " of the unit that attacks."s)
-    else if game.board.moving_unit.value != 0:
-        say(out, "Move the unit"s, "Click a marked place on the table."s)
-    else if chooses_model(game):
-        say(out, "Choose a model"s, "Click the circled model that suffers the wounds."s)
-    else if can game.skip():
-        say(out, "Use an ability?"s, "Click a circled unit, or an order below."s)
+    else if moves(game):
+        say(out, "Move the unit"s, "Click a marked place for the whole unit, or a model to move it alone."s)
     else:
-        say(out, "Place the unit"s, "Click a marked place on the table."s)
+        let named = decision_name(game)
+        if named.size() == 0:
+            say(out, "Place the unit"s, "Click a marked place on the table."s)
+        else:
+            say(out, named, "Click what is circled, or an order below."s)
     return out
 
-fun chooses_model(Game game) -> Bool:
-    for i in range(MAX_UNIT_MODELS):
-        let id : ModelID
-        id = i
-        if can game.select_model(id):
+fun chooses_detachment(Game game) -> Bool:
+    let detachment : OrksDetachment
+    for value in enumerate(detachment):
+        if can game.choose_orks_detachment(value):
             return true
     return false
+
+fun chooses_datasheet(Game game) -> Bool:
+    let sheet : OrksDatasheet
+    for value in enumerate(sheet):
+        if can game.choose_orks_muster_unit(value):
+            return true
+    return false
+
+fun moves(Game game) -> Bool:
+    let model : ModelID
+    for value in enumerate(model):
+        if can game.select_moving_model(value):
+            return true
+    return false
+
+fun fights(Game game) -> Bool:
+    let unit : UnitID
+    for value in enumerate(unit):
+        if can game.select_fighting_unit(value):
+            return true
+    return false
+
+fun declares(Game game) -> Bool:
+    let source = game.board.attack.source
+    let unit : UnitID
+    for value in enumerate(unit):
+        if can game.declare_target(source, value):
+            return true
+    return false
+
+fun deploys(Game game) -> Bool:
+    let position : BoardPosition
+    for value in enumerate(position):
+        if can game.deploy_at(value):
+            return true
+    return can game.destroy_unplaceable_unit()
 
 # the dice that can be kept or rolled again
 fun first_die(Game game) -> Int { can game.keep_it(true) }:
@@ -288,16 +353,8 @@ fun second_die(Game game) -> Int { can game.keep_it(true) and rolls_pair(game) }
 
 # ---- the attack that is being resolved
 
-fun is_attacking(Game game) -> Bool:
-    if game.is_done():
-        return false
-    let state = game.board.current_state.value
-    if state >= CurrentStateDescription::hit_roll.value and state <= CurrentStateDescription::select_weapon.value:
-        return true
-    return can game.no_defensive_stratagem() or can game.no_offensive_stratagem()
-
 fun exists(Game game, UnitID unit) -> Bool:
-    return has_model(game, unit.get(), 0)
+    return is_on_table(game, unit.get())
 
 fun attacker_text(Game game) -> String { is_attacking(game) and exists(game, game.board.attack_info.source_unit_id) }:
     return unit_text(game.board[game.board.attack_info.source_unit_id])
@@ -309,57 +366,79 @@ fun target_text(Game game) -> String { is_attacking(game) and exists(game, game.
 fun attack_weapon(Game game) -> WeaponLine { is_attacking(game) and game.board.current_state.value != CurrentStateDescription::none.value and game.board.current_state.value != CurrentStateDescription::select_weapon.value }:
     return weapon_line(game.board.attack_info.source)
 
-# A circle under a model of a unit that acts now.
+# What is drawn under the base of each model on the table.
 cls Halo:
-    Pixel at
     Int radius
+    # under a unit that acts now, or that is attacked
+    Bool acts
     Bool is_target
+    # around what a click gives an order to, or makes the target of one
+    Bool can_act
+    Bool can_be_target
 
-fun append_halos(Game game, Int unit, Bool is_target, Vector<Halo> out):
-    if !has_model(game, unit, 0):
-        return
-    ref models = game.board.units[unit].models
-    for i in range(models.size()):
-        let halo : Halo
-        halo.at = shown_at(game.board.units[unit], i)
-        halo.radius = base_radius(models[i]) + 5
-        halo.is_target = is_target
-        out.append(halo)
-
+# one for each model on the table, in the order of units and models
 fun halos(Game game) -> Vector<Halo>:
     let out : Vector<Halo>
-    if is_attacking(game):
-        append_halos(game, game.board.attack_info.source_unit_id.get(), false, out)
-        append_halos(game, game.board.attack_info.target_unit_id.get(), true, out)
-    else:
-        append_halos(game, game.board.moving_unit.value - 1, false, out)
+    let all = orders(game)
+    let attacks = is_attacking(game)
+    let moving = is_moving(game)
+    for unit in range(game.board.units.size()):
+        for model in range(game.board.units[unit].models.size()):
+            if !is_placed(game, unit, model):
+                continue
+            let halo : Halo
+            halo.radius = base_radius(game.board.units[unit].models[model]) + 5
+            if attacks:
+                halo.acts = unit == game.board.attack_info.source_unit_id.get()
+                halo.is_target = !halo.acts and unit == game.board.attack_info.target_unit_id.get()
+            else if moving:
+                halo.acts = unit == game.board.moving_unit.get()
+            if find_order(all, unit, model, false) != -1:
+                halo.can_act = game.board.units[unit].owned_by_player1 == game.board.current_decision_maker
+                halo.can_be_target = !halo.can_act
+            out.append(halo)
     return out
 
 fun halo_at(Game game, Int halo) -> Pixel:
-    return halos(game)[halo].at
+    let left = halo
+    for unit in range(game.board.units.size()):
+        for model in range(game.board.units[unit].models.size()):
+            if is_placed(game, unit, model):
+                if left == 0:
+                    return shown_at(game.board.units[unit], model)
+                left = left - 1
+    return corner(game, 0)
+
+fun is_moving(Game game) -> Bool:
+    if can game.normal_move() or can game.advance(true) or can game.remain_stationary():
+        return true
+    if can game.finish_model() or can game.finish_charge_model() or can game.finish_melee_model() or can game.finish_move():
+        return true
+    if can game.cancel_charge() or can game.restart_charge_move() or can game.finish_charge_targets():
+        return true
+    if can game.finish_melee_move() or can game.restart_melee_move() or can game.finish_melee_targets() or can game.restart_disembark_setup():
+        return true
+    return moves(game)
 
 fun halo_radius(Halo halo) -> Int:
     return halo.radius
 
+fun acts(Halo halo) -> Bool:
+    return halo.acts
+
 fun is_target(Halo halo) -> Bool:
     return halo.is_target
+
+fun can_act(Halo halo) -> Bool:
+    return halo.can_act
+
+fun can_be_target(Halo halo) -> Bool:
+    return halo.can_be_target
 
 # ---- units and weapons by name
 
 fun is_second_player(Unit unit) -> Bool:
     return unit.owned_by_player1
-
-# "Captain Octavius" for captain_octavius
-fun unit_text(Unit unit) -> String:
-    return titled(unit.name.value)
-
-fun titled(String name) -> String:
-    let out = readable(name)
-    for i in range(out.size() - 1):
-        let c = out.get(i + 1)
-        if out.get(i) == ' ' and c >= 'a' and c <= 'z':
-            out.get(i + 1) = c - byte(32)
-    return out
 
 # the name and how many models, when there is more than one
 fun reserve_text(Unit unit) -> String:
@@ -390,38 +469,6 @@ fun first_has_reserves(Game game) -> Bool:
 fun second_has_reserves(Game game) -> Bool:
     return has_reserves(game, true)
 
-fun stat_text(Stat stat) -> String:
-    if stat is Dice:
-        return "D"s + to_string(stat.value)
-    if stat is LinearlyDistributedInt<0, 20>:
-        return to_string(stat.value)
-    return ""s
-
-# a weapon as a line of a table
-cls WeaponLine:
-    String name
-    String reach
-    String attacks
-    String skill
-    String strength
-    String piercing
-    String damage
-
-fun weapon_line(Weapon weapon) -> WeaponLine:
-    let out : WeaponLine
-    out.name = readable(to_string(weapon))
-    out.reach = to_string(weapon.range()) + "\""s
-    if weapon.range() == 0:
-        out.reach = "melee"s
-    out.attacks = stat_text(weapon.attacks())
-    out.skill = to_string(weapon.skill()) + "+"s
-    if weapon.skill() == 0:
-        out.skill = "auto"s
-    out.strength = to_string(weapon.strenght())
-    out.piercing = to_string(weapon.penetration())
-    out.damage = stat_text(weapon.damage())
-    return out
-
 # ---- the unit under the mouse
 
 # added to the position of a unit in reserve, in the selection "looked"
@@ -444,7 +491,7 @@ cls UnitCard:
 fun is_there(Game game, Int looked) -> Bool:
     if looked >= RESERVE:
         return looked - RESERVE < game.board.reserve_units.size()
-    return has_model(game, looked, 0)
+    return is_on_table(game, looked)
 
 fun unit_card(Game game, Int looked) -> UnitCard { is_there(game, looked) }:
     if looked >= RESERVE:
@@ -490,7 +537,7 @@ fun card_of(Unit unit) -> UnitCard:
     let seen : Vector<Int>
     for i in range(unit.models.size()):
         for j in range(unit.models[i].weapons.size()):
-            let weapon = unit.models[i].weapons[j]
+            let weapon = unit.models[i].weapons[j].profile
             let known = false
             for k in range(seen.size()):
                 known = known or seen[k] == weapon.value
@@ -501,36 +548,6 @@ fun card_of(Unit unit) -> UnitCard:
 
 fun is_of_second(UnitCard card) -> Bool:
     return card.second
-
-
-fun weapon_id(Int weapon) -> BInt<0, MAX_WEAPONS>:
-    let id : BInt<0, MAX_WEAPONS>
-    id.value = weapon
-    return id
-
-# The model that attacks is in the unit of attack_info, which differs from
-# that of the attack while models fight on death.
-fun can_use_weapon(Game game, Int weapon) -> Bool:
-    return can game.select_weapon(weapon_id(weapon))
-
-fun chooses_weapon(Game game) -> Bool:
-    return can_use_weapon(game, 0) or can_use_weapon(game, 1) or can_use_weapon(game, 2) or can_use_weapon(game, 3)
-
-fun weapon_of(Game game, Int weapon) -> WeaponLine:
-    ref attacker = game.board.units[game.board.attack_info.source_unit_id.get()].models[game.board.attack.model.value]
-    return weapon_line(attacker.weapons[weapon])
-
-fun first_weapon(Game game) -> WeaponLine { can_use_weapon(game, 0) }:
-    return weapon_of(game, 0)
-
-fun second_weapon(Game game) -> WeaponLine { can_use_weapon(game, 1) }:
-    return weapon_of(game, 1)
-
-fun third_weapon(Game game) -> WeaponLine { can_use_weapon(game, 2) }:
-    return weapon_of(game, 2)
-
-fun fourth_weapon(Game game) -> WeaponLine { can_use_weapon(game, 3) }:
-    return weapon_of(game, 3)
 
 # ---- the table
 
@@ -545,27 +562,26 @@ fun base_radius(Model model) -> Int:
 fun rim_radius(Model model) -> Int:
     return base_radius(model) + 2
 
-cls Objective:
-    BoardPosition position
+cls HeldObjective:
     # -1 for nobody
     Int controller
 
-fun objectives(Game game) -> Vector<Objective>:
-    let out : Vector<Objective>
-    for position in game.board.get_objectives_locations():
-        let objective : Objective
-        objective.position = position
-        objective.controller = game.board.get_objective_controller(position.x.value, position.y.value)
+# not under the orders that cover the empty table
+fun objectives(Game game) -> Vector<HeldObjective> { !(can many_choices(game)) }:
+    let out : Vector<HeldObjective>
+    for i in range(4):
+        let objective : HeldObjective
+        objective.controller = game.board.get_objective_controller(i)
         out.append(objective)
     return out
 
 fun objective_at(Game game, Int objective) -> Pixel:
-    return square_pixel(objectives(game)[objective].position)
+    return square_pixel(game.board.objective_position(objective))
 
-fun is_of_first_player(Objective objective) -> Bool:
+fun is_of_first_player(HeldObjective objective) -> Bool:
     return objective.controller == 0
 
-fun is_of_second_player(Objective objective) -> Bool:
+fun is_of_second_player(HeldObjective objective) -> Bool:
     return objective.controller == 1
 
 # lines every four inches, to judge distances
@@ -619,9 +635,11 @@ using WoundsLeft = Style<Sizes{font: 16, weight: bold, color: white}, Label<Text
 using FirstBase = Disc<rim_radius, Circle{color: Rgb{r: 14, g: 24, b: 44}}, Disc<base_radius, Circle{color: Rgb{r: 52, g: 112, b: 205}}, WoundsLeft>>
 using SecondBase = Disc<rim_radius, Circle{color: Rgb{r: 44, g: 14, b: 18}}, Disc<base_radius, Circle{color: Rgb{r: 190, g: 62, b: 70}}, WoundsLeft>>
 
-using HaloMark = When<is_target,
-    Disc<halo_radius, Circle{color: Rgb{r: 255, g: 190, b: 70}}, Unseen>,
-    Disc<halo_radius, Circle{color: Rgb{r: 134, g: 226, b: 140}}, Unseen>
+using HaloMark = Layers<
+    When<acts, Disc<halo_radius, Circle{color: Rgb{r: 134, g: 226, b: 140}}, Unseen>>,
+    When<is_target, Disc<halo_radius, Circle{color: Rgb{r: 255, g: 190, b: 70}}, Unseen>>,
+    When<can_act, Disc<halo_radius, Circle{width: 2, color: Rgb{r: 134, g: 226, b: 140}}, Unseen>>,
+    When<can_be_target, Disc<halo_radius, Circle{width: 2, color: Rgb{r: 255, g: 190, b: 70}}, Unseen>>
 >
 
 using UnitName = When<is_second_player,
@@ -630,40 +648,48 @@ using UnitName = When<is_second_player,
 >
 
 using Dot = Ring<Circle{radius: 3, color: Rgb{r: 126, g: 178, b: 134}}>
-using Own = Ring<Circle{radius: 21, width: 3, color: Rgb{r: 134, g: 226, b: 140}}>
-using Enemy = Ring<Circle{radius: 21, width: 3, color: Rgb{r: 255, g: 190, b: 70}}>
-using Chosen = Ring<Circle{radius: 21, width: 3, color: Rgb{r: 255, g: 190, b: 70}}>
-
 fun on_square(type A) -> type:
     return ActionSpotsAt<A, square_at, Dot>
 
-# nearly every base can be clicked, so they are not marked
 using Table = Layers<
     Ground,
     Computed<columns, PlacedAt<column_at, ColumnLine>>,
     Computed<rows, PlacedAt<row_at, RowLine>>,
     Computed<objectives, PlacedAt<objective_at, ObjectiveMark>>,
-    on_square(GameMoveTo),
     on_square(GameDeployAt),
+    on_square(GamePlaceKaptinRedeploy),
+    on_square(GameScoutSetupAt),
+    on_square(GameIngressAt),
+    on_square(GameShadowsIngressAt),
     on_square(GamePlaceAt),
+    on_square(GamePlaceReturnedModel),
+    on_square(GameMoveTo),
+    on_square(GameWaypoint),
+    on_square(GameChargeMoveTo),
+    on_square(GameChargeWaypoint),
+    on_square(GameMeleeWaypoint),
+    on_square(GameDisembarkAt),
+    on_square(GamePlaceDisembarkingModel),
     Computed<halos, PlacedAt<halo_at, StackAtPoint, HaloMark>>,
     Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Unmarked<Models>>>>,
     Field<"board", Field<"units", PlacedAt<name_at, UnitName>>>,
-    ActionSpotsAt<GameMoveUnit, unit_at, Own>,
-    ActionSpotsAt<GameOverwatch, unit_at, Own>,
-    ActionSpotsAt<GameUseHeroicIntervention, unit_at, Own>,
-    ActionSpotsAt<GameSelectTarget, target_at, Enemy>,
-    ActionSpotsAt<GameUseBestialBellow, target_at, Enemy>,
-    ActionSpotsAt<GameSelectOathOfMomentTarget, unit_at, Enemy>,
-    ActionSpotsAt<GameSelectNeuralDisruptionTarget, unit_at, Enemy>,
-    ActionSpotsAt<GameSelectModel, attacker_at, Chosen>,
-    ActionSpotsAt<GameAllocateWound, wounded_at, Chosen>
+    Computed<many_choices, Boxed<Area{padding: 24}, Wrap<830, Field<"list", List<ChoiceButton>>>>>
 >
 
 using Models = When<is_second_player,
     Field<"models", PlacedAt<model_at, EveryIndex, SecondBase>>,
     Field<"models", PlacedAt<model_at, EveryIndex, FirstBase>>
 >
+
+# Building an army has more orders than the panel has room for, and nothing is
+# on the table yet.
+const FEW = 14
+
+fun many_choices(Game game) -> OrderButtons { game.board.units.empty() and button_orders(game).size() > FEW }:
+    return choices(game)
+
+fun few_choices(Game game) -> OrderButtons { !game.board.units.empty() or button_orders(game).size() <= FEW }:
+    return choices(game)
 
 # ---- the panel
 
@@ -690,8 +716,8 @@ using AdviceCard = Boxed<Area{width: 384, padding: 14, radius: 10, color: Rgb{r:
 
 using Legend = Boxed<Area{padding: 8}, Style<Sizes{font: 15, gap: 8, color: Rgb{r: 146, g: 156, b: 176}}, Row<
     Boxed<Area{padding: 5}, Dot>, Boxed<Area{width: 150}, Caption<"legal place">>,
-    Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 134, g: 226, b: 140}}>>, Boxed<Area{width: 150}, Caption<"unit that acts">>,
-    Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 255, g: 190, b: 70}}>>, Boxed<Area{width: 110}, Caption<"target">>,
+    Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 134, g: 226, b: 140}}>>, Boxed<Area{width: 150}, Caption<"can act, or acts">>,
+    Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 255, g: 190, b: 70}}>>, Boxed<Area{width: 150}, Caption<"can be a target">>,
     Caption<"On a base: wounds left. Table lines: every 4 inches.">
 >>>
 
@@ -714,20 +740,10 @@ using AttackText = Column<
     Computed<target_text, Label<Text{prefix: "Target: "}>>,
     Computed<attack_weapon, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, WeaponHeader>, WeaponRow>>
 >
-using Orders = LegalButtons<
-    GamePickStrikeForceOctavious, GamePickInsidiousInfiltrators, GamePickZarkanDeamonkin,
-    GamePickMorgrimButcha, GamePickTristeanGildedBlade, GamePickVengefulBrethren,
-    GameDoneAttaching, GameDoneDeploying, GameNothingToDeploy,
-    GameEndMove, GameEndShootingPhase, GameEndCharge, GameEndFightStep, GameSkip,
-    GameKeepIt, GameAdvance, GameInsaneBravery,
-    GameNoDefensiveStratagem, GameToughAsSquigHide, GameUseGeneWroughtResiliance,
-    GameUseDaemonicFervour, GameUseUnyielding,
-    GameNoOffensiveStratagem, GameUseVeteranInstincts, GameUseDarkPact, GameSelectAbility,
-    GameUseSwiftKill, GameUseVindictiveStrategy, GameUseSacrificialDagger,
-    GameUseDacataraiStance, GameUseRendaxStance, GameUseViolentUnbidding,
-    GameUseOverawingMagnificence, GameUseDutyAndHonour, GameUsePheromoneTrail,
-    GameUseShadowInTheWarp, GameUseGildedSpear, GameUsePredatorsNotPrey
->
+
+# the orders that are not on the table
+using ChoiceButton = Framed<Style<Sizes{font: 16}, Field<"text">>>
+using Orders = Computed<few_choices, Wrap<384, Field<"list", List<ChoiceButton>>>>
 
 using WeaponRow = Style<Sizes{gap: 4}, Row<
     Boxed<Area{width: 166}, Field<"name">>,
@@ -775,15 +791,6 @@ using ReserveTitle = Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, 
 using FirstReserves = Column<ReserveTitle, Field<"board", Field<"reserve_units", List<When<is_first_player, ReserveButton>>>>>
 using SecondReserves = Column<ReserveTitle, Field<"board", Field<"reserve_units", List<When<is_second_player, ReserveButton>>>>>
 
-# without a gap in the panel while no weapon can be chosen
-using Weapons = When<chooses_weapon, Column<
-    Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Style<Sizes{font: 14}, WeaponHeader>>,
-    Computed<first_weapon, WithEvents<Framed<Style<Sizes{font: 16}, WeaponRow>>, OnClick<GameSelectWeapon, Constant<0>>>>,
-    Computed<second_weapon, WithEvents<Framed<Style<Sizes{font: 16}, WeaponRow>>, OnClick<GameSelectWeapon, Constant<1>>>>,
-    Computed<third_weapon, WithEvents<Framed<Style<Sizes{font: 16}, WeaponRow>>, OnClick<GameSelectWeapon, Constant<2>>>>,
-    Computed<fourth_weapon, WithEvents<Framed<Style<Sizes{font: 16}, WeaponRow>>, OnClick<GameSelectWeapon, Constant<3>>>>
->>
-
 using SideBox = When<first_decides,
     Boxed<Area{width: 187, padding: 12, radius: 10, color: Rgb{r: 28, g: 33, b: 43}, border: Rgb{r: 90, g: 150, b: 245}}, SideCard>,
     When<second_decides,
@@ -796,8 +803,7 @@ using SidePanel = Column<
     Heading,
     Row<Computed<first_side, SideBox>, Computed<second_side, SideBox>>,
     AdviceCard,
-    Weapons,
-    Wrap<384, Orders>,
+    Orders,
     Unmarked<Style<Sizes{gap: 6}, Row<
         Boxed<Area{width: 190}, When<first_has_reserves, FirstReserves>>,
         Boxed<Area{width: 187}, When<second_has_reserves, SecondReserves>>
@@ -805,75 +811,8 @@ using SidePanel = Column<
     ComputedFor<unit_card, Boxed<Area{width: 384, padding: 14, radius: 10, color: Rgb{r: 28, g: 33, b: 43}}, CardText>, Selected<"looked">>
 >
 
-# ---- where the arguments of the orders come from
-
-map input:
-    GameSelectTarget.source -> Selected<"unit">
-    GameUseBestialBellow.unit -> Selected<"unit">
-
-# what the buttons say
-
-fun yes_no(Bool value, String yes, String no) -> String:
-    if value:
-        return yes
-    return no
-
-fun keep_text(GameKeepIt order) -> String:
-    return yes_no(order.do_it, "Keep it"s, "Roll again"s)
-
-fun advance_text(GameAdvance order) -> String:
-    return yes_no(order.do_it, "Advance"s, "Normal move"s)
-
-fun bravery_text(GameInsaneBravery order) -> String:
-    return yes_no(order.do_it, "Pass the test (1 command)"s, "Roll for it"s)
-
-fun ability_text(GameSelectAbility order) -> String:
-    return yes_no(order.use_letal_hits, "Lethal hits"s, "Sustained hits"s)
-
-fun shadow_text(GameUseShadowInTheWarp order) -> String:
-    return yes_no(order.do_it, "Unleash the shadow"s, "Not now"s)
-
-fun spear_text(GameUseGildedSpear order) -> String:
-    return yes_no(order.do_it, "Use the Gilded Spear"s, "Not now"s)
-
-fun predators_text(GameUsePredatorsNotPrey order) -> String:
-    return yes_no(order.do_it, "Escape without tests"s, "Take the tests"s)
-
-fun objective_name(Int objective) -> String:
-    return ["left"s, "right"s, "upper"s, "lower"s][objective]
-
-fun honour_text(GameUseDutyAndHonour order) -> String:
-    return "Hold the "s + objective_name(order.objective.value) + " objective"s
-
-fun trail_text(GameUsePheromoneTrail order) -> String:
-    return "Mark the "s + objective_name(order.phero_objective.value) + " objective"s
-
-map button_face:
-    GamePickStrikeForceOctavious -> Caption<"Strike Force Octavius">
-    GamePickInsidiousInfiltrators -> Caption<"Insidious Infiltrators">
-    GamePickZarkanDeamonkin -> Caption<"Zarkan's Daemonkin">
-    GamePickMorgrimButcha -> Caption<"Morgrim's Butchas">
-    GamePickTristeanGildedBlade -> Caption<"Tristraen's Gilded Blade">
-    GamePickVengefulBrethren -> Caption<"Vengeful Brethren">
-    GameDoneAttaching -> Caption<"Done attaching">
-    GameDoneDeploying -> Caption<"Done deploying">
-    GameNothingToDeploy -> Caption<"Nothing more to deploy">
-    GameEndMove -> Caption<"End the movement phase">
-    GameEndShootingPhase -> Caption<"End the shooting phase">
-    GameEndCharge -> Caption<"End the charge phase">
-    GameEndFightStep -> Caption<"End the fight step">
-    GameSkip -> Caption<"Skip">
-    GameNoDefensiveStratagem -> Caption<"No stratagem">
-    GameNoOffensiveStratagem -> Caption<"No stratagem">
-    GameKeepIt -> Computed<keep_text, Label<Text{}>>
-    GameAdvance -> Computed<advance_text, Label<Text{}>>
-    GameInsaneBravery -> Computed<bravery_text, Label<Text{}>>
-    GameSelectAbility -> Computed<ability_text, Label<Text{}>>
-    GameUseShadowInTheWarp -> Computed<shadow_text, Label<Text{}>>
-    GameUseGildedSpear -> Computed<spear_text, Label<Text{}>>
-    GameUsePredatorsNotPrey -> Computed<predators_text, Label<Text{}>>
-    GameUseDutyAndHonour -> Computed<honour_text, Label<Text{}>>
-    GameUsePheromoneTrail -> Computed<trail_text, Label<Text{}>>
+map scene_element:
+    for<T, Int N> CheckedVector<T, N> -> T
 
 map to_theme:
     Game -> Theme<Colors{
@@ -896,22 +835,6 @@ map to_scene:
     >>
 
 map simulation_events:
-    for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, FirstLegal<
-        OnClick<GameMoveUnit, U>,
-        OnClick<GameOverwatch, U>,
-        OnClick<GameUseHeroicIntervention, U>,
-        OnClick<GameSelectOathOfMomentTarget, U>,
-        OnClick<GameSelectNeuralDisruptionTarget, U>,
-        OnClick<GameSelectTarget, Selected<"unit">, U>,
-        OnClick<GameUseBestialBellow, Selected<"unit">, U>,
-        OnClick<Select<"unit">, U>
-    >>
-    for<I> Game.board.reserve_units[I] -> Events<
-        FirstLegal<
-            OnClick<GameAttackCharacter, I, Selected<"leader">>,
-            OnClick<GameSelectUnit, I>,
-            OnClick<GameSelectReserveUnit, I>,
-            OnClick<Select<"leader">, I>
-        >,
-        OnHover<Select<"looked">, Add<I, Constant<RESERVE>>>
-    >
+    for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, OnClick<Callback<order_model>, U, M>>
+    for<I> Game.board.reserve_units[I] -> Events<OnHover<Select<"looked">, Add<I, Constant<RESERVE>>>, OnClick<Callback<order_reserve>, I>>
+    for<I> OrderButtons.list[I] -> OnClick<Callback<choose>, I>

@@ -14,7 +14,9 @@ const [root, ...rest] = process.argv.slice(2);
 const option = (name, otherwise) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : otherwise);
 const seconds = Number(option("--seconds", 60));
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm" };
-const ends = /^(Done|End|Skip|No)/;
+// the buttons that end a phase or refuse an occasion, which are clicked less
+// often so that more of the game is played
+const ends = /^(Done|End|Finish|Skip|No|Nothing|Pass|Cancel|Restart|Go on|Keep)\b/;
 
 const server = http.createServer((request, response) => {
   const name = new URL(request.url, "http://x").pathname;
@@ -42,6 +44,11 @@ server.listen(0, "127.0.0.1", async () => {
   const targets = () => page.evaluate(async () => {
     const { prepare } = await import("./base.mjs");
     const { state, ctx } = game;
+    const { items, as_text } = await import("./base.mjs");
+    // the texts of the orders without a place on the table, in the order of
+    // their buttons
+    const orders = items(state.rl.choices(state.game).list).map((order) => as_text(order.text));
+    const label = (node) => (node.indices.length === 1 && !node.constructor.name.includes("Reserve") && orders[node.indices[0]]) || node.constructor.name;
     const found = ctx.targets.flatMap((node) => node.buttons.filter((button) => button !== 0)
       .map((button) => ({ node, button, effect: prepare(state, node, button) }))
       .filter(({ effect }) => effect !== null));
@@ -50,7 +57,7 @@ server.listen(0, "127.0.0.1", async () => {
       const { x, y, w, h } = node.rect;
       return !found.slice(i + 1).some((other) => other.button === button && inside(other.node.rect, x + w / 2, y + h / 2));
     }).map(({ node, button, effect }) => ({
-      name: node.constructor.name, button, rect: node.rect, selects: typeof effect === "function",
+      name: typeof effect === "function" ? label(node) : node.constructor.name, button, rect: node.rect,
     }));
   });
 
@@ -66,12 +73,10 @@ server.listen(0, "127.0.0.1", async () => {
       problems.push("nothing can be clicked");
       break;
     }
-    const acts = all.filter(({ selects }) => !selects);
-    const pool = acts.length && (random() < 0.7 || acts.length === all.length) ? acts : all.filter(({ selects }) => selects);
-    const names = [...new Set(pool.map(({ name }) => name))];
+    const names = [...new Set(all.map(({ name }) => name))];
     const kept = names.filter((name) => !ends.test(name) || random() < 0.1);
     const name = (kept.length ? kept : names)[Math.floor(random() * (kept.length || names.length))];
-    const same = pool.filter((target) => target.name === name);
+    const same = all.filter((target) => target.name === name);
     const { rect, button } = same[Math.floor(random() * same.length)];
     const before = await snapshot();
     const shown = await page.evaluate(() => parseFloat(document.getElementById("game").style.width));

@@ -6,6 +6,18 @@
 
 [Documentation](https://rl-language.github.io/4hammer.html) [paper](https://arxiv.org/abs/2505.13638)
 
+For the current rules engine, start with the [guide to the engine](doc/engine-guide.md)
+and its [game-state/property reference](doc/game-state-reference.md). They explain
+implemented scope, units/models, ownership, and combat progress.
+The [technical architecture guide](doc/rulebook-architecture.md) covers implementation
+and extension points. [ROADMAP.md](ROADMAP.md) tracks the edition migration and
+validated scope; historical project descriptions below are not a current-edition
+datasheet/mission coverage claim.
+
+Faction adapters live under `src/factions/`; see the
+[Orks module map](src/factions/orks/README.md) and
+[Orks documentation index](doc/factions/orks/README.md).
+
 ### Rationale
 
 **Warhammer 40,000 (10th edition)** is a non-deterministic, zero-sum board game requiring several hours to play. Successfully playing it necessitates:
@@ -115,7 +127,7 @@ pip install pygame
 rlc-pygame src/game_ui.rl -i src
 ```
 
-Dice are rolled by themselves. A click on a base gives the order that is legal for its unit, or selects the unit when there is none. Green dots are the places a unit can go to, green rings the units that can act, and yellow rings the targets. An objective has the color of the player who controls it. The unit under the mouse is described beside the table, with its profile and weapons. While leaders are attached, click a leader in the reserves and then its unit.
+Dice are rolled by themselves. A click on a base, or on a unit in reserve, gives the order that is legal for it: green rings are around those that can act, and yellow ones around the possible targets. Green dots are the places a unit can go to. Everything else that can be decided is a button beside the table. An objective has the color of the player who controls it. The unit under the mouse is described beside the table, with its profile and weapons.
 
 The options of `rlc-pygame` give seats to programs, among other things:
 

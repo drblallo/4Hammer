@@ -1,0 +1,70 @@
+# Frame storage infrastructure: game subactions are fully delegated, and the
+# constructor call graph has no recursive action path. A context owns one slot
+# for each duplicated frame type; completed result fields are copied by callers
+# when they must outlive reuse. Core sequence pp28-30; this is representation,
+# not a tabletop rule. See doc/action-frame-lifetimes.json and the design guide.
+cls SharedActionFrames:
+    Disembark disembark
+    OrksPsychicTest orks_psychic_test
+    AttackDiceBatch collect_attack_dice
+    AttackWithReactions attack_with_reactions
+    BattleShockTest battle_shock_test
+    Charge charge
+    ChooseAttackModifiers choose_attack_modifiers
+    ChooseWeaponAbilities choose_weapon_abilities
+    CrushingImpact resolve_crushing_impact
+    DamageResolution resolve_damage_jobs
+    DesperateEscapeTest desperate_escape
+    HazardRolls resolve_hazards
+    MeleeMove melee_move
+    MeleeMoveStep melee_move_step
+    MortalWounds resolve_mortal_wounds
+    Move move
+    Movement movement
+    MovementSourceResolution resolve_movement_sources
+    NeuralDisruption neural_disruption
+    OnModelDestroyed on_model_destroyed
+    OrksBecameShocked on_unit_became_battle_shocked
+    OrksDreadherderShooting on_unit_selected_to_shoot
+    OrksEnemyMoveReaction select_orks_enemy_move_reaction
+    OrksFallbackSelection before_fall_back
+    OrksHitInterception on_hit_rolls_resolved
+    OrksMobbed faction_after_charge_shock
+    OrksMoveMode on_move_kind_selected
+    OrksMoveSelection faction_move_selection
+    OrksMovementAbilities on_unit_selected_to_move
+    OrksOffboardSupportSelection choose_orks_offboard_support
+    OrksPackageWindow orks_package_window
+    OrksPostAttack resolve_faction_post_attack
+    OrksPsychic use_orks_psychic
+    GrantedMove granted_move
+    OrksSupportCard use_orks_support_card
+    OrksSurlyReturn return_orks_surly
+    OrksSurly resolve_orks_surly
+    # Command/card healing and on-shock correction are sequential owners.
+    UnitHealing heal_unit
+    ModelReturn return_model
+    OrksRuntherdShock orks_runtherd_shock
+    OrksWagonChargeEnd after_charge_effects
+    OrksWagonMoveEnd orks_wagon_move_end
+    PickFaction pick_army
+    PostMoveEmbark post_move_embark
+    RegainCoherency regain_coherency
+    RevalidateAttackTargets revalidate_attack_targets
+    RollStat evaluate_random_stat
+    SelectOrksDetachments select_orks_detachments
+    SelectOrksOptions select_orks_options
+    SelectWarlord select_orks_warlord
+    SelectedFight selected_fight
+    SelectedShooting selected_shooting
+    ShadowInTheWarp shadow_in_the_warp
+    SourceEventResolution resolve_source_event
+    TimingHeroicIntervention timing_heroic_intervention
+    TimingOathOfMoment timing_oath_of_moment
+    TimingObjectiveStratagem timing_objective_stratagem
+    TimingOverwatch timing_overwatch
+    TimingRapidIngress timing_rapid_ingress
+    TimingSmokescreen timing_smokescreen
+    TimingWindowResolution resolve_timing_window
+    WeaponStatRoll evaluate_weapon_characteristic
+    WoundPrevention prevent_wound_loss

@@ -20,8 +20,8 @@ SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 @functools.cache
 def rules():
     texts = []
-    for path in sorted(glob.glob(os.path.join(SRC, "*.rl"))):
-        if not path.endswith("_ui.rl"):
+    for path in sorted(glob.glob(os.path.join(SRC, "**", "*.rl"), recursive=True)):
+        if not path.endswith(("game_ui.rl", "game_orders.rl")):
             with open(path) as file:
                 texts.append(file.read())
     return "\n".join(texts)
