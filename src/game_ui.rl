@@ -267,8 +267,6 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         say(out, "Battle-shock test"s, "Use Insane Bravery to pass it without rolling?"s)
     else if can game.use_shadow_in_the_warp(true):
         say(out, "Shadow in the Warp"s, "Unleash it now, once in the battle?"s)
-    else if can game.use_gilded_spear(true):
-        say(out, "The Gilded Spear"s, "Use the stratagem to move two inches more?"s)
     else if can game.select_ability(true):
         say(out, "Choose an ability"s, "Which one do the weapons of the unit gain?"s)
     else if can game.apply_attack_modifier(true):

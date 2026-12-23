@@ -897,16 +897,6 @@ act use_attack_stratagems(ctx Board board,
             board.attack_info.profile_hit_roll_bonus.append(Profile::aranis_zarkan)
             board.attack_info.profile_wound_roll_bonus.append(Profile::aranis_zarkan)
 
-        if board.players_faction[int(!target_player)] == Faction::tristraen_gilded_blade:
-
-            actions:
-                act use_dacatarai_stance() 
-                board.attack_info.add_sustained_hits(1)
-                act use_rendax_stance()             
-                board.attack_info.add_letal_hits()
-
-
-
 # Select weapons for this model without rolling any hit/wound dice (p.16).
 # Retain the existing SelectWeapon numeric payload and Skip button; melee must
 # select its ordinary weapon, then may select additional Extra Attacks weapons.
@@ -2269,7 +2259,7 @@ act desperate_escape(ctx Board board, frm UnitID id) -> DesperateEscapeTest:
 # Choose an explicit mutually exclusive move. Random M is determined once
 # when selected; advance roll and fall-back hazards precede paths (p.33;
 # supplied appendix 02.02.03). A failed staged move can be retried (p.12).
-act movement(ctx Board board, frm UnitID id, frm Bool use_the_gilded_spear) -> Movement:
+act movement(ctx Board board, frm UnitID id) -> Movement:
     board.shared_actions.on_unit_selected_to_move = on_unit_selected_to_move(board, id)
     subaction*(board) board.shared_actions.on_unit_selected_to_move
     board.shared_actions.faction_move_selection = before_move_kind_selection(board, id)
@@ -2291,7 +2281,7 @@ act movement(ctx Board board, frm UnitID id, frm Bool use_the_gilded_spear) -> M
         frm random_m_result_snapshot_3 = board.shared_actions.evaluate_random_stat.result
         board[id].movement_override = max(1, random_m_result_snapshot_3.value) + 1
     while !selected:
-        frm core_choice = core_move_kind_choice(board, id, use_the_gilded_spear)
+        frm core_choice = core_move_kind_choice(board, id)
         frm faction_choice = choose_special_move(board, id)
         subaction(board) core_choice, faction_choice
         if core_choice.started:
@@ -2858,22 +2848,14 @@ act core_movement_phase_choice(ctx Board board) -> CoreMovementPhaseChoice:
             frm disembark_mode_snapshot = board.shared_actions.disembark.mode
             frm disembark_slot_snapshot = board.shared_actions.disembark.passenger_slot
             if disembark_completed and disembark_mode_snapshot == DisembarkMode::tactical and !board[disembark_slot_snapshot].empty():
-                board.shared_actions.movement = movement(board, disembark_slot_snapshot, false)
+                board.shared_actions.movement = movement(board, disembark_slot_snapshot)
                 subaction*(board) board.shared_actions.movement
         act end_move() {movement_selection_complete(board, board.current_player)}
             started = true
             finished = true
         act move_unit(frm UnitID id) {id.get() < board.units.size(), has_live_model(board[id]), !board[id].off_battlefield, !board[id].has_keyword(Keyword::aircraft), board[id].owned_by_player1 == board.current_player, board[id].history.selected_move_phase != board.phase_serial.value + 1}
             started = true
-            frm use_gilded_spear = false
-            # Preserve this legacy supplied-roster hook without inventing
-            # new faction authority; exact faction replacement is task 17.
-            if board.get_current_player_faction() == Faction::tristraen_gilded_blade and board.can_target_strat(board.current_player, Stratagem::the_gilded_spear, board[id]):
-                act use_gilded_spear(Bool do_it)
-                use_gilded_spear = do_it
-                if do_it:
-                    board.commit_stratagem(board.current_player, Stratagem::the_gilded_spear, board[id])
-            board.shared_actions.movement = movement(board, id, use_gilded_spear)
+            board.shared_actions.movement = movement(board, id)
             subaction*(board) board.shared_actions.movement
         act select_reserve_unit(frm UnitID reserve_id) {reserve_id.get() < board.reserve_units.size(), has_live_model(board.reserve_units[reserve_id.get()]), board.reserve_units[reserve_id.get()].owned_by_player1 == board.current_player, board.reserve_units[reserve_id.get()].history.selected_move_phase != board.phase_serial.value + 1}
             started = true
@@ -2929,7 +2911,7 @@ act core_charge_choice(ctx Board board, ctx FactionChargeProgress progress, ctx 
             subaction*(board) board.shared_actions.resolve_crushing_impact
 
 # Ordinary move selection and Advance/Fall Back core procedure, with source hooks at their original boundaries (core p33).
-act core_move_kind_choice(ctx Board board, frm UnitID id, frm Bool use_the_gilded_spear) -> CoreMoveKindChoice:
+act core_move_kind_choice(ctx Board board, frm UnitID id) -> CoreMoveKindChoice:
     frm started = false
     frm kind : MovementKind
     frm extra : StatModifier
@@ -2940,11 +2922,9 @@ act core_move_kind_choice(ctx Board board, frm UnitID id, frm Bool use_the_gilde
         act normal_move() {battlefield_move_eligible(board, id, MovementKind::normal)}
             started = true
             kind = MovementKind::normal
-            extra = 2 * int(use_the_gilded_spear)
         act advance(Bool do_it) {battlefield_move_eligible(board, id, MovementKind::advance)}
             started = true
             kind = MovementKind::normal
-            extra = 2 * int(use_the_gilded_spear)
             if do_it:
                 kind = MovementKind::advance
                 board.shared_actions.on_move_kind_selected = on_move_kind_selected(board, id, kind)

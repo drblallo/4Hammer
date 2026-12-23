@@ -135,7 +135,6 @@ enum Faction:
     insidious_infiltrators
     zarkan_daemonkin
     morgrim_butchas
-    tristraen_gilded_blade
     vengeful_brethren
 
     fun equal(Faction other) -> Bool:
@@ -181,11 +180,6 @@ enum Keyword:
     beast_snagga
     beastboss
     squighog_boyz
-    blade_champion
-    tristraen
-    custodian_guard
-    custodian_wardens
-    allarus_custodians
     terminator
     gravis
     master_zacharial
@@ -402,46 +396,6 @@ enum Profile:
         Int leadership = 7
         Int control = 2
         Float base_size = 90.0
-    tristraen:
-        Int movement = 6
-        Int thoughness = 6
-        Int save = 2
-        Int invuln_save = 4
-        Int feel_no_pain = 10
-        Int wounds = 6
-        Int leadership = 6
-        Int control = 2
-        Float base_size = 40.0
-    custodian_wardens:
-        Int movement = 6
-        Int thoughness = 6
-        Int save = 2
-        Int invuln_save = 4
-        Int feel_no_pain = 10
-        Int wounds = 3
-        Int leadership = 6
-        Int control = 2
-        Float base_size = 40.0
-    allarus_custodians:
-        Int movement = 5
-        Int thoughness = 7
-        Int save = 2
-        Int invuln_save = 4
-        Int feel_no_pain = 10
-        Int wounds = 4
-        Int leadership = 6
-        Int control = 2
-        Float base_size = 40.0
-    custodian_guard:
-        Int movement = 6
-        Int thoughness = 6
-        Int save = 2
-        Int invuln_save = 4
-        Int feel_no_pain = 10
-        Int wounds = 4
-        Int leadership = 6
-        Int control = 2
-        Float base_size = 40.0
     master_zacharial:
         Int movement = 5
         Int thoughness = 6
@@ -1315,8 +1269,6 @@ enum Stratagem:
     demonic_fervour:
         Int cost = 1
     overawing_magnificence:
-        Int cost = 1
-    the_gilded_spear:
         Int cost = 1
     relic_munitions:
         Int cost = 1

@@ -79,8 +79,6 @@ act pick_army(ctx Board board, frm Bool current_player) -> PickFaction:
         board.players_faction[int(current_player)] = make_zarkan_deamonkin(board.reserve_units, current_player)
         act pick_morgrim_butcha()
         board.players_faction[int(current_player)] = make_faction_starter_roster(board.reserve_units, current_player)
-        act pick_tristean_gilded_blade()
-        board.players_faction[int(current_player)] = make_tristrean_gilded_blade(board.reserve_units, current_player)
 
         act pick_vengeful_brethren()
         board.players_faction[int(current_player)] = make_vengeful_brethren(board.reserve_units, current_player)
@@ -122,8 +120,6 @@ fun army_faction_for_roster(Faction roster) -> ArmyFaction:
         return ArmyFaction::chaos_space_marines
     if roster == Faction::morgrim_butchas:
         return ArmyFaction::orks
-    if roster == Faction::tristraen_gilded_blade:
-        return ArmyFaction::adeptus_custodes
     return ArmyFaction::space_marines
 
 # Predict whether selected configuration grants Battleline to unit before

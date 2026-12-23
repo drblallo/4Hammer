@@ -279,8 +279,6 @@ fun<A> choice_text(A order, Bool value) -> String:
         return yes_no(value, "Lethal hits"s, "Sustained hits"s)
     if order is GameUseShadowInTheWarp:
         return yes_no(value, "Unleash the shadow"s, "Not now"s)
-    if order is GameUseGildedSpear:
-        return yes_no(value, "Use the Gilded Spear"s, "Not now"s)
     if order is GameTakeToSkies or order is GameChargeTakeToSkies or order is GameChooseReactiveSkies:
         return yes_no(value, "Take to the skies"s, "Stay grounded"s)
     if order is GameWalkerMobile:
@@ -406,8 +404,6 @@ fun<A> plain_text(Game game, A order) -> String:
         return "Zarkan's Daemonkin"s
     if order is GamePickMorgrimButcha:
         return "Morgrim's Butchas"s
-    if order is GamePickTristeanGildedBlade:
-        return "Tristraen's Gilded Blade"s
     if order is GamePickVengefulBrethren:
         return "Vengeful Brethren"s
     if order is GamePickCustomOrks:

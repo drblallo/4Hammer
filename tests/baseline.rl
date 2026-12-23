@@ -617,7 +617,7 @@ fun test_orks17b_roster_identities_and_armies() -> Bool:
     let orks : UnitVector
     let chaos_roster = make_zarkan_deamonkin(chaos, false)
     let ork_roster = make_orks_starter_roster(orks, true)
-    return chaos_roster == Faction::zarkan_daemonkin and ork_roster == Faction::morgrim_butchas and army_faction_for_roster(chaos_roster) == ArmyFaction::chaos_space_marines and army_faction_for_roster(ork_roster) == ArmyFaction::orks and army_faction_for_roster(Faction::strike_force_octavius) == ArmyFaction::space_marines and army_faction_for_roster(Faction::vengeful_brethren) == ArmyFaction::space_marines and army_faction_for_roster(Faction::insidious_infiltrators) == ArmyFaction::tyranids and army_faction_for_roster(Faction::tristraen_gilded_blade) == ArmyFaction::adeptus_custodes
+    return chaos_roster == Faction::zarkan_daemonkin and ork_roster == Faction::morgrim_butchas and army_faction_for_roster(chaos_roster) == ArmyFaction::chaos_space_marines and army_faction_for_roster(ork_roster) == ArmyFaction::orks and army_faction_for_roster(Faction::strike_force_octavius) == ArmyFaction::space_marines and army_faction_for_roster(Faction::vengeful_brethren) == ArmyFaction::space_marines and army_faction_for_roster(Faction::insidious_infiltrators) == ArmyFaction::tyranids
 
 # Three distinct packages, even War Horde plus two others, use no DP budget.
 fun test_orks17b_unique_three_package_bound() -> Bool:
@@ -3676,7 +3676,7 @@ fun test_movement11_mandatory_selection_including_reserves() -> Bool:
 fun test_movement11_stationary_has_no_move_event() -> Bool:
     let board = movement11_fixture()
     let before = board[0][0].position
-    let selected = movement(board, unit_id(0), false)
+    let selected = movement(board, unit_id(0))
     selected.remain_stationary(board)
     return selected.is_done() and board[0][0].position.x == before.x and board[0][0].position.y == before.y and board[0].history.last_move_phase == 0 and board[0].history.selected_move_phase == board.phase_serial.value + 1 and board[0].can_charge == true
 
@@ -3738,7 +3738,7 @@ fun test_movement11_free_rotation_and_invalid_model_id() -> Bool:
 fun test_movement11_advance_roll_budget_and_flags() -> Bool:
     let board = movement11_fixture()
     board.command_points[0] = 0
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.advance(board, true)
     sequence.roll(board, attack_test_die(6))
     if !(can sequence.move_to(board, board_position(17, 5))) or (can sequence.move_to(board, board_position(18, 5))):
@@ -3753,7 +3753,7 @@ fun test_movement11_ordered_retreat_path_and_flags() -> Bool:
     enemy.owned_by_player1 = true
     enemy[0].position = board_position(7, 5)
     board.units.append(enemy)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.ordered_retreat(board)
     if can sequence.roll(board, attack_test_die(3)) or can sequence.move_to(board, board_position(11, 5)):
         return false
@@ -3768,7 +3768,7 @@ fun test_movement11_desperate_escape_hazards_and_post_shock() -> Bool:
     enemy.owned_by_player1 = true
     enemy[0].position = board_position(7, 5)
     board.units.append(enemy)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.desperate_escape(board)
     sequence.roll(board, attack_test_die(2))
     sequence.select_mortal_model(board, damage_test_model(0))
@@ -3786,7 +3786,7 @@ fun test_movement11_shocked_escape_no_extra_shock_roll() -> Bool:
     enemy.owned_by_player1 = true
     enemy[0].position = board_position(7, 5)
     board.units.append(enemy)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.desperate_escape(board)
     sequence.roll(board, attack_test_die(3))
     sequence.move_to(board, board_position(11, 5))
@@ -3846,7 +3846,7 @@ fun test_movement11_super_heavy_walker_traversal() -> Bool:
 fun test_movement11_walker_mobile_lifetime_and_mortals() -> Bool:
     let board = movement11_fixture()
     board[0][0].abilities.append(AbilityKind::super_heavy_walker)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.normal_move(board)
     sequence.walker_mobile(board, true)
     if !board[0][0].has_keyword(Keyword::mobile):
@@ -3957,7 +3957,7 @@ fun test_movement11_random_movement_once_for_unit() -> Bool:
     board[0][0].has_random_movement = true
     board[0][0].random_movement = dice_stat(3)
     board.command_points[0] = 5
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.quantity(board, attack_test_die(2))
     if can sequence.reroll(board, attack_test_die(3)):
         return false
@@ -6720,7 +6720,7 @@ fun test_transport16_tactical_requires_followup_move() -> Bool:
     sequence.use_legal_disembark_setup(board)
     if !sequence.is_done() or !sequence.completed:
         return false
-    let followup = movement(board, sequence.passenger_slot, false)
+    let followup = movement(board, sequence.passenger_slot)
     if (can followup.remain_stationary(board)) or !(can followup.normal_move(board)) or !(can followup.advance(board, true)):
         return false
     followup.normal_move(board)
@@ -7857,7 +7857,7 @@ fun test_compound17d_unit_random_movement() -> Bool:
     let board = movement11_fixture()
     board[0][0].has_random_movement = true
     board[0][0].random_movement = compound_stat(2, 3, 6)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.quantity(board, attack_test_die(2))
     sequence.quantity(board, attack_test_die(3))
     return board[0].movement_override.value == 12 and can sequence.normal_move(board)
@@ -8817,7 +8817,7 @@ fun test_orks17f_charge_restrictions_and_reset() -> Bool:
 fun test_orks17f_actual_advance_reroll() -> Bool:
     let board = orks17f_fixture()
     board.begin_phase(BattlePhase::movement)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.advance(board, true)
     let die : Dice
     die = 2
@@ -13415,7 +13415,7 @@ fun test_orks17p2_shokk_actual_selection_and_six() -> Bool:
     let board = orks17p2_fixture(make_orks_big_mek(false, false))
     board[1][0].position = board_position(25, 20)
     board.begin_phase(BattlePhase::movement)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.advance(board, true)
     sequence.use_shokk_boosta(board, true)
     sequence.roll(board, attack_test_die(2))
@@ -14499,7 +14499,7 @@ fun test_orks17p3_pulse_jet_actual_move_restrictions_and_defence() -> Bool:
     let engine = orks_datasheet_window(board, orks17p2_source(board, 145))
     engine.choose_shokka_engine(board, OrksEngine::pulse)
     board.begin_phase(BattlePhase::movement)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     sequence.pulse_jet_move(board)
     sequence.roll(board, attack_test_die(6))
     let legal = can sequence.move_to(board, board_position(28, 5))
@@ -15627,7 +15627,7 @@ fun test_faction_dispatch_mandatory_core_choice_still_blocks_finish() -> Bool:
 fun test_faction_dispatch_selected_move_is_atomic() -> Bool:
     let board = orks17f_fixture()
     board.begin_phase(BattlePhase::movement)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     let initial = can sequence.advance(board, true) and can sequence.normal_move(board)
     sequence.advance(board, true)
     let locked = !(can sequence.normal_move(board)) and !(can sequence.remain_stationary(board))
@@ -15645,7 +15645,7 @@ fun test_faction_dispatch_special_move_is_peer_and_atomic() -> Bool:
     grant.kind = RuleEffectKind::pulse_engine
     grant.amount = 1
     board[0][0].rule_effects.append(grant)
-    let sequence = movement(board, unit_id(0), false)
+    let sequence = movement(board, unit_id(0))
     let peers = can sequence.normal_move(board) and can sequence.pulse_jet_move(board)
     sequence.pulse_jet_move(board)
     let locked = !(can sequence.normal_move(board))
