@@ -194,7 +194,7 @@ fun<A> bank_of(Game game, A order) -> Bank:
         return Bank::reserves
     if order is GameRemoveCustodesUnit or order is GameChooseSwiftUnit or order is GameChooseEnhancedUnit:
         return Bank::reserves
-    if order is GameSelectDisembarkingUnit or order is GameChooseEmergencyPassenger or order is GameSelectFiringDeckPassenger or order is GameChoosePilinOutPassenger:
+    if order is GameChooseEmbarkedBeacon or order is GameSelectDisembarkingUnit or order is GameChooseEmergencyPassenger or order is GameSelectFiringDeckPassenger or order is GameChoosePilinOutPassenger:
         return Bank::embarked
     if order is GameChooseOrksOffboardUnit or order is GameChooseOffboardDreadUnit or order is GameChooseMakariUnit:
         return source_bank(game.board.orks_support_bank)
@@ -234,7 +234,7 @@ fun<A> needs_name(A order) -> Bool:
         return true
     if order is GameChooseMobMentalitySource or order is GameChooseSupremeKunninUnit or order is GameRemoveOrksMusterUnit or order is GameRemoveCustodesUnit or order is GameFactionCounteroffensive or order is GameProsecuteUnit:
         return true
-    if order is GameAttachUnit or order is GameSelectNeuralDisruptionTarget:
+    if order is GameAttachUnit or order is GameSelectNeuralDisruptionTarget or order is GamePlunder or order is GameCleanse:
         return true
     return false
 
@@ -245,8 +245,32 @@ fun yes_no(Bool value, String yes, String no) -> String:
         return yes
     return no
 
-fun objective_text(Int objective) -> String:
-    return ["left"s, "right"s, "upper"s, "lower"s][objective] + " objective"s
+# An objective, by whose home it is or by where the interface shows it: the
+# length of the table goes from the first player, on the left, to the second.
+fun objective_text(Game game, Int objective) -> String:
+    let home = game.board.objectives[objective].home.value
+    if home == ObjectiveHome::army_0.value:
+        return "home of Player 1"s
+    if home == ObjectiveHome::army_1.value:
+        return "home of Player 2"s
+    let at = game.board.objective_position(objective)
+    let row = ""s
+    if at.x.value < 17:
+        row = "upper "s
+    else if at.x.value > 27:
+        row = "lower "s
+    if at.y.value > 35:
+        return row + "left objective"s
+    if at.y.value < 25:
+        return row + "right objective"s
+    if row.size() == 0:
+        return "central objective"s
+    return row + "objective"s
+
+fun secondary_text(SecondaryMission card) -> String:
+    if card == SecondaryMission::secure_no_mans_land:
+        return "Secure no man's land"s
+    return readable(to_string(card))
 
 fun source_text(Game game, Int event) -> String:
     ref board = game.board
@@ -271,6 +295,10 @@ fun group_text(Game game, Int group) -> String:
     return out
 
 fun<A> choice_text(Game game, A order, Bool value) -> String:
+    if order is GameChooseSecondaryApproach:
+        return yes_no(value, "Tactical: draw cards during the battle"s, "Fixed: choose two cards now"s)
+    if order is GameReplaceSecondary:
+        return yes_no(value, "Draw another card"s, "Keep it"s)
     if order is GameKeepIt:
         return yes_no(value, "Keep it"s, "Roll again"s)
     if order is GameAdvance:
@@ -480,6 +508,20 @@ fun<A> enum_order_text(Game game, A order) -> String:
         return s(order.custodes_sheet.label())
     if order is GameChooseOrksMusterUnit:
         return readable(to_string(order.sheet))
+    if order is GameChooseFixedSecondary:
+        return secondary_text(order.card)
+    if order is GameScoreSecondary:
+        return secondary_text(order.card) + ": score "s + to_string(secondary_points(board, order.card, board.current_decision_maker))
+    if order is GameSwapSecondary:
+        return "Replace "s + secondary_text(order.card) + " (1 CP)"s
+    if order is GameDiscardSecondary:
+        return "Discard "s + secondary_text(order.card)
+    if order is GameDrawSecondary:
+        return secondary_text(order.drawn_card)
+    if order is GameChooseBattlefield:
+        return readable(to_string(order.battlefield))
+    if order is GameChooseLayout:
+        return "Layout "s + to_string(order.letter)
     if order is GameChooseShootingKind:
         return readable(to_string(order.kind)) + " shooting"s
     if order is GameChooseFightKind:
@@ -543,17 +585,19 @@ fun<A> number_text(Game game, A order) -> String:
     if order is GameChooseOrksMusterValue:
         return orks_active_muster_value_label(board, order.value.value)
     if order is GameUseDutyAndHonour:
-        return "Hold the "s + objective_text(order.objective.value) + " (1 CP)"s
+        return "Hold the "s + objective_text(game, order.objective.value) + " (1 CP)"s
     if order is GameUsePheromoneTrail:
-        return "Mark the "s + objective_text(order.phero_objective.value) + " (1 CP)"s
+        return "Mark the "s + objective_text(game, order.phero_objective.value) + " (1 CP)"s
     if order is GameChooseOrksSecuredObjective:
-        return "Secure the "s + objective_text(order.objective.value)
+        return "Secure the "s + objective_text(game, order.objective.value)
     if order is GameSecureBastion:
-        return "Secure the "s + objective_text(order.objective.value)
+        return "Secure the "s + objective_text(game, order.objective.value)
     if order is GameVictoryBeforeDeath:
-        return "Victory Before Death: secure the "s + objective_text(order.objective.value) + " (1 CP)"s
+        return "Victory Before Death: secure the "s + objective_text(game, order.objective.value) + " (1 CP)"s
+    if order is GameChooseTemptingTarget:
+        return "The "s + objective_text(game, order.tempting.value)
     if order is GameChooseMeleeObjective:
-        return "Consolidate to the "s + objective_text(order.objective_id.value)
+        return "Consolidate to the "s + objective_text(game, order.objective_id.value)
     for field of order:
         if field is MovementRotation:
             return "Turn to "s + to_string(field.value) + " degrees"s
@@ -602,6 +646,12 @@ fun<A> plain_text(Game game, A order) -> String:
         return "No reaction"s
     if order is GameNoDefensiveStratagem or order is GameNoOffensiveStratagem:
         return "No stratagem"s
+    if order is GameKeepSecondaries:
+        return "Keep the secondary missions"s
+    if order is GameFinishScoring:
+        return "Score nothing more now"s
+    if order is GameLeaveUnguarded:
+        return "No unit guards it"s
     if order is GameEndMove:
         return "End the movement phase"s
     if order is GameEndShootingPhase:
@@ -632,6 +682,12 @@ fun<A> unit_order_name(A order) -> String:
         return "Smokescreen (1 CP)"s
     if order is GameOverwatch:
         return "Overwatch (1 CP)"s
+    if order is GamePlunder:
+        return "Plunder the terrain"s
+    if order is GameCleanse:
+        return "Cleanse the objective"s
+    if order is GameChooseEmbarkedBeacon:
+        return "Beacon"s
     if order is GameRemoveOrksMusterUnit or order is GameRemoveCustodesUnit:
         return "Remove"s
     if order is GameUseOrksDatasheetMovement or order is GameUseOrksMovementSupport:

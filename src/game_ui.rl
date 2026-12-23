@@ -12,17 +12,22 @@ import game_orders
 import ui.scene
 
 # pixels for each inch of the table
-const SQUARE = 20
+const SQUARE = 16
 
 cls Pixel:
     Int x
     Int y
 
-fun square_pixel(BoardPosition position) -> Pixel:
+# The table lies on its side, with the first player on the left: its length,
+# which is y in the rules, goes along the screen.
+fun table_pixel(Int x, Int y) -> Pixel:
     let at : Pixel
-    at.x = position.x.value * SQUARE + (SQUARE / 2)
-    at.y = position.y.value * SQUARE + (SQUARE / 2)
+    at.x = (BOARD_HEIGHT - y) * SQUARE
+    at.y = x * SQUARE
     return at
+
+fun square_pixel(BoardPosition position) -> Pixel:
+    return table_pixel(position.x.value, position.y.value)
 
 fun square_at(Game game, Int x, Int y) -> Pixel:
     return square_pixel(make_board_position(x, y))
@@ -42,9 +47,9 @@ fun shown_at(Unit unit, Int model) -> Pixel:
         if models[i].is_alive() and models[i].position.x.value == models[model].position.x.value and models[i].position.y.value == models[model].position.y.value:
             before = before + 1
     let step = 2 * base_radius(models[model]) + 4
-    if at.y > BOARD_HEIGHT * SQUARE / 2:
+    if at.x > BOARD_HEIGHT * SQUARE / 2:
         step = step * -1
-    at.y = at.y + before * step
+    at.x = at.x + before * step
     return at
 
 # about the pixels of a letter of a name
@@ -57,9 +62,9 @@ fun half_width(Unit unit) -> Int:
 # Above the middle of the models of a unit, and inside the table: a unit at
 # its upper edge has the name below.
 fun name_over(Unit unit) -> Pixel:
-    let left = BOARD_WIDTH * SQUARE
+    let left = BOARD_HEIGHT * SQUARE
     let right = 0
-    let top = BOARD_HEIGHT * SQUARE
+    let top = BOARD_WIDTH * SQUARE
     let bottom = 0
     for i in range(unit.models.size()):
         if !unit.models[i].is_alive() or unit.models[i].off_battlefield:
@@ -71,7 +76,7 @@ fun name_over(Unit unit) -> Pixel:
         bottom = max(bottom, at.y + base_radius(unit.models[i]))
     let half = half_width(unit)
     let out : Pixel
-    out.x = max(half, min((left + right) / 2, BOARD_WIDTH * SQUARE - half))
+    out.x = max(half, min((left + right) / 2, BOARD_HEIGHT * SQUARE - half))
     out.y = top - 13
     if out.y < NAME_HEIGHT / 2:
         out.y = bottom + 13
@@ -139,6 +144,9 @@ cls Side:
     String faction
     Int points
     String commands
+    # the points of the secondary missions, and those that can be scored
+    String scored
+    Vector<String> missions
     Bool second
     # whether the next decision is of this player
     Bool decides
@@ -152,6 +160,14 @@ fun side(Game game, Bool player) -> Side:
     out.commands = to_string(commands) + " command points"s
     if commands == 1:
         out.commands = "1 command point"s
+    ref hand = game.board.missions.hands[int(player)]
+    let card : SecondaryMission
+    for i in range(MAX_SECONDARIES):
+        card.value = i
+        if hand.active[i]:
+            out.missions.append(secondary_text(card))
+    if game.board.missions.enabled:
+        out.scored = to_string(hand.points.value) + " from secondary missions"s
     out.decides = !game.is_done() and game.board.current_decision_maker == player
     if has_started(game) or has_units(game, player):
         out.faction = faction_text(game.board.players_faction[int(player)])
@@ -247,6 +263,29 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         say(out, "Transports"s, "Click a unit in reserve that starts the battle in a transport."s)
     else if can game.cancel_formation_embark() or can game.cancel_formation_carrier():
         say(out, "Transports"s, "Click the transport in reserve that carries the unit."s)
+    else if can game.choose_layout(LayoutLetter::a):
+        say(out, "Choose the layout"s, "Each has other terrain, objectives and deployment zones."s)
+    else if can game.choose_battlefield(Battlefield::disruption_vs_disruption):
+        say(out, "Choose the battlefield"s, "What the two armies came for decides which layouts can be played."s)
+    else if can game.choose_secondary_approach(true):
+        say(out, "Secondary missions"s, "Two fixed cards for the whole battle, or two new cards in each of your turns?"s)
+    else if fixes_secondary(game):
+        say(out, "Secondary missions"s, "Choose the two that you score in the whole battle."s)
+    else if can game.replace_secondary(true):
+        say(out, "You drew "s + secondary_text(game.board.missions.offered), "Draw another card in its place?"s)
+    else if can game.leave_unguarded():
+        say(out, "Burden of trust"s, "Click the unit that guards the "s + objective_text(game, game.board.missions.guarded.value) + "."s)
+    else if chooses_beacon(game):
+        say(out, "Beacon"s, "Click your unit that scores by staying out of your deployment zone."s)
+    else if chooses_tempting_target(game):
+        say(out, "A tempting target"s, "Which objective does your opponent score for controlling it?"s)
+    else if can game.finish_scoring():
+        say(out, "Secondary missions"s, "Score a card and discard it, or keep it to score it later."s)
+    else if can game.keep_secondaries():
+        if game.board.timing.phase == BattlePhase::command:
+            say(out, "Secondary missions"s, "Pay a command point to replace a card? This can be done once in the battle."s)
+        else:
+            say(out, "Secondary missions"s, "Discard cards? The first one gives a command point."s)
     else if can game.finish_reserve_selection():
         say(out, "Strategic reserves"s, "Click the units that arrive later in the battle."s)
     else if can game.done_deploying() or deploys(game):
@@ -318,6 +357,27 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         else:
             say(out, named, "Click what is circled, or an order below."s)
     return out
+
+fun fixes_secondary(Game game) -> Bool:
+    let card : SecondaryMission
+    for value in enumerate(card):
+        if can game.choose_fixed_secondary(value):
+            return true
+    return false
+
+fun chooses_beacon(Game game) -> Bool:
+    let unit : UnitID
+    for value in enumerate(unit):
+        if can game.choose_beacon(value) or can game.choose_embarked_beacon(value):
+            return true
+    return false
+
+fun chooses_tempting_target(Game game) -> Bool:
+    let objective : ObjectiveIndex
+    for value in enumerate(objective):
+        if can game.choose_tempting_target(value):
+            return true
+    return false
 
 fun chooses_detachment(Game game) -> Bool:
     let detachment : OrksDetachment
@@ -607,18 +667,24 @@ fun rim_radius(Model model) -> Int:
 cls HeldObjective:
     # -1 for nobody
     Int controller
+    # the range is a terrain area, and not 3 inches around the marker
+    Bool in_terrain
 
 # not under the orders that cover the empty table
 fun objectives(Game game) -> Vector<HeldObjective> { !(can many_choices(game)) }:
     let out : Vector<HeldObjective>
-    for i in range(4):
+    for i in range(game.board.objective_count()):
         let objective : HeldObjective
         objective.controller = game.board.get_objective_controller(i)
+        objective.in_terrain = game.board.objectives[i].terrain_objective
         out.append(objective)
     return out
 
 fun objective_at(Game game, Int objective) -> Pixel:
     return square_pixel(game.board.objective_position(objective))
+
+fun is_in_terrain(HeldObjective objective) -> Bool:
+    return objective.in_terrain
 
 fun is_of_first_player(HeldObjective objective) -> Bool:
     return objective.controller == 0
@@ -629,27 +695,123 @@ fun is_of_second_player(HeldObjective objective) -> Bool:
 # lines every four inches, to judge distances
 fun columns(Game game) -> Vector<Int>:
     let out : Vector<Int>
-    for i in range(BOARD_WIDTH / 4 - 1):
+    for i in range(BOARD_HEIGHT / 4 - 1):
         out.append(i)
     return out
 
 fun rows(Game game) -> Vector<Int>:
     let out : Vector<Int>
-    for i in range(BOARD_HEIGHT / 4):
+    for i in range(BOARD_WIDTH / 4 - 1):
         out.append(i)
     return out
 
 fun column_at(Game game, Int column) -> Pixel:
     let at : Pixel
     at.x = (column + 1) * 4 * SQUARE
-    at.y = BOARD_HEIGHT * SQUARE / 2
+    at.y = BOARD_WIDTH * SQUARE / 2
     return at
 
 fun row_at(Game game, Int row) -> Pixel:
     let at : Pixel
-    at.x = BOARD_WIDTH * SQUARE / 2
+    at.x = BOARD_HEIGHT * SQUARE / 2
     at.y = (row + 1) * 4 * SQUARE
     return at
+
+cls ShownArea:
+    TerrainArea area
+    # an objective is in it, and who holds that one, or -1
+    Bool has_objective
+    Int controller
+
+fun terrain(Game game) -> Vector<ShownArea>:
+    ref board = game.board
+    let out : Vector<ShownArea>
+    for i in range(board.terrain_areas.size()):
+        let shown : ShownArea
+        shown.area = board.terrain_areas[i]
+        shown.controller = -1
+        for objective in range(board.objective_count()):
+            if board.objectives[objective].terrain_objective and is_same_area(board.terrain_areas, i, board.objectives[objective].area_id.value):
+                shown.has_objective = true
+                shown.controller = board.get_objective_controller(objective)
+        out.append(shown)
+    return out
+
+fun area_at(Game game, Int area) -> Pixel:
+    let at : Pixel
+    return at
+
+fun is_dense(ShownArea shown) -> Bool:
+    return shown.area.dense
+
+fun has_objective(ShownArea shown) -> Bool:
+    return shown.has_objective
+
+fun is_of_first_player_area(ShownArea shown) -> Bool:
+    return shown.controller == 0
+
+fun is_of_second_player_area(ShownArea shown) -> Bool:
+    return shown.controller == 1
+
+fun area_shape(ShownArea shown) -> Vector<Pixel>:
+    let out : Vector<Pixel>
+    for i in range(4):
+        out.append(table_pixel(shown.area.corners[i].x.value, shown.area.corners[i].y.value))
+    return out
+
+# The border of the zone where a player deploys. That of the attacker is as in
+# deployment_maps.rl, and that of the defender opposite to it.
+fun zone_shape(DeploymentMap map_kind, Bool attacker) -> Vector<Pixel>:
+    let out : Vector<Pixel>
+    out.append(table_pixel(0, 0))
+    if map_kind == DeploymentMap::crucible_of_battle:
+        out.append(table_pixel(BOARD_WIDTH, 0))
+        out.append(table_pixel(0, 30))
+    else if map_kind == DeploymentMap::dawn_of_war:
+        out.append(table_pixel(12, 0))
+        out.append(table_pixel(12, BOARD_HEIGHT))
+        out.append(table_pixel(0, BOARD_HEIGHT))
+    else if map_kind == DeploymentMap::hammer_and_anvil:
+        out.append(table_pixel(BOARD_WIDTH, 0))
+        out.append(table_pixel(BOARD_WIDTH, 18))
+        out.append(table_pixel(0, 18))
+    else if map_kind == DeploymentMap::search_and_destroy:
+        out.append(table_pixel(22, 0))
+        # around the 9 inches of the centre
+        for step in range(19):
+            let along = float(step) / 2.0
+            let corner : Pixel
+            let away = sqrt(81.0 - along * along)
+            corner.x = int((30.0 + away) * float(SQUARE))
+            corner.y = int((22.0 - along) * float(SQUARE))
+            out.append(corner)
+        out.append(table_pixel(0, 30))
+    else if map_kind == DeploymentMap::sweeping_engagement:
+        out.append(table_pixel(14, 0))
+        out.append(table_pixel(14, 30))
+        out.append(table_pixel(8, 30))
+        out.append(table_pixel(8, BOARD_HEIGHT))
+        out.append(table_pixel(0, BOARD_HEIGHT))
+    else if map_kind == DeploymentMap::tipping_point:
+        out.append(table_pixel(BOARD_WIDTH, 0))
+        out.append(table_pixel(BOARD_WIDTH, 12))
+        out.append(table_pixel(22, 12))
+        out.append(table_pixel(22, 20))
+        out.append(table_pixel(0, 20))
+    if !attacker:
+        for i in range(out.size()):
+            out[i].x = BOARD_HEIGHT * SQUARE - out[i].x
+            out[i].y = BOARD_WIDTH * SQUARE - out[i].y
+    return out
+
+fun has_layout(Game game) -> Bool:
+    return !(game.board.deployment_map == DeploymentMap::open_table)
+
+fun first_zone(Game game) -> Vector<Pixel> { has_layout(game) }:
+    return zone_shape(game.board.deployment_map, false)
+
+fun second_zone(Game game) -> Vector<Pixel> { has_layout(game) }:
+    return zone_shape(game.board.deployment_map, true)
 
 # ---- colors and texts
 
@@ -657,18 +819,47 @@ fun row_at(Game game, Int row) -> Pixel:
 
 using Small = Label<Text{}>
 
-# The size of BOARD_WIDTH by BOARD_HEIGHT squares, which tests/test_ui.py
+# The size of BOARD_HEIGHT by BOARD_WIDTH squares, which tests/test_ui.py
 # checks. rlc does not compile constants inside of a Rectangle.
-using Ground = Filled<Rectangle{width: 880, height: 600, color: Rgb{r: 41, g: 58, b: 50}}>
-using ColumnLine = Filled<Rectangle{width: 1, height: 600, color: Rgb{r: 50, g: 70, b: 60}}>
-using RowLine = Filled<Rectangle{width: 880, height: 1, color: Rgb{r: 50, g: 70, b: 60}}>
+using Ground = Filled<Rectangle{width: 960, height: 704, color: Rgb{r: 41, g: 58, b: 50}}>
+using ColumnLine = Filled<Rectangle{width: 1, height: 704, color: Rgb{r: 50, g: 70, b: 60}}>
+using RowLine = Filled<Rectangle{width: 960, height: 1, color: Rgb{r: 50, g: 70, b: 60}}>
+
+# where each player deploys
+using Zones = Layers<
+    Polygon<first_zone, Stroke{color: Rgb{r: 41, g: 60, b: 68}}>, Polygon<first_zone, Stroke{width: 1, color: Rgb{r: 62, g: 98, b: 140}}>,
+    Polygon<second_zone, Stroke{color: Rgb{r: 58, g: 56, b: 52}}>, Polygon<second_zone, Stroke{width: 1, color: Rgb{r: 138, g: 76, b: 78}}>
+>
+
+using Terrain = Layers<
+    When<is_dense,
+        Layers<Polygon<area_shape, Stroke{color: Rgb{r: 92, g: 96, b: 98}}>, Polygon<area_shape, Stroke{width: 1, color: Rgb{r: 142, g: 148, b: 150}}>>,
+        Layers<Polygon<area_shape, Stroke{color: Rgb{r: 80, g: 92, b: 62}}>, Polygon<area_shape, Stroke{width: 1, color: Rgb{r: 124, g: 142, b: 92}}>>
+    >,
+    When<has_objective, When<is_of_first_player_area,
+        Polygon<area_shape, Stroke{width: 3, color: Rgb{r: 66, g: 135, b: 235}}>,
+        When<is_of_second_player_area,
+            Polygon<area_shape, Stroke{width: 3, color: Rgb{r: 214, g: 78, b: 84}}>,
+            Polygon<area_shape, Stroke{width: 3, color: Rgb{r: 206, g: 190, b: 110}}>
+        >
+    >>
+>
+
+# an objective in a terrain area, where the whole area is its range
+using TerrainMark = When<is_of_first_player,
+    Layers<Ring<Circle{radius: 9, color: Rgb{r: 66, g: 135, b: 235}}>, Ring<Circle{radius: 9, width: 2, color: Rgb{r: 20, g: 26, b: 34}}>>,
+    When<is_of_second_player,
+        Layers<Ring<Circle{radius: 9, color: Rgb{r: 214, g: 78, b: 84}}>, Ring<Circle{radius: 9, width: 2, color: Rgb{r: 20, g: 26, b: 34}}>>,
+        Layers<Ring<Circle{radius: 9, color: Rgb{r: 206, g: 190, b: 110}}>, Ring<Circle{radius: 9, width: 2, color: Rgb{r: 20, g: 26, b: 34}}>>
+    >
+>
 
 # three inches around an objective, in the color of who controls it
 using ObjectiveMark = When<is_of_first_player,
-    Layers<Ring<Circle{radius: 60, color: Rgb{r: 43, g: 66, b: 84}}>, Ring<Circle{radius: 60, width: 2, color: Rgb{r: 66, g: 135, b: 235}}>>,
+    Layers<Ring<Circle{radius: 48, color: Rgb{r: 43, g: 66, b: 84}}>, Ring<Circle{radius: 48, width: 2, color: Rgb{r: 66, g: 135, b: 235}}>>,
     When<is_of_second_player,
-        Layers<Ring<Circle{radius: 60, color: Rgb{r: 77, g: 57, b: 57}}>, Ring<Circle{radius: 60, width: 2, color: Rgb{r: 214, g: 78, b: 84}}>>,
-        Layers<Ring<Circle{radius: 60, color: Rgb{r: 56, g: 72, b: 58}}>, Ring<Circle{radius: 60, width: 2, color: Rgb{r: 168, g: 160, b: 112}}>>
+        Layers<Ring<Circle{radius: 48, color: Rgb{r: 77, g: 57, b: 57}}>, Ring<Circle{radius: 48, width: 2, color: Rgb{r: 214, g: 78, b: 84}}>>,
+        Layers<Ring<Circle{radius: 48, color: Rgb{r: 56, g: 72, b: 58}}>, Ring<Circle{radius: 48, width: 2, color: Rgb{r: 168, g: 160, b: 112}}>>
     >
 >
 
@@ -695,9 +886,11 @@ fun on_square(type A) -> type:
 
 using Table = Layers<
     Ground,
+    Zones,
+    Computed<terrain, PlacedAt<area_at, Terrain>>,
     Computed<columns, PlacedAt<column_at, ColumnLine>>,
     Computed<rows, PlacedAt<row_at, RowLine>>,
-    Computed<objectives, PlacedAt<objective_at, ObjectiveMark>>,
+    Computed<objectives, PlacedAt<objective_at, When<is_in_terrain, TerrainMark, ObjectiveMark>>>,
     on_square(GameDeployAt),
     on_square(GamePlaceKaptinRedeploy),
     on_square(GameScoutSetupAt),
@@ -718,7 +911,7 @@ using Table = Layers<
     Computed<halos, PlacedAt<halo_at, StackAtPoint, HaloMark>>,
     Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Unmarked<Models>>>>,
     Field<"board", Field<"units", PlacedAt<name_at, UnitName>>>,
-    Computed<many_choices, Boxed<Area{padding: 24}, Wrap<830, Field<"list", List<ChoiceButton>>>>>
+    Computed<many_choices, Boxed<Area{padding: 24}, Wrap<910, Field<"list", List<ChoiceButton>>>>>
 >
 
 using Models = When<is_second_player,
@@ -747,7 +940,11 @@ using SideCard = Column<
     Row<
         Style<Sizes{font: 34, weight: bold}, Field<"points">>,
         Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Column<Caption<"victory points">, Field<"commands">>>
-    >
+    >,
+    Style<Sizes{font: 14, gap: 3, color: Rgb{r: 146, g: 156, b: 176}}, Column<
+        Field<"scored">,
+        Style<Sizes{font: 15, gap: 3, color: Rgb{r: 226, g: 210, b: 160}}, Field<"missions", List<Label<Text{}>>>>
+    >>
 >
 
 # what the next decision is, with the dice and the attack it is about
@@ -760,10 +957,10 @@ using Decision = Column<
 using AdviceCard = Boxed<Area{width: 384, padding: 14, radius: 10, color: Rgb{r: 34, g: 41, b: 55}}, Decision>
 
 using Legend = Boxed<Area{padding: 8}, Style<Sizes{font: 15, gap: 8, color: Rgb{r: 146, g: 156, b: 176}}, Row<
-    Boxed<Area{padding: 5}, Dot>, Boxed<Area{width: 150}, Caption<"legal place">>,
+    Boxed<Area{padding: 5}, Dot>, Boxed<Area{width: 110}, Caption<"legal place">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 134, g: 226, b: 140}}>>, Boxed<Area{width: 150}, Caption<"can act, or acts">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 255, g: 190, b: 70}}>>, Boxed<Area{width: 150}, Caption<"can be a target">>,
-    Caption<"On a base: wounds left. Table lines: every 4 inches.">
+    Caption<"Grey: dense terrain. Green: light terrain. Yellow, blue or red border: an objective. Lines: every 4 inches.">
 >>>
 
 using Heading = Row<
@@ -880,7 +1077,7 @@ map to_scene:
             Boxed<Area{padding: 24, radius: 12, color: Rgb{r: 28, g: 36, b: 34}}, Table>,
             Legend
         >,
-        Boxed<Area{width: 384, height: 700}, SidePanel>,
+        Boxed<Area{width: 384, height: 752}, SidePanel>,
         UnitTooltip
     >>
 

@@ -141,9 +141,10 @@ def constant(file, name):
 
 
 def check_table(module):
-    """The size of the table is written in pixels, away from that of the board."""
+    """The size of the table is written in pixels, away from that of the board,
+    which lies on its side."""
     square = constant("game_ui.rl", "SQUARE")
-    size = tuple(constant("vector2d.rl", name) * square for name in ("BOARD_WIDTH", "BOARD_HEIGHT"))
+    size = tuple(constant("vector2d.rl", name) * square for name in ("BOARD_HEIGHT", "BOARD_WIDTH"))
     grounds = [entry.size for entry in vars(module).values()
                if isinstance(entry, type) and entry is not Filled and issubclass(entry, Filled)]
     # the others are the lines on it
