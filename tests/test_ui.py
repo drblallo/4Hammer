@@ -151,6 +151,25 @@ def check_table(module):
     assert max(grounds) == size, f"the table is {max(grounds)}, but the board {size}"
 
 
+def check_terrain(table):
+    """The terrain areas are drawn where the rules have them."""
+    drawn = set()
+    draw_polygon = pygame.draw.polygon
+    pygame.draw.polygon = lambda surface, color, corners, *rest: drawn.add(tuple(corners))
+    try:
+        table.frame()
+    finally:
+        pygame.draw.polygon = draw_polygon
+    square, length = constant("game_ui.rl", "SQUARE"), constant("vector2d.rl", "BOARD_HEIGHT")
+    areas = [[((length - area.corners[i].y.value) * square, area.corners[i].x.value * square) for i in range(4)]
+             for area in items(table.state.state.board.terrain_areas)]
+    # the corner of the table is the same for all of them
+    places = [{(x - area[0][0], y - area[0][1]) for (x, y), *_ in drawn
+               if tuple((x - area[0][0] + left, y - area[0][1] + top) for left, top in area) in drawn}
+              for area in areas]
+    assert set.intersection(*places), "the terrain is not drawn where it is"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--games", type=int, default=2)
@@ -182,7 +201,11 @@ def main():
             # every other game with armies made of single units
             armies = CUSTOM if seed % 2 == 0 else READY
             table.picks = armies[::-1] if seed % 4 < 2 else list(armies)
+            seen_terrain = False
             while not table.state.is_done():
+                if not seen_terrain and table.state.state.board.terrain_areas.size():
+                    check_terrain(table)
+                    seen_terrain = True
                 kinds = frozenset(str(a).split()[0] for a in table.state.legal_actions)
                 if checked[kinds] < CHECKS:
                     checked[kinds] += 1

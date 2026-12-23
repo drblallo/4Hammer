@@ -1020,7 +1020,7 @@ fun on_square(type A) -> type:
 using Table = Layers<
     Ground,
     Zones,
-    Computed<terrain, PlacedAt<area_at, Terrain>>,
+    Computed<terrain, PlacedAt<area_at, StackAtPoint, Terrain>>,
     Computed<columns, PlacedAt<column_at, ColumnLine>>,
     Computed<rows, PlacedAt<row_at, RowLine>>,
     Computed<objectives, PlacedAt<objective_at, When<is_in_terrain, TerrainMark, ObjectiveMark>>>,
