@@ -173,6 +173,17 @@ Open http://localhost:8000/?1=random to play against a random player. `node test
 
 ---
 
+### Running rule tests
+
+They build without the interface, one test at a time through CTest:
+
+```bash
+cmake -S . -B build-tests -DBUILD_GAME=OFF
+ctest --test-dir build-tests --output-on-failure -j 4
+```
+
+See [tests/README.md](tests/README.md) for selecting tests and how expected failures are reported.
+
 ### Contacts
 
 Join us on [Discord](https://discord.gg/saSEj9PAt3) or mail us at massimo.fioravanti@polimi.it
