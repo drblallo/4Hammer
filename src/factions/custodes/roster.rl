@@ -2,6 +2,7 @@ import muster_rules
 import board
 import factions.custodes.types
 import factions.custodes.datasheets
+import factions.custodes.enhancements
 
 # Building an army of the Adeptus Custodes, unit by unit.
 # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
@@ -28,7 +29,8 @@ fun custodes_sheet_addable(Board board, Bool owner, CustodesDatasheet sheet) -> 
     if copies == 0:
         return true
     let unit = make_custodes_unit(sheet)
-    let limit = muster_copy_limit(unit, false)
+    unit.owned_by_player1 = owner
+    let limit = muster_copy_limit(unit, custodes_force_battleline(board, unit))
     if unit.has_keyword(Keyword::epic_hero):
         limit = 1
     return copies < limit
@@ -69,6 +71,8 @@ act build_custodes_roster(ctx Board board, frm Bool owner) -> BuildCustodesRoste
                     offered = offered + 1
                 board.reserve_units.append(make_custodes_unit(draft))
                 board.reserve_units.back().owned_by_player1 = owner
+                if custodes_warlord_exception(board, board.reserve_units.back()):
+                    allow_sister_warlord(board.reserve_units.back())
                 board.identify_units()
 
 # An army to start with: a Shield-Captain, two units of guards, wardens,

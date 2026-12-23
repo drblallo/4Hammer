@@ -90,7 +90,7 @@ fun healing_archive_valid(Board board, Unit unit, SourceBank bank, ModelID archi
 # Reset death-only fields on revival, preserving identity, original wargear,
 # use history and persisting effects (appendix01.02.03/01.02.02; core p88).
 fun prepare_returned_model(Model model, Bool offboard, Int restored_wounds):
-    model.suffered_wounds = max(0, model.profile.wounds() - restored_wounds)
+    model.suffered_wounds = max(0, model.max_wounds() - restored_wounds)
     model.state = ModelState::normal
     model.off_battlefield = offboard
     model.destruction_pending = false

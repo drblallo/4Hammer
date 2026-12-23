@@ -42,6 +42,34 @@ enum OrksDetachment:
     fun not_equal(OrksDetachment other) -> Bool:
         return self.value != other.value
 
+# The detachments of the Custodes; as for the Orks, their prices are not
+# counted. https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+enum CustodesDetachment:
+    none
+    guardians_of_the_throne
+    aquilan_shield
+    dread_host
+    emperors_chosen
+    emissaries_imperatus
+    shadowkeepers
+    solar_watch
+    honoured_companions
+    auric_champions
+    lions_of_the_emperor
+    might_of_the_moritoi
+    grav_assault_force
+    null_maiden_vigil
+
+    fun equal(CustodesDetachment other) -> Bool:
+        return self.value == other.value
+
+    fun not_equal(CustodesDetachment other) -> Bool:
+        return self.value != other.value
+
+    # The detachments with the tag "Unique: Shield Host": an army has one.
+    fun is_shield_host() -> Bool:
+        return self.value >= CustodesDetachment::aquilan_shield.value and self.value <= CustodesDetachment::solar_watch.value
+
 # Default preserves explicitly configured p.68 fixtures; public play selects
 # the user's point-free mode, without introducing a substitute percentage.
 enum ReserveBudgetMode:
@@ -72,6 +100,7 @@ enum StratagemTargetPolicy:
 cls ArmyConfiguration:
     ArmyFaction faction
     CheckedVector<OrksDetachment, 3> detachments
+    CheckedVector<CustodesDetachment, 3> custodes_detachments
     ReserveBudgetMode reserve_budget
     # Stable Warlord and per-army War Cry use survive transfers/destruction.
     # Orks Army Rules / Da Boss and War Cry; no roster-name inference.
@@ -90,6 +119,22 @@ cls ArmyConfiguration:
     # non-Orks cannot select an Orks package (user limit; faction source).
     fun detachment_selection_valid(OrksDetachment detachment) -> Bool:
         return faction_detachment_selection_valid(self, detachment)
+
+    # The same three questions for the detachments of the Custodes.
+    fun has_detachment(CustodesDetachment detachment) -> Bool:
+        for selected in range(self.custodes_detachments.size()):
+            if self.custodes_detachments[selected] == detachment:
+                return true
+        return false
+
+    fun detachment_selection_valid(CustodesDetachment detachment) -> Bool:
+        return faction_detachment_selection_valid(self, detachment)
+
+    fun record_detachment(CustodesDetachment detachment) -> Bool:
+        if !self.detachment_selection_valid(detachment):
+            return false
+        self.custodes_detachments.append(detachment)
+        return true
 
     # Invalid picks are atomic and do not erase an earlier legal selection.
     # This is configuration infrastructure for the user's maximum of three.

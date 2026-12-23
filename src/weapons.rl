@@ -4516,6 +4516,31 @@ enum Weapon:
         Stat damage = raw_stat(1)
         WeaponRules rules = weapon_rules(conditional_weapon_rule(WeaponRuleKind::anti, 4, Keyword::psyker), weapon_rule(WeaponRuleKind::assault), weapon_rule(WeaponRuleKind::blast, 1), weapon_rule(WeaponRuleKind::torrent))
 
+    # The two weapons that enhancements give to their bearer.
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/#Guardians-of-the-Throne
+    custodes_emperors_light:
+        Int family_id = Weapon::custodes_emperors_light.value
+        StringLiteral label = "Emperor's Light"
+        Int range = 0
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 5
+        Int penetration = -2
+        Stat damage = raw_stat(2)
+        WeaponRules rules = weapon_rules(weapon_rule(WeaponRuleKind::extra_attacks))
+
+    # https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/#Emissaries-Imperatus
+    custodes_auriferous_orb:
+        Int family_id = Weapon::custodes_auriferous_orb.value
+        StringLiteral label = "Auriferous Orb"
+        Int range = 12
+        Stat attacks = raw_stat(3)
+        Int skill = 2
+        Int strenght = 1
+        Int penetration = 0
+        Stat damage = raw_stat(1)
+        WeaponRules rules = weapon_rules(non_monster_vehicle_weapon_rule(WeaponRuleKind::anti, 2), weapon_rule(WeaponRuleKind::devastating_wounds))
+
     # Magnitude lookup retains the first declared parameter, distinct from
     # Non-attacking roster equipment uses the same finite catalog. These
     # entries install datasheet permissions, never an attack (Orks cards).

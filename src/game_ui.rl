@@ -200,7 +200,7 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
     let state = game.board.current_state.value
     if can game.pick_strike_force_octavious():
         say(out, "Pick an army"s, "Each player leads one of these armies, ready or gathered unit by unit."s)
-    else if can game.finish_detachment_selection() or chooses_detachment(game):
+    else if can game.finish_detachment_selection() or can game.finish_custodes_detachments() or chooses_detachment(game):
         say(out, "Choose detachments"s, "Each gives rules to the army."s)
     else if can game.finish_orks_roster() or chooses_datasheet(game):
         say(out, "Gather the army"s, "Add up to 16 units, and then finish."s)
@@ -218,9 +218,9 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
         say(out, "React to the shots"s, "Click a unit that was hurt to move it."s)
     else if can game.decline_shunter_ingress() or can game.decline_swift_ingress():
         say(out, "Ingress"s, "Click a marked place for the unit."s)
-    else if can game.finish_orks_options():
+    else if can game.finish_orks_options() or can game.finish_custodes_enhancements():
         say(out, "Enhancements"s, "Give them to characters, or go on without."s)
-    else if can game.cancel_orks_option() or can game.cancel_orks_option_bearer():
+    else if can game.cancel_custodes_enhancement() or can game.cancel_orks_option() or can game.cancel_orks_option_bearer():
         say(out, "Enhancements"s, "Choose who has it."s)
     else if can game.keep_it(true):
         let roll = "Dice roll"s
@@ -313,6 +313,10 @@ fun chooses_detachment(Game game) -> Bool:
     let detachment : OrksDetachment
     for value in enumerate(detachment):
         if can game.choose_orks_detachment(value):
+            return true
+    let shield_host : CustodesDetachment
+    for value in enumerate(shield_host):
+        if can game.choose_custodes_detachment(value):
             return true
     return false
 

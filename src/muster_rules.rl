@@ -3,7 +3,7 @@ import board
 # Shared Warlord selection follows the supplied Character/faction and
 # required/prohibited-model precedence rules (core Select Army/user definition).
 fun warlord_unit_base_valid(Board board, Bool player, UnitID unit, Keyword faction_keyword) -> Bool:
-    return unit.get() >= 0 and unit.get() < board.reserve_units.size() and board.reserve_units[unit.get()].owned_by_player1 == player and board.reserve_units[unit.get()].has_keyword(faction_keyword) and board.reserve_units[unit.get()].has_keyword(Keyword::character)
+    return unit.get() >= 0 and unit.get() < board.reserve_units.size() and board.reserve_units[unit.get()].owned_by_player1 == player and (board.reserve_units[unit.get()].has_keyword(faction_keyword) or faction_warlord_exception(board, board.reserve_units[unit.get()])) and board.reserve_units[unit.get()].has_keyword(Keyword::character)
 
 # Shared Warlord selection follows the supplied Character/faction and
 # required/prohibited-model precedence rules (core Select Army/user definition).

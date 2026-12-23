@@ -1,4 +1,5 @@
 import factions.orks.types
+import factions.custodes.types
 import bounded_arg
 import stats
 import vector2d
@@ -30,6 +31,7 @@ cls Model:
     # https://wahapedia.ru/wh40k11ed/factions/orks/Nobz
     OrksEnhancement orks_enhancement
     EntityIdentity orks_upgrade_origin
+    CustodesEnhancement custodes_enhancement
     RuleEffectGrants rule_effects
     # Bank/staged offboard units have no battlefield visibility/ranges
     # (supplied appendix01.02.04, transport pp.64–65).
@@ -118,7 +120,7 @@ cls Model:
         return self.base_radius_micrometres() / 12700.0
 
     fun is_below_half_wounds() -> Bool:
-        return self.suffered_wounds * 2 > self.profile.wounds()
+        return self.suffered_wounds * 2 > self.max_wounds()
 
     # Read per-model keywords without copying owning storage (pp.67/87).
     fun has_keyword(Keyword keyword) -> Bool:
@@ -269,8 +271,12 @@ cls Model:
     fun is_damaged() -> Bool:
         return self.has_damaged and self.wounds_left() <= self.damaged_threshold.value
 
+    # The printed W and what an enhancement adds to it.
+    fun max_wounds() -> Int:
+        return self.profile.wounds() + faction_extra_wounds(self)
+
     fun wounds_left() -> Int:
-        return self.profile.wounds() - self.suffered_wounds.value
+        return self.max_wounds() - self.suffered_wounds.value
 
 const MAX_UNIT_MODELS = 32
 const MAX_UNIT_MODELS_PLUS1 = 33
@@ -585,7 +591,7 @@ cls Unit:
         if live_attachment_strength(self) == 0 or self.starting_strenght.value == 0:
             return false
         if self.starting_strenght.value == 1:
-            return self.models[0].wounds_left() * 2 < self.models[0].profile.wounds()
+            return self.models[0].wounds_left() * 2 < self.models[0].max_wounds()
         return live_attachment_strength(self) * 2 < self.starting_strenght.value
 
     # Command rolls include exactly half-strength (p.30); one-model units use
@@ -594,7 +600,7 @@ cls Unit:
         if live_attachment_strength(self) == 0 or self.starting_strenght.value == 0:
             return false
         if self.starting_strenght.value == 1:
-            return self.models[0].wounds_left() * 2 <= self.models[0].profile.wounds()
+            return self.models[0].wounds_left() * 2 <= self.models[0].max_wounds()
         return live_attachment_strength(self) * 2 <= self.starting_strenght.value
 
     fun get_temporary_weapon_parameter(WeaponRuleKind rule) -> Int: 
@@ -969,7 +975,7 @@ cls Unit:
     fun damage(Int target_model_id, Int damage) -> Bool:
         ref target_model = self.models[target_model_id]
         target_model.suffered_wounds = target_model.suffered_wounds + damage 
-        if target_model.suffered_wounds >= target_model.profile.wounds(): 
+        if target_model.suffered_wounds >= target_model.max_wounds(): 
             self.remove_model(target_model_id)
             return true
         return false
@@ -979,7 +985,7 @@ cls Unit:
     fun damage(Int target_model_id, Int damage, Bool fight_on_death) -> Bool:
         ref target_model = self.models[target_model_id]
         target_model.suffered_wounds = target_model.suffered_wounds + damage 
-        if target_model.suffered_wounds >= target_model.profile.wounds(): 
+        if target_model.suffered_wounds >= target_model.max_wounds(): 
             if fight_on_death:
                 target_model.state = ModelState::fight_on_death
             else:

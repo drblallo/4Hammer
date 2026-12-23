@@ -21,6 +21,12 @@ fun faction_keyword_override(Model model, Keyword keyword) -> Int:
 fun faction_model_grants_intrinsic_ability(Model model, AbilityKind kind) -> Bool:
     return orks_model_grants_intrinsic_ability(model, kind)
 
+# Wounds added to the printed W of this model for the whole battle, or zero.
+# Read for damage, healing and half strength; it must not change while the
+# model has lost wounds. Pure.
+fun faction_extra_wounds(Model model) -> Int:
+    return int(model.custodes_enhancement == CustodesEnhancement::eagles_eye)
+
 # Unit.attach_to calls this on each joining model before copying it into
 # bodyguard. Apply model-local consequences of this permitted attachment;
 # retain original-component provenance. Mutate model only: core owns the

@@ -8,7 +8,7 @@ using AllocationGroupCounter = LinearlyDistributedInt<0, 33>
 # Attack-scoped InSv includes the RANGED-only Kustom Force Field (Orks/
 # Big-Mek-In-Mega-Armour), rather than a permanent model save.
 fun allocation_group_matches(AllocationGroup group, Model model, Int invulnerable) -> Bool:
-    return !group.character and !model.is_character() and group.wounds.value == model.profile.wounds() and group.save.value == model.effective_save() and group.invulnerable.value == invulnerable
+    return !group.character and !model.is_character() and group.wounds.value == model.max_wounds() and group.save.value == model.effective_save() and group.invulnerable.value == invulnerable
 
 # PRECISION needs a CHARACTER visible to a bearer in the gathered attack
 # group, not any model from an unrelated weapon (p.84; visibility pp.24–25).
@@ -34,7 +34,7 @@ fun make_allocation_groups(Board board, Unit target, AttackSequenceInfo info) ->
                 group_index = j
         if group_index < 0:
             let group : AllocationGroup
-            group.wounds = target[i].profile.wounds()
+            group.wounds = target[i].max_wounds()
             group.save = target[i].effective_save()
             group.invulnerable = allocation_invulnerable_permission(target, target[i], info)
             group.character = target[i].is_character()
@@ -252,7 +252,7 @@ fun commit_wound_loss(Board board, DamageJob job, ModelID model, Int lost, Bool 
     assert(lost >= 0, "negative wound loss")
     record_attack_wound_loss(board, unit, model, lost, job.from_attack)
     if lost > 0:
-        unit[model].suffered_wounds = min(unit[model].profile.wounds(), unit[model].suffered_wounds.value + lost)
+        unit[model].suffered_wounds = min(unit[model].max_wounds(), unit[model].suffered_wounds.value + lost)
     if unit[model].wounds_left() <= 0:
         unit[model].destroyed_phase = board.phase_serial.value + 1
         # Source lifetime p.67 independently requires retaining the bearer,

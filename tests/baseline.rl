@@ -16194,6 +16194,7 @@ fun test_custodes_starter_army_picks_a_warlord() -> Bool:
     pick.pick_adeptus_custodes(board)
     if board.armies[0].faction != ArmyFaction::adeptus_custodes or !muster_copies_valid(board):
         return false
+    pick.finish_custodes_detachments(board)
     pick.choose_warlord_unit(board, unit_id(0))
     let model : ModelID
     pick.choose_warlord_model(board, model)
@@ -16808,3 +16809,111 @@ fun test_custodes_single_damage_reroll() -> Bool:
     let second = evaluate_weapon_characteristic(board, dice_stat(3), zero, false, unit_id(0))
     second.quantity(board, attack_test_die(1))
     return second.is_done()
+
+# ---- detachments and enhancements of the Custodes
+# https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+
+fun custodes_option(CustodesEnhancement option) -> CustodesEnhancement:
+    return option
+
+# An army has one shield host at most, no detachment twice, and three in all.
+fun test_custodes_detachment_limits() -> Bool:
+    let army : ArmyConfiguration
+    if army.record_detachment(CustodesDetachment::dread_host):
+        return false
+    army.faction = ArmyFaction::adeptus_custodes
+    if army.record_detachment(OrksDetachment::war_horde) or army.record_detachment(CustodesDetachment::none):
+        return false
+    if !army.record_detachment(CustodesDetachment::dread_host) or army.record_detachment(CustodesDetachment::solar_watch) or army.record_detachment(CustodesDetachment::dread_host):
+        return false
+    if !army.record_detachment(CustodesDetachment::guardians_of_the_throne) or !army.record_detachment(CustodesDetachment::lions_of_the_emperor) or army.record_detachment(CustodesDetachment::auric_champions):
+        return false
+    if !army_configuration_valid(army):
+        return false
+    army.custodes_detachments[1] = CustodesDetachment::shadowkeepers
+    return !army_configuration_valid(army)
+
+fun custodes_muster_board(CustodesDetachment detachment) -> Board:
+    let board : Board
+    board.armies[0].faction = ArmyFaction::adeptus_custodes
+    board.armies[0].record_detachment(detachment)
+    return board
+
+fun muster_custodes(Board board, CustodesDatasheet sheet):
+    board.reserve_units.append(make_custodes_unit(sheet))
+    if custodes_warlord_exception(board, board.reserve_units.back()):
+        allow_sister_warlord(board.reserve_units.back())
+    board.identify_units()
+
+# Every enhancement belongs to the detachment that prints it.
+fun test_custodes_enhancement_detachments() -> Bool:
+    if custodes_enhancement_detachment(CustodesEnhancement::eagles_eye) != CustodesDetachment::guardians_of_the_throne or custodes_enhancement_detachment(CustodesEnhancement::not_a_shell_wasted) != CustodesDetachment::aquilan_shield:
+        return false
+    if custodes_enhancement_detachment(CustodesEnhancement::auric_exemplar) != CustodesDetachment::dread_host or custodes_enhancement_detachment(CustodesEnhancement::radiant_mantle) != CustodesDetachment::emperors_chosen or custodes_enhancement_detachment(CustodesEnhancement::auriferous_orb) != CustodesDetachment::emissaries_imperatus:
+        return false
+    if custodes_enhancement_detachment(CustodesEnhancement::genalchemic_warding) != CustodesDetachment::shadowkeepers or custodes_enhancement_detachment(CustodesEnhancement::auric_eagle) != CustodesDetachment::solar_watch or custodes_enhancement_detachment(CustodesEnhancement::arae_shrike) != CustodesDetachment::honoured_companions:
+        return false
+    if custodes_enhancement_detachment(CustodesEnhancement::inspirational_exemplar) != CustodesDetachment::auric_champions or custodes_enhancement_detachment(CustodesEnhancement::lightning_descent) != CustodesDetachment::lions_of_the_emperor or custodes_enhancement_detachment(CustodesEnhancement::memento_moritoi) != CustodesDetachment::might_of_the_moritoi:
+        return false
+    return custodes_enhancement_detachment(CustodesEnhancement::combat_deployment) == CustodesDetachment::grav_assault_force and custodes_enhancement_detachment(CustodesEnhancement::huntress_eye) == CustodesDetachment::null_maiden_vigil
+
+# Characters take enhancements, once each and one for a unit; Epic Heroes none.
+fun test_custodes_enhancement_limits() -> Bool:
+    let board = custodes_muster_board(CustodesDetachment::guardians_of_the_throne)
+    muster_custodes(board, CustodesDatasheet::shield_captain)
+    muster_custodes(board, CustodesDatasheet::blade_champion)
+    muster_custodes(board, CustodesDatasheet::trajann_valoris)
+    muster_custodes(board, CustodesDatasheet::custodian_wardens)
+    let choice = select_custodes_options(board, false)
+    if can choice.choose_custodes_enhancement(board, CustodesEnhancement::auric_exemplar):
+        return false
+    choice.choose_custodes_enhancement(board, CustodesEnhancement::eagles_eye)
+    if can choice.choose_enhanced_unit(board, unit_id(2)) or can choice.choose_enhanced_unit(board, unit_id(3)):
+        return false
+    choice.choose_enhanced_unit(board, unit_id(0))
+    if can choice.choose_custodes_enhancement(board, CustodesEnhancement::eagles_eye):
+        return false
+    choice.choose_custodes_enhancement(board, CustodesEnhancement::emperors_light)
+    if can choice.choose_enhanced_unit(board, unit_id(0)):
+        return false
+    let weapons = board.reserve_units[1][0].weapons.size()
+    choice.choose_enhanced_unit(board, unit_id(1))
+    if !choice.is_done() or board.reserve_units[1][0].weapons.size() != weapons + 1:
+        return false
+    # Eagle's Eye also adds a wound.
+    return board.reserve_units[0][0].wounds_left() == board.reserve_units[0][0].profile.wounds() + 1
+
+# An upgrade goes to units without characters, up to three times, except for
+# those marked "one per army".
+fun test_custodes_upgrade_copies() -> Bool:
+    let board = custodes_muster_board(CustodesDetachment::solar_watch)
+    board.armies[0].record_detachment(CustodesDetachment::might_of_the_moritoi)
+    for index in range(4):
+        muster_custodes(board, CustodesDatasheet::custodian_guard_sodality)
+    muster_custodes(board, CustodesDatasheet::allarus_custodians)
+    muster_custodes(board, CustodesDatasheet::contemptor_achillus_dreadnought)
+    muster_custodes(board, CustodesDatasheet::contemptor_achillus_dreadnought)
+    let eagle = custodes_option(CustodesEnhancement::auric_eagle)
+    let first : ModelID
+    if custodes_enhancement_unit_valid(board, unit_id(4), eagle, false):
+        return false
+    for index in range(3):
+        if !custodes_enhancement_valid(board, unit_id(index), first, eagle, false):
+            return false
+        apply_custodes_enhancement(board, unit_id(index), first, eagle)
+    if custodes_enhancement_available(board, eagle, false) or !model_has_custodes_enhancement(board.reserve_units[0].models.back(), eagle):
+        return false
+    apply_custodes_enhancement(board, unit_id(5), first, CustodesEnhancement::augury_uplink)
+    return !custodes_enhancement_available(board, CustodesEnhancement::augury_uplink, false) and custodes_enhancement_unit_valid(board, unit_id(6), CustodesEnhancement::memento_moritoi, false)
+
+# Null Maiden Vigil: a sister can be the Warlord, and Prosecutors are Battleline.
+fun test_custodes_silent_sisterhood_muster() -> Bool:
+    let plain = custodes_muster_board(CustodesDetachment::solar_watch)
+    muster_custodes(plain, CustodesDatasheet::knight_centura)
+    if has_warlord_choice(plain, false, Keyword::adeptus_custodes):
+        return false
+    let board = custodes_muster_board(CustodesDetachment::null_maiden_vigil)
+    muster_custodes(board, CustodesDatasheet::knight_centura)
+    muster_custodes(board, CustodesDatasheet::prosecutor_squad)
+    register_faction_force_dispositions(board)
+    return has_warlord_choice(board, false, Keyword::adeptus_custodes) and board.reserve_units[1].has_keyword(Keyword::battleline) and !board.reserve_units[0].has_keyword(Keyword::battleline)

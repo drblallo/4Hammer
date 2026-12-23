@@ -256,7 +256,7 @@ fun source_text(Game game, Int event) -> String:
     return source_label_text(label)
 
 fun card_text(Stratagem card) -> String:
-    return readable(without(to_string(card), "orks_"s)) + " ("s + to_string(card.cost()) + " CP)"s
+    return readable(without(without(to_string(card), "orks_"s), "custodes_"s)) + " ("s + to_string(card.cost()) + " CP)"s
 
 fun group_text(Game game, Int group) -> String:
     ref groups = game.board.active_allocation_groups
@@ -371,6 +371,10 @@ fun<A> enum_order_text(Game game, A order) -> String:
         return orks_active_muster_field_label(board, order.field)
     if order is GameChooseOrksDetachment:
         return "Detachment: "s + readable(to_string(order.detachment))
+    if order is GameChooseCustodesDetachment:
+        return "Detachment: "s + readable(to_string(order.custodes_detachment))
+    if order is GameChooseCustodesEnhancement:
+        return yes_no(order.enhancement.is_upgrade(), "Upgrade: "s, "Enhancement: "s) + readable(to_string(order.enhancement))
     if order is GameUseCustodesRule:
         return custodes_rule_text(order.custodes_rule)
     if order is GameChooseCustodesUnit:

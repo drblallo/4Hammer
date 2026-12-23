@@ -54,8 +54,8 @@ cls SharedActionFrames:
     RegainCoherency regain_coherency
     RevalidateAttackTargets revalidate_attack_targets
     RollStat evaluate_random_stat
-    SelectOrksDetachments select_orks_detachments
-    SelectOrksOptions select_orks_options
+    SelectFactionDetachments select_faction_detachments
+    SelectFactionOptions select_faction_options
     SelectWarlord select_orks_warlord
     SelectedFight selected_fight
     SelectedShooting selected_shooting

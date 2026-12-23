@@ -565,7 +565,7 @@ act resolve_damage_jobs(ctx Board board, frm DamageJobs jobs, frm Bool finish_at
             for unplaced_index in range(emergency_original.models.size()):
                 if source_bank_unit(board, current_job.bank, current_job.target.get()).find_model(emergency_original[unplaced_index].identity) < 0:
                     let unplaced = emergency_original[unplaced_index]
-                    unplaced.suffered_wounds = unplaced.profile.wounds()
+                    unplaced.suffered_wounds = unplaced.max_wounds()
                     unplaced.off_battlefield = true
                     if has_destruction_trigger(board, current_job.source, false, unplaced, false):
                         unplaced.state = ModelState::pending_destruction

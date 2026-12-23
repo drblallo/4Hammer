@@ -1,5 +1,3 @@
-import board
-
 # Source rule codes of the Custodes, in a range of 1-512 that no other rule
 # uses: the Orks take 200-238 for their enhancements. https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
 const CUSTODES_VEXILLA_RULE = 250
@@ -51,6 +49,68 @@ const CUSTODES_SWIFT_RUIN_RULE = 274
 const CUSTODES_HERO_RULE = 275
 
 const CUSTODES_SHACKLE_SAVE_RULE = 276
+
+# Rules of the detachments and of the ka'tahs they favour. Enhancements take
+# 430 + their number, stratagems 300 + theirs, as for the Orks.
+const CUSTODES_FOE_RULE = 277
+
+const CUSTODES_TREAD_RULE = 278
+
+const CUSTODES_KAPTARIS_SHOCK_RULE = 279
+
+const CUSTODES_MASTERY_RULE = 280
+
+const CUSTODES_RENDAX_WOUNDS_RULE = 281
+
+const CUSTODES_ENHANCEMENT_RULE = 430
+
+# The enhancements, detachment by detachment. 0 is a model without any.
+# https://wahapedia.ru/wh40k11ed/factions/adeptus-custodes/
+enum CustodesEnhancement:
+    none
+    bane_of_abominations
+    emperors_light
+    castellans_mark
+    eagles_eye
+    not_a_shell_wasted
+    pareldors_caducatrix
+    flawless_bladework
+    auric_exemplar
+    from_the_hall_of_armouries
+    radiant_mantle
+    edge_of_the_blade
+    auriferous_orb
+    unstoppable_destroyer
+    genalchemic_warding
+    sally_forth
+    auric_eagle
+    arae_shrike
+    celeritous_sentries
+    shroud_of_the_hidden_blade
+    superior_creation
+    inspirational_exemplar
+    lightning_descent
+    leonine_ferocity
+    memento_moritoi
+    augury_uplink
+    anti_gravitic_mobility
+    combat_deployment
+    oblivion_knight
+    huntress_eye
+
+    fun equal(CustodesEnhancement other) -> Bool:
+        return self.value == other.value
+
+    fun not_equal(CustodesEnhancement other) -> Bool:
+        return self.value != other.value
+
+    # "Upgrade" options need no character and can be taken more than once.
+    fun is_upgrade() -> Bool:
+        return self == CustodesEnhancement::auric_eagle or self == CustodesEnhancement::celeritous_sentries or self == CustodesEnhancement::memento_moritoi or self == CustodesEnhancement::augury_uplink or self == CustodesEnhancement::anti_gravitic_mobility or self == CustodesEnhancement::combat_deployment
+
+    # The two upgrades of the Moritoi are marked "one per army".
+    fun is_once_per_army() -> Bool:
+        return self == CustodesEnhancement::memento_moritoi or self == CustodesEnhancement::augury_uplink
 
 # The six ka'tahs, in the order of the army rule "Martial Ka'tah".
 enum CustodesKatah:
