@@ -122,7 +122,7 @@ Since it is a adversarial setup, players can always reduce the opponent score by
 
 ### Graphical Mode
 
-The interface needs a version of [RLC](https://github.com/rl-language/rlc/) newer than 0.5.2, and pygame:
+The interface needs a version of [RLC](https://github.com/rl-language/rlc/) newer than 0.5.4, and pygame:
 
 ```bash
 pip install pygame

@@ -19,9 +19,11 @@ enum Bank:
 fun same(Bank a, Bank b) -> Bool:
     return a.value == b.value
 
-cls Order:
-    # its position among the orders of now
-    Int number
+# The type of the action is a parameter, since the fields of a class cannot
+# name those that the compiler makes from the game.
+cls<Action> OrderOf:
+    # what a click on it makes
+    Action action
     String text
     # the name of its action
     String kind
@@ -32,6 +34,8 @@ cls Order:
     Bool in_reserve
     # whether it ends or refuses something, which goes after the others
     Bool ends
+
+using Order = OrderOf<AnyGameAction>
 
 # ---- texts
 
@@ -759,11 +763,13 @@ fun append_order(Game game, Vector<Order> out, Order order, Bool named):
         order.in_reserve = false
     out.append(order)
 
-# Appends the order of an action, if it is legal, and gives it when its
-# position is wanted. Nothing is appended after that one.
-fun<A> append_order(Game game, Vector<Order> out, A action, Int wanted):
-    if wanted != -1 and out.size() > wanted:
-        return
+# The types of both are parameters: whether an AnyGameAction can hold an A is
+# only known once A is.
+fun<Any, A> hold(Any any, A action):
+    any = action
+
+# Appends the order of an action, if it is legal.
+fun<A> append_order(Game game, Vector<Order> out, A action):
     # The shooting unit is chosen first, and then its targets. This one does
     # both, for programs.
     if action is GameSelectTarget:
@@ -781,11 +787,8 @@ fun<A> append_order(Game game, Vector<Order> out, A action, Int wanted):
         if !can apply(action, game):
             return
     let order = order_of(game, action)
-    order.number = out.size()
+    hold(order.action, action)
     append_order(game, out, order, needs_name(action))
-    if order.number == wanted:
-        if action is ApplicableTo<Game>:
-            apply(action, game)
 
 fun<A> order_of(Game game, A action) -> Order:
     let order : Order
@@ -838,7 +841,7 @@ fun<A> takes_place(A action) -> Bool:
             return true
     return false
 
-fun<Groups> append_orders(Game game, Groups groups, Vector<Order> out, Int wanted):
+fun<Groups> append_orders(Game game, Groups groups, Vector<Order> out):
     if groups is ResumptionGroups:
         let waits_on = resumption_group(groups, game.resume_index)
         let at = 0
@@ -847,7 +850,7 @@ fun<Groups> append_orders(Game game, Groups groups, Vector<Order> out, Int wante
                 for kind of group:
                     if !takes_place(kind):
                         for action in enumerate(kind):
-                            append_order(game, out, action, wanted)
+                            append_order(game, out, action)
             at = at + 1
 
 # every order that is legal now, of the player who decides
@@ -856,7 +859,7 @@ fun orders(Game game) -> Vector<Order>:
     if get_current_player(game) < 0:
         return out
     let groups : ResumptionGameAction
-    append_orders(game, groups, out, -1)
+    append_orders(game, groups, out)
     return out
 
 # the name of the first action that is legal, as "Choose krunch target"
@@ -865,11 +868,6 @@ fun decision_name(Game game) -> String:
     if all.size() == 0:
         return ""s
     return all[0].kind
-
-fun give_order(Game game, Int number):
-    let out : Vector<Order>
-    let groups : ResumptionGameAction
-    append_orders(game, groups, out, number)
 
 # ---- the orders that are buttons
 
@@ -900,8 +898,8 @@ fun choices(Game game) -> OrderButtons:
         out.list.append(choice)
     return out
 
-fun choose(Game game, Int choice) {choice >= 0 and choice < button_orders(game).size()}:
-    give_order(game, button_orders(game)[choice].number)
+fun chosen_order(Game game, Int choice) -> AnyGameAction {choice >= 0 and choice < button_orders(game).size()}:
+    return button_orders(game)[choice].action
 
 # ---- the orders that are clicks on units
 
@@ -911,10 +909,10 @@ fun find_order(Vector<Order> all, Int unit, Int model, Bool in_reserve) -> Int:
             return i
     return -1
 
-fun order_model(Game game, Int unit, Int model) {find_order(orders(game), unit, model, false) != -1}:
+fun order_of_model(Game game, Int unit, Int model) -> AnyGameAction {find_order(orders(game), unit, model, false) != -1}:
     let all = orders(game)
-    give_order(game, all[find_order(all, unit, model, false)].number)
+    return all[find_order(all, unit, model, false)].action
 
-fun order_reserve(Game game, Int unit) {find_order(orders(game), unit, -1, true) != -1}:
+fun order_of_reserve(Game game, Int unit) -> AnyGameAction {find_order(orders(game), unit, -1, true) != -1}:
     let all = orders(game)
-    give_order(game, all[find_order(all, unit, -1, true)].number)
+    return all[find_order(all, unit, -1, true)].action

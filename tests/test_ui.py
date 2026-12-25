@@ -6,7 +6,7 @@ display, and checks that every legal decision has a click.
 
 Each click lands on the middle of a widget, as that of a mouse, and must
 change the game. The first times that each kind of decision comes up, each
-legal action must lead to the same game as some click.
+legal action must be that of some click.
 """
 import argparse
 import os
@@ -98,28 +98,19 @@ class Table:
                 if effect is not None:
                     yield node, button, effect
 
-    def after(self, change):
-        """The game after change, which is undone."""
-        before, version = self.state.state, self.state.version
-        self.state.state = before.clone()
-        change()
-        after = self.state.as_byte_vector()
-        self.state.state, self.state.version = before, version
-        return after
-
     def unreachable(self):
         """The legal actions that no click makes."""
-        effects = [effect for _, _, effect in self.effects()]
-        named = {self.name(effect) for effect in effects if not callable(effect)}
-        missing = [action for action in self.state.legal_actions if self.name(action) not in named]
-        reached = {self.after(effect) for effect in effects if callable(effect)} if missing else set()
-        missing = [self.name(action) for action in missing
-                   if self.after(lambda: self.state.step(action)) not in reached]
+        reached = {self.name(effect) for _, _, effect in self.effects()}
+        # the same move, which has a click under one of its names
+        if any(name.startswith("normal_move ") for name in reached):
+            reached.add("advance {do_it: false}")
+        missing = [name for name in map(self.name, self.state.legal_actions) if name not in reached]
         return [name for name in missing if not name.startswith(HIDDEN) and turns_by_eighths(name)]
 
     def label(self, node, effect):
         """What is clicked: the kind of a square, or the text of a button."""
-        if not callable(effect):
+        # those that game_orders.rl chooses are of any type
+        if not isinstance(effect, self.state.module.AnyGameAction):
             return type(effect).__name__
         if self.is_button(node):
             return self.orders()[node.indices[0]]

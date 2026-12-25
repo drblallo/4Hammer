@@ -1465,6 +1465,6 @@ map to_scene:
     >
 
 map simulation_events:
-    for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, OnClick<Callback<order_model>, U, M>>
-    for<I> Game.board.reserve_units[I] -> Events<OnHover<Select<"looked">, Add<I, Constant<RESERVE>>>, OnClick<Callback<order_reserve>, I>>
-    for<I> OrderButtons.list[I] -> OnClick<Callback<choose>, I>
+    for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, OnClick<ActionFrom<order_of_model>, U, M>>
+    for<I> Game.board.reserve_units[I] -> Events<OnHover<Select<"looked">, Add<I, Constant<RESERVE>>>, OnClick<ActionFrom<order_of_reserve>, I>>
+    for<I> OrderButtons.list[I] -> OnClick<ActionFrom<chosen_order>, I>
