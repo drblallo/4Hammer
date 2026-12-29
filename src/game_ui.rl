@@ -10,6 +10,7 @@
 
 import game_orders
 import ui.scene
+import ui.show
 
 # pixels for each inch of the table
 const SQUARE = 16
@@ -1381,6 +1382,21 @@ using UnitTooltip = Tooltip<"looked", ComputedFor<unit_card,
 map scene_element:
     for<T, Int N> CheckedVector<T, N> -> T
 
+# These make a CheckedVector `Listed`, as the lists of the library are. The window
+# and the web page do not need it, but `--interpret=show` and `--fuzz-mode=ui` do:
+# without it they show every field of every unit, and do not compile.
+fun<T, Int N> element_count(CheckedVector<T, N> collection) -> Int:
+    return collection.size()
+
+fun<T, Int N, G, A, K, C, P> show_at(Screen<A> screen, G game, K widget, CheckedVector<T, N> collection, Int position, C path, P pending) -> Bool:
+    return show_item(screen, game, widget, collection.get(position), position, path, pending)
+
+fun<T, Int N, Q> number_of_element(CheckedVector<T, N> collection, Int position, Q selector) -> Int:
+    return number_at(collection.get(position), selector)
+
+fun<T, Int N> pixel_of_element(CheckedVector<T, N> collection, Int position, Int x, Int y):
+    read_pixel(collection.get(position), x, y)
+
 map to_theme:
     Game -> Theme<Colors{
         background: Rgb{r: 17, g: 20, b: 27},
@@ -1391,6 +1407,16 @@ map to_theme:
         hover: Rgb{r: 240, g: 244, b: 255},
         selected: Rgb{r: 255, g: 255, b: 255}
     }>
+
+# Everything here is drawn by a widget that is given to it, so these have no look of
+# their own. RLC 0.6.1 needs to be told for `--interpret=show` and `--fuzz-mode=ui`:
+# it compiles the look of a value also where a widget is given, and that of a Board
+# is each field of the whole game.
+map to_scene:
+    Board -> Unseen
+    Unit -> Unseen
+    Model -> Unseen
+    for<T, Int N> CheckedVector<T, N> -> Unseen
 
 map to_scene:
     Game -> WithSizes<Sizes{font: 18, gap: 10, font_name: "Inter, Segoe UI, Helvetica Neue, Noto Sans, DejaVu Sans, Arial"}, Row<
