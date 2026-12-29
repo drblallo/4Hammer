@@ -18,7 +18,7 @@ ctest --test-dir build-tests --output-on-failure -j 4
 ```
 
 Use CMake/CTest 3.20+ for the commands shown (`--test-dir`); configuration needs
-3.19+ for JSON manifest validation. Put compiler/core **0.4.18** on PATH, or set
+3.19+ for JSON manifest validation. Put compiler/core **0.6.1** on PATH, or set
 `-DRLC_TEST_COMPILER=/path/to/rlc`. CMake does not find or launch a Python
 interpreter. The activated environment above supplies the compiler and CMake.
 Each compilation uses four workers; change this with
@@ -81,43 +81,24 @@ The gym check exercises JIT/wrappers, legal masks and finite observations for 20
 
 ## Sanitized fuzzer
 
-The prepared Debian 13 amd64 environment has GCC 14, libc headers, binutils and the runtime dependencies. RLC 0.4.14 needs Clang 21.1.8 and matching sanitizer/fuzzer runtimes, extracted into writable workspace storage. Recreate that local toolchain from checksum-pinned LLVM packages with:
+RLC 0.6.1 writes the harness, so the rules have no `fuzz` function. Clang and its sanitizer runtime are needed; on Ubuntu 24.04 these are `clang` and `libclang-rt-18-dev`.
 
 ```bash
-python tools/prepare_validation_clang21.py
-export LD_LIBRARY_PATH="/workspace/4hammer-validation/toolchain21/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-mkdir -p /workspace/4hammer-validation/corpus /workspace/4hammer-validation/artifacts
-rlc src/full_game.rl -O2 -g --fuzzer --sanitize \
-  --emit-precondition-checks --emit-bound-checks \
-  --clang=/workspace/4hammer-validation/toolchain21/usr/lib/llvm-21/bin/clang \
-  -o /workspace/4hammer-validation/rules_fuzzer-0.4.14
-test -x /workspace/4hammer-validation/rules_fuzzer-0.4.14
+mkdir -p build/corpus build/artifacts
+rlc src/full_game.rl -O2 -g --fuzzer --fuzz-mode=legal --sanitize \
+  --emit-precondition-checks --emit-bound-checks -o build/rules_fuzzer
 ```
 
-This matches the repository's fuzzer instrumentation without requiring the Godot CMake build. It does not install a complete general-purpose LLVM development environment. On other machines use an appropriate installed Clang/sanitizer runtime instead.
-
-Seed with completed replay `.bin` files or these initial inputs (each exceeds eight bytes, so the harness actually applies actions):
+Seed with completed replay `.bin` files of `tools/check_gameplay_baseline.py`, or with random bytes. Each decision takes one byte, or more when over 256 actions are legal:
 
 ```bash
-python - <<'PY'
-from pathlib import Path
-import random
-import struct
-root = Path('/workspace/4hammer-validation/corpus')
-root.mkdir(parents=True, exist_ok=True)
-inputs = {
-    'zero': [0] * 64,
-    'one': [1] * 64,
-    'seed_40k': [random.Random(i + 40000).randrange(1 << 31) for i in range(128)],
-}
-for name, choices in inputs.items():
-    (root / name).write_bytes(b''.join(struct.pack('<q', value) for value in choices) + b'\0')
-PY
-/workspace/4hammer-validation/rules_fuzzer-0.4.14 \
-  /workspace/4hammer-validation/corpus -seed=40000 \
-  -max_total_time=60 -max_len=4096 \
-  -artifact_prefix=/workspace/4hammer-validation/artifacts/
+head -c 400 /dev/urandom > build/corpus/random
+build/rules_fuzzer build/corpus -seed=40000 \
+  -max_total_time=60 -max_len=4096 -len_control=0 \
+  -artifact_prefix=build/artifacts/
 ```
+
+Inputs written before RLC 0.6.1 used eight bytes for each decision and now play other games.
 
 Use `rules_fuzzer path/to/replay.bin -runs=1` for a fixed-input replay. That is distinct from a mutation campaign. Keep the optimized/debug/sanitizer/precondition/bounds flags, preserve failures and add regressions; do not weaken instrumentation to get a pass. A seeded duration-limited run is not guaranteed identical across hardware or an already-grown corpus.
 

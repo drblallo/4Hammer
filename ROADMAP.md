@@ -2240,3 +2240,27 @@ one of the target.
 Evidence: `tests/test_ui.py` finished the games of seeds 1 to 3 without a
 failure and drew 222 shots. The browser page was built and shows them too.
 The rule tests were not run again, since only the interface changed.
+
+## RLC 0.6.1 —2026-12-29
+
+Done: the project needs RLC 0.6.1, and works only with the names that it uses.
+
+- `src/game_ui.rl` uses the new names of the widgets, such as `WithSizes` and
+  `Field<Side.name>`. The interface looks and works as before.
+- The interface and the wrappers are made with `--interpret=pygame`,
+  `--interpret=canvas` and `--entry=learn`, since `learn.rl` and the two entry
+  files are gone.
+- RLC writes the fuzzer (`--fuzz-mode=legal`), so `fuzz` is removed from
+  `src/game_utils.rl`. A choice takes one byte, or more when over 256 actions
+  are legal, and not eight. `tools/check_gameplay_baseline.py` writes such
+  inputs, and older ones play other games.
+- `pretty_string` and `gen_methods` name the actions of the whole game, so they
+  are in `src/full_game.rl`. In `rules.rl` they kept the examples from
+  compiling.
+
+The rules and the schemas are the same. RLC now writes enums as one byte in
+binary saves and traces, so those written before cannot be read. Text ones can.
+
+Not usable yet with this interface: `--fuzz-mode=ui` was still compiling after
+18 minutes, and `--interpret=show` used more than 15 GB of memory.
+`tests/test_ui.py` checks that every decision has a click.

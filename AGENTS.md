@@ -76,13 +76,13 @@ For each new or materially changed Rulebook `fun`/`act`, add a nearby comment ex
 
 ## Rules and toolchain
 
-Work from `/workspace/4Hammer` and activate `source /workspace/4hammer-venv/bin/activate` when that environment exists. Use `rl_language==0.4.18` and matching `rl_language_core==0.4.18`; the user requested parallel compilation. Use `-j 4`; keep debug builds unoptimized and reserve `-O2` for optimized validation/fuzzing. Duplicate variable names remain rejected. Earlier compiler versions/counts below are historical. The formerly reported Boolean-operand error at the `is_character` declaration was caused by a bare function name at its call site; invoke `destroyed.is_character()` explicitly. The corrected sources pass 45 tests with 8 expected failures. Earlier recorded checks used 0.3.3. Consult README.md for installation if the prepared environment is unavailable.
+Work from `/workspace/4Hammer` and activate `source /workspace/4hammer-venv/bin/activate` when that environment exists. Use `rl_language==0.6.1` and matching `rl_language_core==0.6.1`; the user requested parallel compilation. Use `-j 4`; keep debug builds unoptimized and reserve `-O2` for optimized validation/fuzzing. Duplicate variable names remain rejected. Earlier compiler versions/counts below are historical. The formerly reported Boolean-operand error at the `is_character` declaration was caused by a bare function name at its call site; invoke `destroyed.is_character()` explicitly. The corrected sources pass 45 tests with 8 expected failures. Earlier recorded checks used 0.3.3. Consult README.md for installation if the prepared environment is unavailable.
 
 `src/full_game.rl` defines the public `@classes` Game, faction selection and battle sequence. `src/rules.rl` implements phases/actions; `board.rl`, `units.rl`, `stats.rl`, `weapons.rl`, and `vector2d.rl` hold state and mechanics. `src/game_utils.rl` supplies the fuzzer and current-player classification. Keep legality preconditions, state transitions, player ownership, scoring, and finite action enumeration consistent. Nonterminal states must have legal actions. Chance decisions must remain classified as player `-1`; terminal states use `-4`.
 
 ## Rulebook Language guide
 
-Sources: [language tour](https://rl-language.github.io/language_tour.html), [language reference](https://rl-language.github.io/language-reference.html), [action library](https://rl-language.github.io/stdlib/action.html), and [bounded arguments](https://rl-language.github.io/stdlib/bounded_arg.html). These were read from the official published-site repository, https://github.com/rl-language/rl-language.github.io, when the website returned HTTP 403. Documentation may describe newer releases or contain incomplete examples: use this checkout and the installed 0.4.18 standard library (`/workspace/4hammer-venv/lib/rlc/stdlib`) to confirm syntax and behavior. Do not upgrade the compiler merely to match a documentation example.
+Sources: [language tour](https://rl-language.github.io/language_tour.html), [language reference](https://rl-language.github.io/language-reference.html), [action library](https://rl-language.github.io/stdlib/action.html), and [bounded arguments](https://rl-language.github.io/stdlib/bounded_arg.html). These were read from the official published-site repository, https://github.com/rl-language/rl-language.github.io, when the website returned HTTP 403. Documentation may describe newer releases or contain incomplete examples: use this checkout and the installed 0.6.1 standard library (`lib/rlc/stdlib` of the virtual environment) to confirm syntax and behavior. Do not upgrade the compiler merely to match a documentation example.
 
 ### Ordinary code and data
 
@@ -142,6 +142,9 @@ how it looks. Keep what an animation shows out of the state of the game.
 
 After changing actions run `python tests/test_ui.py`. It plays by clicking, and fails when a legal decision has no click. `rlc-pygame src/game_ui.rl -i src --player 0=random --player 1=random --frames 200 --screenshot out.png` with `SDL_VIDEODRIVER=dummy` draws the game without a display.
 
+Do not use `--interpret=show`, `--interpret=play_ui` or `--fuzz-mode=ui` on this interface with
+RLC 0.6.1: the first used over 15 GB of memory, and the last did not compile in 18 minutes.
+
 ## Validation after rule changes
 
 Prefer the individual CMake/CTest rule checks: activate the compatible environment, configure `cmake -S . -B build-tests -DBUILD_GAME=OFF`, then run `ctest --test-dir build-tests --output-on-failure -j 4`. CTest discovers each zero-argument Bool assertion, compiles each suite once using fixtures and runs each case in isolation. Known discrepancy false results are Skipped/XFAIL, not passes; unexpected passes and crashes fail. Reconfigure after test/manifest changes. See [tests/README.md](tests/README.md). The user requires no Python in the pure Rulebook test path: CMake discovers declarations, RLC builds a native library without `--python`/`--pylib`, and the C runner executes each assertion. Do not restore a Python runner, wrapper import or interpreter discovery for these tests. Separate host/ML Python tooling is still supported.
@@ -157,22 +160,17 @@ rlc-random examples/single_shooting_maximize.rl -i src --iterations 3 --max-acti
 
 The first is bounded gameplay, not a completed full game. Confirm the shooting scenarios finish rather than exhaust the action limit (this CLI shares the action budget across iterations). Use `tools/check_gameplay_baseline.py` for seeded completion, decision-owner checks, payload round trips and replay inputs. Also exercise Python JIT/wrapper behavior when public state/actions change; `tools/check_gym_baseline.py` provides a bounded check, and `examples/gym_jit_example.py` runs from the repository root.
 
-Build the sanitized fuzzer after changes. CMakeLists.txt defines target `rlc_rules_fuzzer`, output `rules_fuzzer`, with optimized/debug, precondition, bounds and sanitizer instrumentation. Build only that target rather than unrelated GUI/web/doc targets. Clang and its sanitizer runtime are required in addition to RLC. The current RLC 0.4.18 uses LLVM 21. Clang 21.1.8 and matching runtimes are prepared under `/workspace/4hammer-validation/toolchain21`; recreate them with `python tools/prepare_validation_clang21.py` on Debian 13 amd64. Its checksum pins come from verified LLVM repository metadata; runtime symlinks adapt Debian's layout without mixing versions. System GCC 14/libc headers, binutils and runtime dependencies must remain available. The older task-2 Clang 19 helper is historical and cannot link the current RLC fuzzer. Inspect linker diagnostics and require a runnable output: RLC may return zero even on link failure. See tests/README.md for the current commands and recorded result. The following direct build matches the RLC flags and successfully builds with RLC 0.4.13/Clang 21:
+Build the sanitized fuzzer after changes. CMakeLists.txt defines target `rlc_rules_fuzzer`, output `rules_fuzzer`, with optimized/debug, precondition, bounds and sanitizer instrumentation. Build only that target rather than unrelated GUI/web/doc targets. Clang and its sanitizer runtime are required in addition to RLC; Clang 18 of Ubuntu 24.04 with `libclang-rt-18-dev` links RLC 0.6.1. Older notes below about Clang 21 toolchains are historical. Inspect linker diagnostics and require a runnable output. The following direct build matches the RLC flags:
 
 ```bash
-mkdir -p /workspace/4hammer-validation/corpus /workspace/4hammer-validation/artifacts
-export LD_LIBRARY_PATH="/workspace/4hammer-validation/toolchain21/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-rlc src/full_game.rl -j 4 -O2 -g --fuzzer --sanitize \
-  --emit-precondition-checks --emit-bound-checks \
-  --clang=/workspace/4hammer-validation/toolchain21/usr/lib/llvm-21/bin/clang \
-  -o /workspace/4hammer-validation/rules_fuzzer-0.4.13
-test -x /workspace/4hammer-validation/rules_fuzzer-0.4.13
-/workspace/4hammer-validation/rules_fuzzer-0.4.13 \
-  /workspace/4hammer-validation/corpus -max_total_time=60 -max_len=4096 \
-  -artifact_prefix=/workspace/4hammer-validation/artifacts/
+mkdir -p build/corpus build/artifacts
+rlc src/full_game.rl -j 4 -O2 -g --fuzzer --fuzz-mode=legal --sanitize \
+  --emit-precondition-checks --emit-bound-checks -o build/rules_fuzzer
+build/rules_fuzzer build/corpus -max_total_time=60 -max_len=4096 \
+  -len_control=0 -artifact_prefix=build/artifacts/
 ```
 
-Seed the corpus with byte sequences long enough to drive actions: fuzz() consumes 8-byte action choices while `index + 8 < input.size()`. Inputs of at most 8 bytes do not exercise an action. The harness maps choices to currently legal actions and asserts on a nonterminal state with none. Fuzzing finds crashes, assertions and sanitizer failures; deterministic tests must establish the intended rule semantics. Preserve failing inputs, reproduce them, and add regression coverage. Do not disable checks to get a passing run. Keep generated outputs outside the checkout or in existing ignored build paths.
+The game declares no `fuzz` function: RLC writes the harness. The mode `legal` lists the legal actions and plays the one that the input picks, and asserts on a nonterminal state with none. Each choice takes as few bytes as the number of legal actions needs, at least one, the most significant first. Add `--fuzz-print=actions` to see the actions of an input. Fuzzing finds crashes, assertions and sanitizer failures; deterministic tests must establish the intended rule semantics. Preserve failing inputs, reproduce them, and add regression coverage. Do not disable checks to get a passing run. Keep generated outputs outside the checkout or in existing ignored build paths.
 
 Report test counts/results, gameplay scope, fuzzer build and run outcome/duration, any reproducer, and GUI checks performed or unavailable. Distinguish repository bugs from missing tools. Never claim a check ran or passed without evidence.
 
@@ -729,7 +727,7 @@ The subsequent cleanup removes four unused legacy actions and five unused
 helpers; see ROADMAP.md for names and evidence. Public attacks use declarations,
 reserve arrivals use MovementPhase, and roster selection owns creation. Preserve
 the still-tested `single_attack`, documented external `deployment_position_valid`
-and compiler-invoked `gen_methods`/`fuzz`. Do not infer dead code from textual
+and `gen_methods`, which instantiates templates for the wrappers. Do not infer dead code from textual
 reference counts alone, or remove active Orks hooks before replacing their
 grant/source consumers. Original coverage inventories remain historical records.
 

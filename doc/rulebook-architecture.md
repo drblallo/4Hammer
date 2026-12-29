@@ -54,7 +54,7 @@ flowchart LR
     Game --> Views[Saves, observations and rendering]
 ```
 
-The public full-game entrypoint is [full_game.rl](../src/full_game.rl). Its `@classes act play() -> Game` owns a `Board`, delegates army selection for both players, then delegates the battle. It also supplies scoring and the current-player query. [game_utils.rl](../src/game_utils.rl) supplies the shared chance/terminal classification, fuzzer and binding-instantiation helper `gen_methods()`.
+The public full-game entrypoint is [full_game.rl](../src/full_game.rl). Its `@classes act play() -> Game` owns a `Board`, delegates army selection for both players, then delegates the battle. It also supplies scoring and the current-player query. [game_utils.rl](../src/game_utils.rl) supplies the shared chance/terminal classification. The binding-instantiation helper `gen_methods()` is in `full_game.rl`, and RLC writes the fuzzer.
 
 A scenario can provide its own `play() -> Game` and score function while reusing the same mechanics. [single_shooting_maximize.rl](../examples/single_shooting_maximize.rl) constructs a small board and delegates one attack; [single_turn.rl](../examples/single_turn.rl) constructs rosters and delegates a round. Each root generates its own action catalog and frame layout. A trace or fuzzer input for one root must be replayed against that root.
 
@@ -503,9 +503,9 @@ There are three related compatibility surfaces:
 
 The Rulebook `set_state(Game,String)` parses into a candidate, runs `valid_state_foundations` and commits only on success. Domain checks cover identities, banks, numeric metadata, histories, weapon conditions and source references. Generic parsing success alone is insufficient, and board validation is not a proof of every possible game-history invariant. No automatic cross-schema migration is supplied.
 
-Textual/binary action payload traces store selected inputs. The gameplay/fuzzer rank files instead store signed 8-byte integers that select a **rank in the currently legal list**, with the harness's trailing-byte convention. They depend on the root, candidate order and legality at every step. Full snapshots, payload traces and legal-rank fuzz inputs are different artifacts and should be labeled accordingly.
+Textual/binary action payload traces store selected inputs. The gameplay/fuzzer rank files instead store a **rank in the currently legal list**, in as few bytes as the size of that list needs, at least one, the most significant first. They depend on the root, candidate order and legality at every step. Full snapshots, payload traces and legal-rank fuzz inputs are different artifacts and should be labeled accordingly.
 
-The full-game fuzzer reads choices while `index + 8 < input.size()`, maps each to the legal list and advances the frame. Inputs of at most eight bytes execute no decision. [TraceManager.gd](../scripts/TraceManager.gd) uses parsed action payloads for editor playback. Preserve old failing inputs where they still exercise the intended path; generate new complete-game inputs when schemas/catalogs change.
+The full-game fuzzer is the mode `legal` of `rlc --fuzzer`, which reads a choice for each decision until the input or the game is over. Each byte of an input can matter. Preserve old failing inputs where they still exercise the intended path; generate new complete-game inputs when schemas/catalogs change.
 
 ## Validation architecture
 
