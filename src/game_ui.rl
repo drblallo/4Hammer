@@ -1164,7 +1164,7 @@ using ObjectiveMark = When<is_of_first_player,
 >
 
 # the base of a model, with the wounds it has left
-using WoundsLeft = Style<Sizes{font: 16, weight: bold, color: white}, Label<Text{method: "wounds_left"}>>
+using WoundsLeft = WithSizes<Sizes{font: 16, weight: bold, color: white}, Computed<Model::wounds_left, Label<Text{}>>>
 using FirstBase = Disc<rim_radius, Circle{color: Rgb{r: 14, g: 24, b: 44}}, Disc<base_radius, Circle{color: Rgb{r: 52, g: 112, b: 205}}, WoundsLeft>>
 using SecondBase = Disc<rim_radius, Circle{color: Rgb{r: 44, g: 14, b: 18}}, Disc<base_radius, Circle{color: Rgb{r: 190, g: 62, b: 70}}, WoundsLeft>>
 
@@ -1176,8 +1176,8 @@ using HaloMark = Layers<
 >
 
 using UnitName = When<is_of_second_name,
-    Style<Sizes{font: 15, weight: bold, color: Rgb{r: 255, g: 176, b: 172}}, Field<"text", Small>>,
-    Style<Sizes{font: 15, weight: bold, color: Rgb{r: 168, g: 204, b: 255}}, Field<"text", Small>>
+    WithSizes<Sizes{font: 15, weight: bold, color: Rgb{r: 255, g: 176, b: 172}}, Field<ShownName.text, Small>>,
+    WithSizes<Sizes{font: 15, weight: bold, color: Rgb{r: 168, g: 204, b: 255}}, Field<ShownName.text, Small>>
 >
 
 # from a name that is not beside its unit, under the bases
@@ -1186,7 +1186,7 @@ using NameLine = When<is_of_second_name,
     Polygon<name_line, Stroke{width: 2, color: Rgb{r: 132, g: 160, b: 200}}>
 >
 
-using MarkerCount = Style<Sizes{font: 14, weight: bold, color: white}, Field<"count">>
+using MarkerCount = WithSizes<Sizes{font: 14, weight: bold, color: white}, Field<Marker.count>>
 using MarkerFace = When<is_of_second_marker,
     Boxed<Area{width: 18, height: 18, radius: 4, color: Rgb{r: 150, g: 44, b: 52}, border: Rgb{r: 255, g: 176, b: 172}, centered: true}, MarkerCount>,
     Boxed<Area{width: 18, height: 18, radius: 4, color: Rgb{r: 34, g: 78, b: 150}, border: Rgb{r: 168, g: 204, b: 255}, centered: true}, MarkerCount>
@@ -1202,7 +1202,7 @@ fun on_square(type A) -> type:
 using Table = Layers<
     Ground,
     Zones,
-    Computed<terrain, PlacedAt<area_at, StackAtPoint, Terrain>>,
+    Computed<terrain, Stacked<PlacedAt<area_at, Terrain>>>,
     Computed<columns, PlacedAt<column_at, ColumnLine>>,
     Computed<rows, PlacedAt<row_at, RowLine>>,
     Computed<objectives, PlacedAt<objective_at, When<is_in_terrain, TerrainMark, ObjectiveMark>>>,
@@ -1223,20 +1223,20 @@ using Table = Layers<
     on_square(GameMeleeWaypoint),
     on_square(GameDisembarkAt),
     on_square(GamePlaceDisembarkingModel),
-    Computed<names, PlacedAt<line_corner, StackAtPoint, NameLine>>,
-    Computed<halos, PlacedAt<halo_at, StackAtPoint, HaloMark>>,
-    Field<"board", Field<"units", PlacedAt<corner, StackAtPoint, Unmarked<Models>>>>,
+    Computed<names, Stacked<PlacedAt<line_corner, NameLine>>>,
+    Computed<halos, Stacked<PlacedAt<halo_at, HaloMark>>>,
+    Field<Game.board, Field<Board.units, Stacked<PlacedAt<corner, Unmarked<Models>>>>>,
     Computed<names, PlacedAt<name_at, UnitName>>,
     Computed<shown_markers, PlacedAt<marker_at, MarkerFace>>,
     Animation<GameRoll, shot_fired>,
     ActionSpotsAt<GameChooseArea, area_spot, PlaceMark>,
     ActionSpotsAt<GameChooseSite, objective_at, PlaceMark>,
-    Computed<many_choices, Boxed<Area{padding: 24}, Wrap<910, Field<"list", List<ChoiceButton>>>>>
+    Computed<many_choices, Boxed<Area{padding: 24}, Wrap<910, Field<OrderButtons.list, List<ChoiceButton>>>>>
 >
 
 using Models = When<is_second_player,
-    Field<"models", PlacedAt<model_at, EveryIndex, SecondBase>>,
-    Field<"models", PlacedAt<model_at, EveryIndex, FirstBase>>
+    Field<Unit.models, EveryIndex<PlacedAt<model_at, SecondBase>>>,
+    Field<Unit.models, EveryIndex<PlacedAt<model_at, FirstBase>>>
 >
 
 # Building an army has more orders than the panel has room for, and nothing is
@@ -1253,18 +1253,18 @@ fun few_choices(Game game) -> OrderButtons { !game.board.units.empty() or button
 
 using SideCard = Column<
     When<is_second,
-        Style<Sizes{weight: bold, color: Rgb{r: 255, g: 138, b: 138}}, Field<"name">>,
-        Style<Sizes{weight: bold, color: Rgb{r: 122, g: 176, b: 255}}, Field<"name">>
+        WithSizes<Sizes{weight: bold, color: Rgb{r: 255, g: 138, b: 138}}, Field<Side.name>>,
+        WithSizes<Sizes{weight: bold, color: Rgb{r: 122, g: 176, b: 255}}, Field<Side.name>>
     >,
-    Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Field<"faction">>,
+    WithSizes<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Field<Side.faction>>,
     Row<
-        Style<Sizes{font: 34, weight: bold}, Field<"points">>,
-        Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Column<Caption<"victory points">, Field<"commands">>>
+        WithSizes<Sizes{font: 34, weight: bold}, Field<Side.points>>,
+        WithSizes<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Column<Caption<"victory points">, Field<Side.commands>>>
     >,
-    Style<Sizes{font: 14, gap: 3, color: Rgb{r: 146, g: 156, b: 176}}, Column<
-        Style<Sizes{font: 16, weight: bold, color: Rgb{r: 226, g: 210, b: 160}}, Field<"primary">>,
-        Field<"scored">,
-        Style<Sizes{font: 15, gap: 3, color: Rgb{r: 226, g: 210, b: 160}}, Field<"missions", List<Label<Text{}>>>>
+    WithSizes<Sizes{font: 14, gap: 3, color: Rgb{r: 146, g: 156, b: 176}}, Column<
+        WithSizes<Sizes{font: 16, weight: bold, color: Rgb{r: 226, g: 210, b: 160}}, Field<Side.primary>>,
+        Field<Side.scored>,
+        WithSizes<Sizes{font: 15, gap: 3, color: Rgb{r: 226, g: 210, b: 160}}, Field<Side.missions, List<Label<Text{}>>>>
     >>
 >
 
@@ -1272,12 +1272,12 @@ using SideCard = Column<
 using Decision = Column<
     Computed<advice, AdviceText>,
     Row<Computed<first_die, Die>, Computed<second_die, Die>>,
-    Style<Sizes{font: 16}, AttackText>
+    WithSizes<Sizes{font: 16}, AttackText>
 >
 
 using AdviceCard = Boxed<Area{width: 384, padding: 14, radius: 10, color: Rgb{r: 34, g: 41, b: 55}}, Decision>
 
-using Legend = Boxed<Area{padding: 8}, Style<Sizes{font: 15, gap: 8, color: Rgb{r: 146, g: 156, b: 176}}, Row<
+using Legend = Boxed<Area{padding: 8}, WithSizes<Sizes{font: 15, gap: 8, color: Rgb{r: 146, g: 156, b: 176}}, Row<
     Boxed<Area{padding: 5}, Dot>, Boxed<Area{width: 110}, Caption<"legal place">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 134, g: 226, b: 140}}>>, Boxed<Area{width: 150}, Caption<"can act, or acts">>,
     Boxed<Area{padding: 1}, Ring<Circle{radius: 8, width: 2, color: Rgb{r: 255, g: 190, b: 70}}>>, Boxed<Area{width: 150}, Caption<"can be a target">>,
@@ -1285,40 +1285,40 @@ using Legend = Boxed<Area{padding: 8}, Style<Sizes{font: 15, gap: 8, color: Rgb{
 >>>
 
 using Heading = Row<
-    Style<Sizes{font: 24, weight: bold}, Computed<turn_text, Small>>,
-    Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Boxed<Area{padding: 5}, Computed<turn_owner_text, Small>>>
+    WithSizes<Sizes{font: 24, weight: bold}, Computed<turn_text, Small>>,
+    WithSizes<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Boxed<Area{padding: 5}, Computed<turn_owner_text, Small>>>
 >
 
 using Die = Boxed<Area{width: 44, height: 44, radius: 9, color: Rgb{r: 240, g: 240, b: 234}, centered: true},
-    Style<Sizes{font: 30, weight: bold, color: Rgb{r: 24, g: 28, b: 38}}, Small>
+    WithSizes<Sizes{font: 30, weight: bold, color: Rgb{r: 24, g: 28, b: 38}}, Small>
 >
 
 using AdviceText = Column<
-    Style<Sizes{font: 22, weight: bold}, Field<"title">>,
-    Field<"text", Paragraph<348>>
+    WithSizes<Sizes{font: 22, weight: bold}, Field<Advice.title>>,
+    Field<Advice.text, Paragraph<348>>
 >
 
 using AttackText = Column<
     Computed<attacker_text, Label<Text{prefix: "Attacker: "}>>,
     Computed<target_text, Label<Text{prefix: "Target: "}>>,
-    Computed<attack_weapon, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, WeaponHeader>, WeaponRow>>
+    Computed<attack_weapon, Column<WithSizes<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, WeaponHeader>, WeaponRow>>
 >
 
 # the orders that are not on the table
-using ChoiceButton = Framed<Style<Sizes{font: 16}, Field<"text">>>
-using Orders = Computed<few_choices, Wrap<384, Field<"list", List<ChoiceButton>>>>
+using ChoiceButton = Framed<WithSizes<Sizes{font: 16}, Field<OrderButton.text>>>
+using Orders = Computed<few_choices, Wrap<384, Field<OrderButtons.list, List<ChoiceButton>>>>
 
-using WeaponRow = Style<Sizes{gap: 4}, Row<
-    Boxed<Area{width: 166}, Field<"name">>,
-    Boxed<Area{width: 42}, Field<"reach">>,
-    Boxed<Area{width: 24}, Field<"attacks">>,
-    Boxed<Area{width: 30}, Field<"skill">>,
-    Boxed<Area{width: 20}, Field<"strength">>,
-    Boxed<Area{width: 24}, Field<"piercing">>,
-    Boxed<Area{width: 18}, Field<"damage">>
+using WeaponRow = WithSizes<Sizes{gap: 4}, Row<
+    Boxed<Area{width: 166}, Field<WeaponLine.name>>,
+    Boxed<Area{width: 42}, Field<WeaponLine.reach>>,
+    Boxed<Area{width: 24}, Field<WeaponLine.attacks>>,
+    Boxed<Area{width: 30}, Field<WeaponLine.skill>>,
+    Boxed<Area{width: 20}, Field<WeaponLine.strength>>,
+    Boxed<Area{width: 24}, Field<WeaponLine.piercing>>,
+    Boxed<Area{width: 18}, Field<WeaponLine.damage>>
 >>
 
-using WeaponHeader = Style<Sizes{gap: 4}, Row<
+using WeaponHeader = WithSizes<Sizes{gap: 4}, Row<
     Boxed<Area{width: 166}, Caption<"Weapon">>,
     Boxed<Area{width: 42}, Caption<"range">>,
     Boxed<Area{width: 24}, Caption<"A">>,
@@ -1329,30 +1329,30 @@ using WeaponHeader = Style<Sizes{gap: 4}, Row<
 >>
 
 using Stats = Row<
-    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"M">>, Style<Sizes{weight: bold}, Field<"movement">>>>,
-    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"T">>, Style<Sizes{weight: bold}, Field<"toughness">>>>,
-    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"Sv">>, Style<Sizes{weight: bold}, Field<"save">>>>,
-    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"W">>, Style<Sizes{weight: bold}, Field<"wounds">>>>,
-    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"Ld">>, Style<Sizes{weight: bold}, Field<"leadership">>>>,
-    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<Style<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"OC">>, Style<Sizes{weight: bold}, Field<"control">>>>
+    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<WithSizes<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"M">>, WithSizes<Sizes{weight: bold}, Field<UnitCard.movement>>>>,
+    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<WithSizes<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"T">>, WithSizes<Sizes{weight: bold}, Field<UnitCard.toughness>>>>,
+    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<WithSizes<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"Sv">>, WithSizes<Sizes{weight: bold}, Field<UnitCard.save>>>>,
+    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<WithSizes<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"W">>, WithSizes<Sizes{weight: bold}, Field<UnitCard.wounds>>>>,
+    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<WithSizes<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"Ld">>, WithSizes<Sizes{weight: bold}, Field<UnitCard.leadership>>>>,
+    Boxed<Area{width: 50, padding: 5, radius: 6, color: Rgb{r: 38, g: 45, b: 58}, centered: true}, Column<WithSizes<Sizes{font: 14, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"OC">>, WithSizes<Sizes{weight: bold}, Field<UnitCard.control>>>>
 >
 
 using CardText = Column<
     When<is_of_second,
-        Style<Sizes{font: 20, weight: bold, color: Rgb{r: 255, g: 138, b: 138}}, Field<"name">>,
-        Style<Sizes{font: 20, weight: bold, color: Rgb{r: 122, g: 176, b: 255}}, Field<"name">>
+        WithSizes<Sizes{font: 20, weight: bold, color: Rgb{r: 255, g: 138, b: 138}}, Field<UnitCard.name>>,
+        WithSizes<Sizes{font: 20, weight: bold, color: Rgb{r: 122, g: 176, b: 255}}, Field<UnitCard.name>>
     >,
-    Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Field<"models">>,
+    WithSizes<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Field<UnitCard.models>>,
     Stats,
-    Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Style<Sizes{font: 14}, WeaponHeader>>,
-    Style<Sizes{font: 16}, Field<"weapons", List<WeaponRow>>>
+    WithSizes<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, WithSizes<Sizes{font: 14}, WeaponHeader>>,
+    WithSizes<Sizes{font: 16}, Field<UnitCard.weapons, List<WeaponRow>>>
 >
 
 # The marks would be on all of them, since the leader can always be selected.
-using ReserveButton = Framed<Boxed<Area{width: 172}, Style<Sizes{font: 16}, Computed<reserve_text, Small>>>>
-using ReserveTitle = Style<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"In reserve">>
-using FirstReserves = Column<ReserveTitle, Field<"board", Field<"reserve_units", List<When<is_first_player, ReserveButton>>>>>
-using SecondReserves = Column<ReserveTitle, Field<"board", Field<"reserve_units", List<When<is_second_player, ReserveButton>>>>>
+using ReserveButton = Framed<Boxed<Area{width: 172}, WithSizes<Sizes{font: 16}, Computed<reserve_text, Small>>>>
+using ReserveTitle = WithSizes<Sizes{font: 16, color: Rgb{r: 146, g: 156, b: 176}}, Caption<"In reserve">>
+using FirstReserves = Column<ReserveTitle, Field<Game.board, Field<Board.reserve_units, List<When<is_first_player, ReserveButton>>>>>
+using SecondReserves = Column<ReserveTitle, Field<Game.board, Field<Board.reserve_units, List<When<is_second_player, ReserveButton>>>>>
 
 using SideBox = When<first_decides,
     Boxed<Area{width: 187, padding: 12, radius: 10, color: Rgb{r: 28, g: 33, b: 43}, border: Rgb{r: 90, g: 150, b: 245}}, SideCard>,
@@ -1367,7 +1367,7 @@ using SidePanel = Column<
     Row<Computed<first_side, SideBox>, Computed<second_side, SideBox>>,
     AdviceCard,
     Orders,
-    Unmarked<Style<Sizes{gap: 6}, Row<
+    Unmarked<WithSizes<Sizes{gap: 6}, Row<
         Boxed<Area{width: 190}, When<first_has_reserves, FirstReserves>>,
         Boxed<Area{width: 187}, When<second_has_reserves, SecondReserves>>
     >>>
@@ -1393,7 +1393,7 @@ map to_theme:
     }>
 
 map to_scene:
-    Game -> Style<Sizes{font: 18, gap: 10, face: "Inter, Segoe UI, Helvetica Neue, Noto Sans, DejaVu Sans, Arial"}, Row<
+    Game -> WithSizes<Sizes{font: 18, gap: 10, font_name: "Inter, Segoe UI, Helvetica Neue, Noto Sans, DejaVu Sans, Arial"}, Row<
         Column<
             Boxed<Area{padding: 24, radius: 12, color: Rgb{r: 28, g: 36, b: 34}}, Table>,
             Legend
@@ -1459,9 +1459,9 @@ fun shot_fired(Game game, GameRoll action) -> Shot {
 
 map to_scene:
     Shot -> Layers<
-        Lasts<350, Travels<"start", "end", Layers<Ring<Circle{radius: 5, color: Rgb{r: 20, g: 26, b: 34}}>, Ring<Circle{radius: 4, color: Rgb{r: 255, g: 226, b: 120}}>>>>,
-        Lasts<150, Expands<"start", Circle{radius: 10, width: 3, color: Rgb{r: 255, g: 226, b: 120}}>>,
-        Delayed<350, Lasts<250, Expands<"end", Circle{radius: 20, width: 4, color: Rgb{r: 255, g: 138, b: 60}}>>>
+        Lasts<350, Travels<Shot.start, Shot.end, Layers<Ring<Circle{radius: 5, color: Rgb{r: 20, g: 26, b: 34}}>, Ring<Circle{radius: 4, color: Rgb{r: 255, g: 226, b: 120}}>>>>,
+        Lasts<150, Expands<Shot.start, Circle{radius: 10, width: 3, color: Rgb{r: 255, g: 226, b: 120}}>>,
+        Delayed<350, Lasts<250, Expands<Shot.end, Circle{radius: 20, width: 4, color: Rgb{r: 255, g: 138, b: 60}}>>>
     >
 
 map simulation_events:

@@ -24,13 +24,17 @@ rlc(python_wrapper
 	OPTIMIZE
 	PYTHON skirmish.py
 	INPUT ${RULES}
+	# what rlc-learn and rlc-play need
+	ENTRIES learn
 	EXTRA_ARGS ${CHECKS}
 )
 
+# plays legal actions, as the bytes of its input say
 rlc(rlc_rules_fuzzer
 	OPTIMIZE
 	DEBUG_INFO
 	FUZZ
+	FUZZ_MODE legal
 	INPUT ${RULES}
 	OUTPUT rules_fuzzer
 	EXTRA_ARGS ${CHECKS} --sanitize
@@ -60,15 +64,15 @@ if (EMCC)
 
 	add_custom_command(OUTPUT ${OBJECTS}/game.o
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${OBJECTS}
-		COMMAND rlc::rlc ${UI} ${STDLIB}/learn.rl -i ${SRC} --target wasm32-unknown-emscripten -O2 --compile -o ${OBJECTS}/game.o
+		COMMAND rlc::rlc ${UI} --entry=learn -i ${SRC} --target wasm32-unknown-emscripten -O2 --compile -o ${OBJECTS}/game.o
 		DEPENDS ${RULE_FILES} VERBATIM)
 	add_custom_command(OUTPUT ${WEB}/game.js
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${WEB}
-		COMMAND rlc::rlc ${UI} ${STDLIB}/learn.rl -i ${SRC} --javascript -o ${WEB}/game.js
+		COMMAND rlc::rlc ${UI} --entry=learn -i ${SRC} --javascript -o ${WEB}/game.js
 		DEPENDS ${RULE_FILES} VERBATIM)
 	add_custom_command(OUTPUT ${WEB}/ui.mjs
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${WEB}
-		COMMAND rlc::rlc ${UI} ${STDLIB}/ui/canvas_entry.rl -i ${SRC} --interpret=emit_ui -o ${WEB}/ui.mjs
+		COMMAND rlc::rlc ${UI} -i ${SRC} --interpret=canvas -o ${WEB}/ui.mjs
 		DEPENDS ${RULE_FILES} VERBATIM)
 	add_custom_command(OUTPUT ${WEB}/module.mjs ${WEB}/module.wasm
 		COMMAND ${EMCC} ${OBJECTS}/game.o ${RLC_INCLUDE_DIR}/rlc/runtime/Runtime.c -I ${RLC_INCLUDE_DIR}

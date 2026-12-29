@@ -57,7 +57,8 @@ server.listen(0, "127.0.0.1", async () => {
       const { x, y, w, h } = node.rect;
       return !found.slice(i + 1).some((other) => other.button === button && inside(other.node.rect, x + w / 2, y + h / 2));
     }).map(({ node, button, effect }) => ({
-      name: typeof effect === "function" ? label(node) : node.constructor.name, button, rect: node.rect,
+      // an order that game_orders.rl chooses is of any type
+      name: effect instanceof state.rl.AnyGameAction ? label(node) : node.constructor.name, button, rect: node.rect,
     }));
   });
 

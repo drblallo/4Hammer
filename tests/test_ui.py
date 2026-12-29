@@ -18,7 +18,7 @@ from collections import Counter
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 
 import pygame
-from rlc import Program, compile, generate_module, load_generated_module, stdlib_file
+from rlc import Program, compile, generate_module, load_generated_module
 from rlc.pygame_ui.base import (
     Context, Filled, Players, animate, as_number, as_text, dispatch, draw, hit, items, prepare, theme_of, window_size,
 )
@@ -232,8 +232,7 @@ def main():
     if options.ui:
         module = load_generated_module("four_hammer_ui", options.ui)
     else:
-        entry = stdlib_file("ui/pygame_entry.rl", options.rlc, options.stdlib)
-        module = generate_module("four_hammer_ui", [source, entry], "emit_ui",
+        module = generate_module("four_hammer_ui", [source], "pygame",
                                  rlc_compiler=options.rlc, rlc_includes=[SRC], stdlib=options.stdlib)
     check_table(module)
     pygame.font.init()
