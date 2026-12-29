@@ -1,15 +1,22 @@
 """Seeded gameplay with explicit completion, ownership and legal-action checks.
 
 Write legal-choice ranks as fuzzer inputs and readable traces outside the repo.
-Run each source in a separate process: RLC 0.3.3 caches generated modules as sim.
+Run each source in a separate process.
 """
 
 import argparse
 import json
 import random
-import struct
 from pathlib import Path
 from rlc import compile
+
+
+def fuzzer_bytes(choices):
+    """The input that makes rlc --fuzzer --fuzz-mode=legal play these choices,
+    each a rank and how many actions were legal. It is what parse_choice of
+    stdlib/action.rl reads: as few bytes as the count needs, at least one, the
+    most significant first."""
+    return b"".join(rank.to_bytes(max(1, ((count - 1).bit_length() + 7) // 8), "big") for rank, count in choices)
 
 
 def main():
@@ -38,7 +45,8 @@ def main():
                 stem = Path(args.source).stem + f"-seed-{args.seed}-stalled"
                 (args.output / (stem + ".trace")).write_text("\n".join(trace) + "\n")
                 (args.output / (stem + ".bin")).write_bytes(
-                    b"".join(struct.pack("<q", value) for value in choices) + struct.pack("<q", 0) + b"\0")
+                    # one more step, which finds that nothing is legal
+                    fuzzer_bytes(choices) + b"\0")
                 (args.output / (stem + ".state")).write_text(str(state.state))
                 raise RuntimeError(f"Nonterminal state has no legal actions at {step}")
             rank = rng.randrange(len(actions))
@@ -47,7 +55,7 @@ def main():
             parsed = program.parse_action(str(action))
             if parsed is None or not state.can_apply(parsed):
                 raise RuntimeError(f"Action failed textual round trip: {action}")
-            choices.append(rank)
+            choices.append((rank, len(actions)))
             trace.append(f"{step}\t{owner}\t{rank}\t{action}")
             state.step(parsed)
         result = {
@@ -63,9 +71,7 @@ def main():
         }
         stem = Path(args.source).stem + f"-seed-{args.seed}"
         (args.output / (stem + ".trace")).write_text("\n".join(trace) + "\n")
-        (args.output / (stem + ".bin")).write_bytes(
-            b"".join(struct.pack("<q", rank) for rank in choices) + b"\0"
-        )
+        (args.output / (stem + ".bin")).write_bytes(fuzzer_bytes(choices))
         (args.output / (stem + ".json")).write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result), flush=True)
         if not result["completed"] or result["final_owner"] != -4:

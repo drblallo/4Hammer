@@ -5,7 +5,6 @@ import ability_procedures
 import healing_rules
 import bounded_arg
 import string
-import learn
 import vector2d
 import stats
 import board
@@ -2836,29 +2835,6 @@ fun main() -> Int:
     if from_string(state, str):
         return 0
     return 1
-
-# Host presentation only: source labels are finite state; allocate their text
-# when Godot displays the current choice, never during effect registration.
-fun<T> pretty_string(Board b, T obj) -> String:
-    if obj is GamePickMorgrimButcha:
-        return "Orks (current units)"s
-    if obj is GameChooseSourceEvent:
-        if obj.event.value < b.active_source_events.size():
-            return source_label_text(b.source_instances[b.active_source_events[obj.event.value].source.value].label.value)
-    if obj is GameChooseMovementSource:
-        if obj.event.value < b.active_source_events.size():
-            return source_label_text(b.source_instances[b.active_source_events[obj.event.value].source.value].label.value)
-    if obj is GameChooseWindowSource:
-        if obj.event.value < b.active_source_events.size():
-            return source_label_text(b.source_instances[b.active_source_events[obj.event.value].source.value].label.value)
-    if obj is GameSelectWeapon:
-        if !(b.get_current_attacking_model().weapons.size() > obj.weapon_id.value):
-            return to_string(obj)
-        return to_string(b.get_current_attacking_model().weapons[obj.weapon_id.value].profile)
-    if obj is GameChooseAttackWeapon:
-        if obj.weapon.value < b.attack.declarations.size():
-            return to_string(b.attack.declarations[obj.weapon.value].weapon)
-    return to_string(obj)
 
 # Child alternatives are initialized before single-step forwarding. The selected
 # child then completes atomically before the outer controller offers siblings.

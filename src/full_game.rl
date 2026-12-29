@@ -53,3 +53,47 @@ fun max_game_lenght() -> Int:
 fun pretty_print(Game game):
     print_indented(game)
 
+# Host presentation only: source labels are finite state; allocate their text
+# when a host displays the current choice, never during effect registration.
+fun<T> pretty_string(Board b, T obj) -> String:
+    if obj is GamePickMorgrimButcha:
+        return "Orks (current units)"s
+    if obj is GameChooseSourceEvent:
+        if obj.event.value < b.active_source_events.size():
+            return source_label_text(b.source_instances[b.active_source_events[obj.event.value].source.value].label.value)
+    if obj is GameChooseMovementSource:
+        if obj.event.value < b.active_source_events.size():
+            return source_label_text(b.source_instances[b.active_source_events[obj.event.value].source.value].label.value)
+    if obj is GameChooseWindowSource:
+        if obj.event.value < b.active_source_events.size():
+            return source_label_text(b.source_instances[b.active_source_events[obj.event.value].source.value].label.value)
+    if obj is GameSelectWeapon:
+        if !(b.get_current_attacking_model().weapons.size() > obj.weapon_id.value):
+            return to_string(obj)
+        return to_string(b.get_current_attacking_model().weapons[obj.weapon_id.value].profile)
+    if obj is GameChooseAttackWeapon:
+        if obj.weapon.value < b.attack.declarations.size():
+            return to_string(b.attack.declarations[obj.weapon.value].weapon)
+    return to_string(obj)
+
+# Never called: it instantiates the templates that the wrappers export.
+fun gen_methods():
+    let x : Vector<Bool>
+    let action : AnyGameAction
+    let board : Board
+    for alternative of action:
+        pretty_string(board, alternative)
+    pretty_string(board, action)
+    let profile = make_tantus()
+    to_string(Weapon::captain_storm_bolter)
+    to_string(Profile::captain_octavius)
+    profile.models.size()
+    to_string(profile)
+    to_string(profile.models[0])
+    print(profile)
+    to_string(action)
+    print(action)
+    to_string(enumerate(action))
+    to_string(true)
+    to_string(CurrentStateDescription::none)
+    print(enumerate(action))

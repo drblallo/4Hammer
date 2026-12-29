@@ -3,7 +3,8 @@ import factions.custodes.types
 import bounded_arg
 import stats
 import vector2d
-import machine_learning
+import hidden
+import observation
 import range
 import state_types
 import geometry

@@ -5,6 +5,9 @@ import game_utils
 act play() -> Game:
     # create the board, set player zero as current player
     frm board : Board
+    # Unused. The python wrapper of rlc 0.6.1 only defines a type that some
+    # variable has, and an action of the Custodes roster takes this one.
+    frm custodes_size : BInt<1, 11>
     board.current_player = false
     # This fixture resolves the own Shooting-phase attack rules (pp.34/82).
     board.begin_phase(BattlePhase::shooting)
