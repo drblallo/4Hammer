@@ -142,8 +142,12 @@ how it looks. Keep what an animation shows out of the state of the game.
 
 After changing actions run `python tests/test_ui.py`. It plays by clicking, and fails when a legal decision has no click. `rlc-pygame src/game_ui.rl -i src --player 0=random --player 1=random --frames 200 --screenshot out.png` with `SDL_VIDEODRIVER=dummy` draws the game without a display.
 
-Do not use `--interpret=show`, `--interpret=play_ui` or `--fuzz-mode=ui` on this interface with
-RLC 0.6.1: the first used over 15 GB of memory, and the last did not compile in 18 minutes.
+Do not use `--interpret=show` on this interface with RLC 0.6.1: it runs out of
+memory. `--interpret=play_ui` was not tried. The click fuzzer works:
+`rlc src/game_ui.rl -i src --fuzzer --fuzz-mode=ui --fuzz-print=actions -o build/ui_fuzzer`
+takes about 7 minutes. It stops at `advance {do_it: false}`, which the
+interface leaves out on purpose, so it covers little after the first move.
+A new collection class needs the functions of `Listed`, as `CheckedVector` has.
 
 ## Validation after rule changes
 

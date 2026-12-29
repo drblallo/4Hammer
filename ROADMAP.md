@@ -2261,6 +2261,18 @@ Done: the project needs RLC 0.6.1, and works only with the names that it uses.
 The rules and the schemas are the same. RLC now writes enums as one byte in
 binary saves and traces, so those written before cannot be read. Text ones can.
 
-Not usable yet with this interface: `--fuzz-mode=ui` was still compiling after
-18 minutes, and `--interpret=show` used more than 15 GB of memory.
+The click fuzzer, `--fuzz-mode=ui`, builds in about 7 minutes. Two things in
+`src/game_ui.rl` are there for it: a `CheckedVector` is `Listed`, and the
+types of the game have no look of their own. Limits:
+
+- It stops at the first legal action without a click, also at those left out on
+  purpose: `advance {do_it: false}`, `select_target`, and turns that are not
+  by eighths. RLC 0.6.1 has no way to name these.
+- With these let through, in a changed copy of the library, it finds that a
+  unit cannot be moved to a square under one of its own models: the click
+  selects the model. The window does the same. Not fixed yet.
+- Most of the time of the build goes in RLC, which reads the whole program
+  again for the calls that it evaluates while it compiles.
+
+`--interpret=show` still runs out of memory, at about 15 GB.
 `tests/test_ui.py` checks that every decision has a click.
