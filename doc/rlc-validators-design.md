@@ -1,7 +1,9 @@
 # Validators: a design for continuous arguments in RLC
 
-This is a proposal for the RLC compiler. Nothing of it is built, in RLC or in
-4Hammer. What was tried with RLC 0.6.4 is listed at the end.
+This is a design for the RLC compiler. Its first step, the validators in the
+compiler, is written and tested, but not released: RLC 0.6.4 does not have it. The
+tools do not use validators yet, and neither does 4Hammer. What was tried with RLC
+0.6.4 before writing it is listed at the end.
 
 ## The problem
 
@@ -50,17 +52,25 @@ change.
 
 1. **Conditions.** A condition that is not a `Bool` becomes a call to `is_valid`.
    If there is no matching `is_valid`, it is a compile error.
-2. **A class for each action**, in every frame, with a field for each validator
-   in its braces. For an action with `{can_move(unit), reach_of(board, unit), zone_of(player)}`:
+2. **A class for each action that has validators**, in every frame, with a field
+   for each validator in its braces. For an action with `{can_move(unit), reach_of(board, unit), zone_of(player)}`:
 
        cls MovementMoveToValidators:
            Bool | Reach first
            Bool | Zone second
 
-   A field is `false` when its validator was not built. The class of an action
-   without validators is empty: `can` already answers for it. The number of
-   validators is known when compiling, so no vector is needed.
-3. **A private function for each action**, in every frame, that fills the class:
+   A field is `false` when its validator was not built. The number of validators is
+   known when compiling, so no vector is needed. After `tenth` the fields are
+   `validator_11` and so on.
+
+   An action without validators gets no class and no function of its own, since
+   `can` already answers for it. A first version made an empty class for each: it
+   doubled the checked program of 4Hammer, which has no validators.
+
+   When a frame has many statements for the same action, they share the class. When
+   many children give validators to one action of their parent, what the parent
+   returns is an alternative of their classes, such as `AnyGameMoveToValidators`.
+3. **A private function for each of those actions**, that fills the class:
 
        fun _validators_move_to(Movement frame, Board board, UnitID unit, BoardPosition position) -> MovementMoveToValidators
 
@@ -72,9 +82,13 @@ change.
 4. **With `@classes`**, a union with one member for each group of actions that can
    wait together, as `ResumptionGameAction` has for the actions:
 
-       GameValidatorGroup0 = MovementMoveToValidators | MovementFinishValidators
-       GameValidatorGroup1 = DeploymentDeployAtValidators
+       GameValidatorGroup0 = GameNoValidators | MovementMoveToValidators
+       GameValidatorGroup1 = GameNoValidators | DeploymentDeployAtValidators
        using ResumptionGameValidators = GameValidatorGroup0 | GameValidatorGroup1
+
+   `GameNoValidators` is an empty class, shared by the actions without validators.
+   The names of the groups cannot be written in a program, as those of the groups of
+   actions: a tool goes through them with `for kind of value`.
 
    `resumption_group` already turns the resume index of the game into the number of
    the group, and serves here too. Points with the same actions share a group. A tool
@@ -199,7 +213,8 @@ longer listed.
 
 ## Order of work
 
-1. Add validators to the compiler. Games keep working as they are.
+1. Add validators to the compiler. Games keep working as they are. **Done**, not
+   released.
 2. Teach the fuzzer, the random player and the interface to use them.
 3. Stop listing continuous types, first in 4Hammer.
 
@@ -209,7 +224,7 @@ and some bytes.
 
 ## Still open
 
-- **The size of the work in the compiler** was not estimated.
+- A name repeated in one `actions:` block is not an error yet.
 
 ## What was tried with RLC 0.6.4
 
@@ -351,5 +366,5 @@ It also showed what a tool has to know:
   holds. Ask `validator is Kind` first.
 - A class cannot have a `ref` field, so a validator cannot keep the board. This is
   why the state is an argument.
-- A condition that is neither a `Bool` nor anything RLC can use compiles today
+- A condition that is neither a `Bool` nor anything RLC can use compiles in 0.6.4
   without an error.
