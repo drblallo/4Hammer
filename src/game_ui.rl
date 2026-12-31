@@ -10,6 +10,7 @@
 
 import game_orders
 import ui.scene
+import ui.show
 
 # pixels for each inch of the table
 const SQUARE = 16
@@ -463,7 +464,7 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
     else if can game.finish_model() or can game.finish_charge_model() or can game.finish_melee_model():
         say(out, "Move the model"s, "Click the marked places it goes through, and then finish it."s)
     else if can game.finish_charge_move() or can game.restart_charge_move():
-        say(out, "Charge move"s, "Click a marked place for the whole unit, or a model to move it alone."s)
+        say(out, "Charge move"s, "Click a marked place for the whole unit, or a model to move it alone. A right click on a model moves the unit to its place."s)
     else if can game.cancel_charge():
         say(out, "Charge"s, "Click the enemies to charge, and then go on."s)
     else if can game.finish_melee_move() or can game.restart_melee_move():
@@ -505,7 +506,7 @@ fun advice(Game game) -> Advice { !game.is_done() and get_current_player(game) >
     else if state == CurrentStateDescription::select_weapon.value and can game.skip():
         say(out, "Choose a weapon"s, "For model "s + to_string(game.board.attack.model.value + 1) + " of the unit that attacks."s)
     else if moves(game):
-        say(out, "Move the unit"s, "Click a marked place for the whole unit, or a model to move it alone."s)
+        say(out, "Move the unit"s, "Click a marked place for the whole unit, or a model to move it alone. A right click on a model moves the unit to its place."s)
     else:
         let named = decision_name(game)
         if named.size() == 0:
@@ -1195,6 +1196,32 @@ using MarkerFace = When<is_of_second_marker,
 # over the models, which can cover the middle of an area
 using PlaceMark = Layers<Ring<Circle{radius: 16, width: 6, color: Rgb{r: 20, g: 26, b: 34}}>, Ring<Circle{radius: 15, width: 4, color: Rgb{r: 134, g: 226, b: 140}}>>
 
+# Where a whole unit can go, drawn over the models, since it can move to a
+# square that it covers now. In the middle of its own models a click selects the
+# model, and the right button moves the unit there.
+fun unit_square_at(Game game, Int x, Int y) -> Pixel {!is_middle_of_mover(game, x, y)}:
+    return square_at(game, x, y)
+
+fun is_middle_of_mover(Game game, Int x, Int y) -> Bool:
+    let unit = game.board.moving_unit.get()
+    if unit >= game.board.units.size():
+        return false
+    for model in range(game.board.units[unit].models.size()):
+        ref position = game.board.units[unit].models[model].position
+        if is_placed(game, unit, model) and position.x.value == x and position.y.value == y:
+            return true
+    return false
+
+fun move_unit_onto(Game game, Int unit, Int model) -> GameMoveTo {is_placed(game, unit, model)}:
+    let out : GameMoveTo
+    out.position = game.board.units[unit].models[model].position
+    return out
+
+fun charge_unit_onto(Game game, Int unit, Int model) -> GameChargeMoveTo {is_placed(game, unit, model)}:
+    let out : GameChargeMoveTo
+    out.position = game.board.units[unit].models[model].position
+    return out
+
 using Dot = Ring<Circle{radius: 3, color: Rgb{r: 126, g: 178, b: 134}}>
 fun on_square(type A) -> type:
     return ActionSpotsAt<A, square_at, Dot>
@@ -1216,9 +1243,7 @@ using Table = Layers<
     on_square(GamePlaceCastellansUnit),
     on_square(GamePlaceAt),
     on_square(GamePlaceReturnedModel),
-    on_square(GameMoveTo),
     on_square(GameWaypoint),
-    on_square(GameChargeMoveTo),
     on_square(GameChargeWaypoint),
     on_square(GameMeleeWaypoint),
     on_square(GameDisembarkAt),
@@ -1226,6 +1251,8 @@ using Table = Layers<
     Computed<names, Stacked<PlacedAt<line_corner, NameLine>>>,
     Computed<halos, Stacked<PlacedAt<halo_at, HaloMark>>>,
     Field<Game.board, Field<Board.units, Stacked<PlacedAt<corner, Unmarked<Models>>>>>,
+    ActionSpotsAt<GameMoveTo, unit_square_at, Dot>,
+    ActionSpotsAt<GameChargeMoveTo, unit_square_at, Dot>,
     Computed<names, PlacedAt<name_at, UnitName>>,
     Computed<shown_markers, PlacedAt<marker_at, MarkerFace>>,
     Animation<GameRoll, shot_fired>,
@@ -1381,6 +1408,21 @@ using UnitTooltip = Tooltip<"looked", ComputedFor<unit_card,
 map scene_element:
     for<T, Int N> CheckedVector<T, N> -> T
 
+# These make a CheckedVector `Listed`, as the lists of the library are. The window
+# and the web page do not need it, but `--interpret=show` and `--fuzz-mode=ui` do:
+# without it they show every field of every unit, and do not compile.
+fun<T, Int N> element_count(CheckedVector<T, N> collection) -> Int:
+    return collection.size()
+
+fun<T, Int N, G, A, K, C, P> show_at(Screen<A> screen, G game, K widget, CheckedVector<T, N> collection, Int position, C path, P pending) -> Bool:
+    return show_item(screen, game, widget, collection.get(position), position, path, pending)
+
+fun<T, Int N, Q> number_of_element(CheckedVector<T, N> collection, Int position, Q selector) -> Int:
+    return number_at(collection.get(position), selector)
+
+fun<T, Int N> pixel_of_element(CheckedVector<T, N> collection, Int position, Int x, Int y):
+    read_pixel(collection.get(position), x, y)
+
 map to_theme:
     Game -> Theme<Colors{
         background: Rgb{r: 17, g: 20, b: 27},
@@ -1391,6 +1433,16 @@ map to_theme:
         hover: Rgb{r: 240, g: 244, b: 255},
         selected: Rgb{r: 255, g: 255, b: 255}
     }>
+
+# Everything here is drawn by a widget that is given to it, so these have no look of
+# their own. RLC 0.6.1 needs to be told for `--interpret=show` and `--fuzz-mode=ui`:
+# it compiles the look of a value also where a widget is given, and that of a Board
+# is each field of the whole game.
+map to_scene:
+    Board -> Unseen
+    Unit -> Unseen
+    Model -> Unseen
+    for<T, Int N> CheckedVector<T, N> -> Unseen
 
 map to_scene:
     Game -> WithSizes<Sizes{font: 18, gap: 10, font_name: "Inter, Segoe UI, Helvetica Neue, Noto Sans, DejaVu Sans, Arial"}, Row<
@@ -1465,6 +1517,6 @@ map to_scene:
     >
 
 map simulation_events:
-    for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, OnClick<ActionFrom<order_of_model>, U, M>>
+    for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, OnClick<ActionFrom<order_of_model>, U, M>, FirstLegal<OnRightClick<ActionFrom<move_unit_onto>, U, M>, OnRightClick<ActionFrom<charge_unit_onto>, U, M>>>
     for<I> Game.board.reserve_units[I] -> Events<OnHover<Select<"looked">, Add<I, Constant<RESERVE>>>, OnClick<ActionFrom<order_of_reserve>, I>>
     for<I> OrderButtons.list[I] -> OnClick<ActionFrom<chosen_order>, I>
