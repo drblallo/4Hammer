@@ -1316,19 +1316,28 @@ act orks_declarations_complete(ctx Board board, ctx DeclaredWeapons declarations
 # Mobbed/Impetus remain interleaved with common charge-end effects in the charger-chosen order (Orks cards; user Rules Sequencing).
 act orks_charge_choice(ctx Board board, ctx FactionChargeProgress progress, ctx Bool crushing_pending, frm UnitID source) -> OrksChargeChoice:
     frm started = false
+    frm impetus = false
+    frm mobbed = false
     actions:
         act resolve_krushin_impetus() {progress.impetus}
             started = true
             progress.impetus = false
-            subaction*(board) impetus = orks_krushin_impetus(board, source)
+            impetus = true
         act decline_krushin_impetus() {progress.impetus}
             started = true
             progress.impetus = false
         act resolve_mobbed() {progress.mobbed}
             started = true
             progress.mobbed = false
-            board.shared_actions.faction_after_charge_shock = resolve_orks_mobbed(board, source)
-            subaction*(board) board.shared_actions.faction_after_charge_shock
+            mobbed = true
+
+# The rest of the choice above, after its menu is over.
+act resolve_orks_charge_choice(ctx Board board, ctx OrksChargeChoice choice, frm UnitID source) -> ResolveOrksChargeChoice:
+    if choice.impetus:
+        subaction*(board) impetus = orks_krushin_impetus(board, source)
+    if choice.mobbed:
+        board.shared_actions.faction_after_charge_shock = resolve_orks_mobbed(board, source)
+        subaction*(board) board.shared_actions.faction_after_charge_shock
 
 # Capture Wrecka objective selection, Ammo Runt and paid attack choices before declarations (Orks cards).
 act orks_attack_selection_options(ctx Board board, frm UnitID source, frm Bool melee) -> OrksAttackSelectionOptions:

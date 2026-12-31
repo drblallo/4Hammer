@@ -2255,9 +2255,12 @@ act charge(ctx Board board, frm UnitID source, frm ChargeKind kind) -> Charge:
             frm core_choice = core_charge_choice(board, faction_progress, crushing_pending, source)
             frm faction_choice = on_charge_finished(board, faction_progress, crushing_pending, source)
             subaction(board, faction_progress, crushing_pending) core_choice, faction_choice
-            if core_choice.started and core_choice.crushes:
-                board.shared_actions.resolve_crushing_impact = resolve_crushing_impact(board, source)
-                subaction*(board) board.shared_actions.resolve_crushing_impact
+            if core_choice.started:
+                if core_choice.crushes:
+                    board.shared_actions.resolve_crushing_impact = resolve_crushing_impact(board, source)
+                    subaction*(board) board.shared_actions.resolve_crushing_impact
+            else:
+                subaction*(board, faction_choice) faction_effect = resolve_charge_choice(board, faction_choice, source)
         board.shared_actions.after_charge_effects = after_charge_effects(board, source)
         subaction*(board) board.shared_actions.after_charge_effects
     board.moving_unit = previous_mover

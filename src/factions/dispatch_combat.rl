@@ -238,11 +238,14 @@ fun on_targets_declared(Board board, DeclaredWeapons declarations, UnitID source
 # Peer menu for one pending extension charge-end effect, interleaved with core
 # charge effects. Construct without shared-state mutation, set started on first
 # input and update the original progress before completing that effect. Core
-# owns crushing_pending; do not clear it or reset sibling progress. The effect
-# completes at once: one with further questions needs a separate resolve action,
-# as in during_movement_phase, so that this menu does not list them.
+# owns crushing_pending; do not clear it or reset sibling progress. End
+# there: what the effect asks next belongs to resolve_charge_choice.
 fun on_charge_finished(Board board, FactionChargeProgress progress, Bool crushing_pending, UnitID source) -> OrksChargeChoice:
     return orks_charge_choice(board, progress, crushing_pending, source)
+
+# Finish the effect picked in on_charge_finished before core offers another one.
+fun resolve_charge_choice(Board board, OrksChargeChoice choice, UnitID source) -> ResolveOrksChargeChoice:
+    return resolve_orks_charge_choice(board, choice, source)
 
 # Snapshot extension charge-end triggers after source completes its charge,
 # before the ordered charge-effect menu opens. Return only pending progress;
