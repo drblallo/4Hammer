@@ -29,6 +29,10 @@ rlc(python_wrapper
 	EXTRA_ARGS ${CHECKS}
 )
 
+# what building without a target makes, beside the documentation
+add_custom_target(game ALL)
+add_dependencies(game python_wrapper)
+
 # plays legal actions, as the bytes of its input say
 rlc(rlc_rules_fuzzer
 	OPTIMIZE
@@ -47,6 +51,7 @@ rlc(rlc_rules_fuzzer
 # ninja run opens the game in a window, ninja run-preview draws run.png
 if (TARGET rlc::pygame)
 	rlc_add_pygame(run INPUT ${UI} INCLUDES ${SRC})
+	add_dependencies(game run-files)
 
 	find_package(Python3 COMPONENTS Interpreter)
 	add_test(NAME ui
@@ -54,13 +59,20 @@ if (TARGET rlc::pygame)
 endif()
 
 # ninja web writes the game as a web page into web/, which any static web
-# server can serve. It needs emcc.
-find_program(EMCC emcc)
-if (EMCC)
+# server can serve. It needs the linker of LLVM for WebAssembly, which is in the
+# package lld.
+set(WASM_LD_NAMES wasm-ld)
+foreach (VERSION RANGE 30 14 -1)
+	list(APPEND WASM_LD_NAMES wasm-ld-${VERSION})
+endforeach()
+find_program(WASM_LD NAMES ${WASM_LD_NAMES})
+if (NOT WASM_LD)
+	message(STATUS "There is no target web, since wasm-ld is not in PATH. Install lld")
+else()
 	set(WEB ${CMAKE_CURRENT_BINARY_DIR}/web)
 	set(OBJECTS ${CMAKE_CURRENT_BINARY_DIR}/web-objects)
 	set(STDLIB ${RLC_PREFIX}/lib/rlc/stdlib)
-	file(GLOB RULE_FILES CONFIGURE_DEPENDS ${SRC}/*.rl)
+	file(GLOB_RECURSE RULE_FILES CONFIGURE_DEPENDS ${SRC}/*.rl)
 
 	add_custom_command(OUTPUT ${OBJECTS}/game.o
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${OBJECTS}
@@ -74,16 +86,20 @@ if (EMCC)
 		COMMAND ${CMAKE_COMMAND} -E make_directory ${WEB}
 		COMMAND rlc::rlc ${UI} -i ${SRC} --interpret=canvas -o ${WEB}/ui.mjs
 		DEPENDS ${RULE_FILES} VERBATIM)
-	add_custom_command(OUTPUT ${WEB}/module.mjs ${WEB}/module.wasm
-		COMMAND ${EMCC} ${OBJECTS}/game.o ${RLC_INCLUDE_DIR}/rlc/runtime/Runtime.c -I ${RLC_INCLUDE_DIR}
-			-O2 -o ${WEB}/module.mjs -sMODULARIZE -sSTACK_SIZE=8MB -sEXPORT_ES6 -sALLOW_MEMORY_GROWTH
-			-sEXPORT_ALL -Wl,--export-all -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8
+	# what is undefined is given by module.mjs
+	add_custom_command(OUTPUT ${WEB}/module.wasm
+		COMMAND ${CMAKE_COMMAND} -E make_directory ${WEB}
+		COMMAND ${WASM_LD} ${OBJECTS}/game.o -o ${WEB}/module.wasm --no-entry --export-all
+			--allow-undefined --stack-first -z stack-size=8388608 --max-memory=2147483648 -O2
 		DEPENDS ${OBJECTS}/game.o VERBATIM)
-	add_custom_command(OUTPUT ${WEB}/index.html ${WEB}/base.mjs
-		COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/web/index.html ${STDLIB}/ui/canvas/base.mjs ${WEB}
-		DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/index.html ${STDLIB}/ui/canvas/base.mjs VERBATIM)
+	set(PAGE ${CMAKE_CURRENT_SOURCE_DIR}/web/index.html ${CMAKE_CURRENT_SOURCE_DIR}/web/module.mjs
+		${STDLIB}/ui/canvas/base.mjs)
+	add_custom_command(OUTPUT ${WEB}/index.html ${WEB}/module.mjs ${WEB}/base.mjs
+		COMMAND ${CMAKE_COMMAND} -E make_directory ${WEB}
+		COMMAND ${CMAKE_COMMAND} -E copy ${PAGE} ${WEB}
+		DEPENDS ${PAGE} VERBATIM)
 	add_custom_target(web DEPENDS
-		${WEB}/index.html ${WEB}/base.mjs ${WEB}/ui.mjs ${WEB}/game.js ${WEB}/module.mjs)
+		${WEB}/index.html ${WEB}/base.mjs ${WEB}/ui.mjs ${WEB}/game.js ${WEB}/module.mjs ${WEB}/module.wasm)
 endif()
 
 ###########

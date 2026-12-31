@@ -158,13 +158,14 @@ CMake 3.21 or later and Ninja build the rest. CMake finds RLC in `.venv`, or whe
 
 ```bash
 cmake -S . -B build -G Ninja
+ninja -C build                    # the wrappers, the interface and the documentation
 ninja -C build run                # open the window, compiling only after a change
 ninja -C build python_wrapper     # Python wrappers without JIT compilation
 ninja -C build rlc_rules_fuzzer   # a fuzzer of the rules
 ctest --test-dir build            # play whole games by clicking the interface
 ```
 
-With `emcc` of [Emscripten](https://emscripten.org) in the path, the game is also built as a web page, which any static web server can serve:
+With `wasm-ld`, the WebAssembly linker of LLVM, the game is also built as a web page. It is in the package `lld` of most systems. Any static web server can serve the page:
 
 ```bash
 ninja -C build web
