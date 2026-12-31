@@ -2284,9 +2284,9 @@ a change, and the rules and the schemas are the same.
 - `--interpret=show` and `--interpret=play_ui` still use too much memory. They
   were stopped after passing 9 and 8 GB.
 
-## Why the interface is slow —2026-12-31, not started
+## Why the interface is slow —2026-12-31, item 2 done
 
-Measured, nothing is changed yet. This is to be taken up later. The click
+Measured before any change. The click
 fuzzer (`--fuzz-mode=ui`), built with `-O2`, plays 14 to 20 actions per second,
 and the one of the rules 617 to 913. It draws no pixels. Of 98 samples:
 
@@ -2315,5 +2315,31 @@ and the one of the rules 617 to 913. It draws no pixels. Of 98 samples:
    children were just made and only their first inputs can be legal. There are
    five in `rules.rl` and one in `dispatch_timing.rl`.
 
-Neither fix was built, so the gains are estimates. Sanitizers and coverage were
-on in all of these measurements.
+   Done: a child only asks its first question, and a separate resolve action
+   does the rest. Ten seeded games have the same legal actions, units, player
+   and CP at each of 7,787 steps, with 4.8 million actions tried and not 38.5.
+   One game of the rules alone went from 0.188 to 0.156 seconds (median of 30,
+   `-O2`, no sanitizers), that is from 3,110 to 3,760 actions per second. The
+   interface was not timed again.
+
+Item 1 was not built, so its gain is an estimate. Sanitizers and coverage were
+on in the measurements of the interface.
+
+### What is slow in the rules now, not started
+
+Instructions of one game of the rules alone (586 actions) under callgrind.
+Listing the legal actions is 91%: placing a unit 43%, moving a whole unit 30%,
+choosing a target 10%. Shares below overlap.
+
+| Share | Work |
+| --- | --- |
+| 32% | `unit_placement_valid`: each model against every model on the table |
+| 13% | `is_coherent`, asked for each square, though moving a whole formation does not change it |
+| 11% | copying the unit for each square that is not refused at once, and freeing it |
+| 10% | `finish_translation`: overlaps already refused by `base_can_end_at`, coherency and the rest |
+
+1. Ask for coherency and overlaps inside the unit once for each formation, not
+   for each square.
+2. After a possible translation, ask only what was not asked before.
+3. Skip a unit whose enclosing circle is too far, before its single models.
+4. Judge a setup from offsets of the formation, without a copy of the unit.
