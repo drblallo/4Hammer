@@ -49,7 +49,9 @@ change.
            Bool | Reach first
            Bool | Zone second
 
-   `plain` is true when all the `Bool` conditions are. A field is `false` when its
+   `plain` is true when the `Bool` conditions before the first validator are, or
+   all of them when there is no validator. Those that come later may look at the
+   position, so only `can` asks them. A field is `false` when its
    validator was not built. An action without validators has only `plain`. The
    number of validators is known when compiling, so no vector is needed.
 3. **A private function for each action**, in every frame, that fills the class:
@@ -73,8 +75,8 @@ change.
 `validators_of` is called before the position is chosen, so the position in the
 action is only a placeholder. Building a validator may also need an earlier
 condition to hold, such as a check that the unit exists. So `validators_of`
-checks the plain conditions **before** a validator, and leaves its field `false`
-when one of them is false.
+checks the plain conditions **before the first** validator, and leaves every field
+`false` when one of them is false.
 
 A plain `Bool` condition that looks at the continuous argument therefore goes
 after the validator, or into its `is_valid`. The compiler could warn when it
