@@ -2343,3 +2343,6 @@ choosing a target 10%. Shares below overlap.
 2. After a possible translation, ask only what was not asked before.
 3. Skip a unit whose enclosing circle is too far, before its single models.
 4. Judge a setup from offsets of the formation, without a copy of the unit.
+
+These steps keep listing every square. [Validators](doc/rlc-validators-design.md)
+is a proposal for RLC that would not list positions at all. It is not built.
