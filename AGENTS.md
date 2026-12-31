@@ -143,8 +143,10 @@ how it looks. Keep what an animation shows out of the state of the game.
 After changing actions run `python tests/test_ui.py`. It plays by clicking, and fails when a legal decision has no click. `rlc-pygame src/game_ui.rl -i src --player 0=random --player 1=random --frames 200 --screenshot out.png` with `SDL_VIDEODRIVER=dummy` draws the game without a display.
 
 Do not use `--interpret=show` or `--interpret=play_ui` on this interface with RLC 0.6.4: they
-pass 8 GB of memory within 20 seconds. `--fuzz-mode=ui` compiles, but stops with "nothing to
-click" for a unit in reserve that has a click, so check what it reports with `tests/test_ui.py`.
+pass 8 GB of memory within 20 seconds. `--fuzz-mode=ui` needs an RLC newer than 0.6.4: that one
+is several times slower, and stops at the actions that have no click on purpose. Those are in
+`needs_no_click` in `game_orders.rl`. Add an action there only when a player can do the same in
+another way.
 
 ## Validation after rule changes
 

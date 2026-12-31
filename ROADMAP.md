@@ -2284,6 +2284,30 @@ a change, and the rules and the schemas are the same.
 - `--interpret=show` and `--interpret=play_ui` still use too much memory. They
   were stopped after passing 9 and 8 GB.
 
+## The interface is fast enough —2026-12-31
+
+The window was never slow: a screen takes 13 to 21 ms in the middle of a game,
+before and after. The click fuzzer was. With the new RLC it went from 14 to 134
+actions per second, and plays 28 random inputs without a report.
+
+| What took the time | Fix |
+| --- | --- |
+| RLC listed every number of an axis, as text, for each square (80%) | RLC reads the bounds of a `LinearlyDistributedInt`. Not in 0.6.4 |
+| The list of orders was made twice for each button (most of the time while an army is built) | A button has the number of its order, and only that order is made |
+| All of the orders were made for a click on a model (2 to 10%) | Only those that name a unit or a model are |
+
+These reports of actions without a click are gone too:
+
+- A square under the unit that moves had no click. The dots are now over the
+  models, and a right click on a model moves the unit to its place.
+- `advance {do_it: false}` was a second `normal_move`, and is not legal now. The
+  arguments are the same, so the schemas did not change.
+- `select_target` and turns that are not by 45 degrees have no click on purpose.
+  `needs_no_click` in `game_orders.rl` says so. RLC reads it after 0.6.4.
+
+What follows is the first measurement, from before these changes. It blamed the
+list of orders for most of the time, which was wrong.
+
 ## Why the interface is slow —2026-12-31, item 2 done
 
 Measured before any change. The click
