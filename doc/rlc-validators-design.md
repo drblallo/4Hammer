@@ -1,8 +1,8 @@
 # Validators: a design for continuous arguments in RLC
 
-This is a design for the RLC compiler. Its first step, the validators in the
-compiler, is written and tested, but not released: RLC 0.6.4 does not have it. The
-tools do not use validators yet, and neither does 4Hammer. What was tried with RLC
+This is a design for the RLC compiler. The validators in the compiler and their use
+by the fuzz mode `legal` are written and tested, but not released: RLC 0.6.4 does not
+have them. The other tools do not use validators yet, and neither does 4Hammer. What was tried with RLC
 0.6.4 before writing it is listed at the end.
 
 ## The problem
@@ -149,84 +149,103 @@ the enemies that are near. `is_valid` must not change the state.
 
 ## What tools do
 
-The compiler knows nothing of the functions below. A tool declares a trait and
-uses it on the validators that have it. It goes through them with
-`for one of set`, so it needs neither their names nor their number:
+The compiler knows nothing of the functions below. The game writes one function for
+each validator that can help, and nothing else, neither a trait nor a mark on the
+type:
 
-    trait<Action, State, V> FromBytes:
-        fun from_bytes(V validator, Action action, Vector<Byte> bytes, State state) -> Action
+    fun from_random(Reach reach, BoardPosition out, Vector<Byte> random, Int index, Game game)
 
-    fun from_bytes(Reach reach, GameMoveTo action, Vector<Byte> bytes, Game game) -> GameMoveTo
+It fills one argument, the one of the type of `out`, from the bytes that start at
+`index`. It must use only those bytes, so that an input can be played again. It
+receives the whole game as the state: what belongs to the asking frame, such as the
+unit, is already in the validator.
 
-A tool that calls the function without testing the trait requires it of every
-validator, and does not compile if one lacks it. These functions receive the
-whole game as the state. What belongs to the asking frame, such as the unit, is
-already in the validator. If a parent fixes an argument, the action of the tool
-does not have it, so a validator that needs it there must store it.
+It gives its best attempt, and `can apply` has the last word. So a mistake in it can
+make the search worse, but never makes an illegal action legal. If it is missing, the
+values are listed as before.
 
-### From bytes to an action
+`enumerate` does not change, since training and the interface use it too. The fuzzer
+has its own functions, in `entry/fuzzer_choices.rl` of the standard library:
 
-The fuzzer, the random player and a trained player all do this:
+- `fuzzer_enumerate` lists an action without the arguments that a validator can fill.
+- `fuzzer_complete` looks for those arguments.
 
-1. Pick an action, with its discrete arguments filled in.
-2. Read the bytes as a plain value between the minimum and maximum of the type.
-   If `can apply` accepts it, use it. This way every legal value can be reached.
-3. Otherwise call `from_bytes` of each validator that has it, and ask `can apply`
-   about each result. All validators must accept, so if they rarely agree it is
-   better to write them as one.
-4. Otherwise try samples, at a density given by the type.
-5. Otherwise the answer is "not found", and the player picks another action.
+### What the fuzzer does at each step
 
-`from_bytes` returns its best attempt, and `can apply` always has the last word.
-So a mistake in `from_bytes` can make the search worse, but never makes an illegal
-action legal. The fuzzer should count refused attempts, or such a mistake would
-only show as a slower search.
+1. List the actions of the place where the game waits, once for each place. An action
+   that misses an argument has one entry for each combination of the others.
+2. Drop the entries that cannot be played. The bytes pick one of the rest.
+3. If it misses an argument, read it as a plain value first, so that every legal value
+   can be reached. Then ask `from_random`, up to seven times. If many validators can
+   fill it, the bytes say which one.
+4. If nothing is found, drop the entry and pick another.
+5. If no entry is left, list all the actions as before. With `--fuzz-print=actions`
+   it says that no `from_random` found the action.
+6. If there are still none, the game is stuck, and this is reported as a mistake.
 
-"Not found" does not prove that no value is legal. So:
+So a stuck game is still proven, but only with arguments that can be listed. With an
+`Int` or a `Float`, step 5 cannot list them.
 
-- The fuzzer reports a stuck game only after samples of every action fail, and
-  says that none was found.
-- Rules must not depend on it. A rule such as "a unit that cannot be placed is
-  destroyed" does its own search, written in the game, for example on the
-  1-inch grid. The fuzzer must try the same points.
+### Results on 4Hammer
 
-The interface does not need `from_bytes`: a click is already a position, and it
-asks `can apply`. It could use another function to draw the area.
+Measured on a copy of the game where all but one of the actions that take a position
+have a validator with `from_random`. The one left out is `place_returned_model`, for
+which only the nearest places are legal.
+
+| 24 random inputs of 4 KB | Time |
+| --- | --- |
+| RLC 0.6.4 | 18.1 to 18.3 s |
+| new library, game without validators | 18.4 to 19.0 s |
+| new library, game with `from_random` | 3.9 to 4.3 s |
+
+- In 240 games all the actions had to be listed 12 times. Each time it was for
+  `place_disembarking_model`.
+- The game without validators plays the same actions as before.
+- Building the fuzzer takes about as long as before.
 
 ### How often each action is picked
 
-An action must be picked before its position is searched, and dropped only when
-the search fails. If continuous actions were dropped after one bad try, they
-would be picked too rarely. In the other direction, one entry for "move" beside
-one for "finish" makes both equally likely, while today "move" has one entry for
-each legal square. This is a choice of the player, for example with a weight, and
-not a part of the rules.
+This changed, and is still open. An action that misses an argument is one entry,
+while before it had one for each legal position. So "cancel" is now as likely as
+"move". This is how often some actions were played in 100 games:
 
-## What `enumerate` does
+| Action | Listed | One entry | 16 entries |
+| --- | --- | --- | --- |
+| `move_to` | 3459 | 1544 | 3184 |
+| `charge_move_to` | 25 | 3 | 16 |
+| `select_melee_model` | 127 | 13 | 55 |
+| `melee_waypoint` | 278 | 5 | 75 |
+| `roll` | 6294 | 4084 | 5262 |
+| time of the 24 inputs | 18.4 to 25.1 s | 4.0 to 4.3 s | 7.0 to 7.5 s |
 
-For a continuous type it returns one placeholder value. The type itself says
-that it is continuous, so nothing is stored in the action. Its minimum and
-maximum are functions of the type.
+The last column is an experiment that is not in RLC: an entry that misses an argument
+is picked as often as 16 others.
 
-**Validators alone make nothing faster.** The gain comes when positions are no
-longer listed.
+With it, one game got stuck, which is a mistake of 4Hammer and not of the fuzzer. A
+tank that advanced and is in melee can be selected to shoot for the sake of the
+stratagem Advanced Stabilisers. It then has to use it, but still cannot shoot, because
+of the melee, and nothing is legal.
 
 ## Order of work
 
 1. Add validators to the compiler. Games keep working as they are. **Done**, not
    released.
-2. Teach the fuzzer, the random player and the interface to use them.
-3. Stop listing continuous types, first in 4Hammer.
+2. Let the fuzz mode `legal` use `from_random`. **Done**, not released.
+3. Convert 4Hammer, when a release of RLC has both.
+4. Do the same for the random player, the fuzzer of the interface and training.
 
-After steps 1 and 2 the full list still exists, so the results can be compared
-with it. Players trained on a fixed list of actions need a new output: an action
+The full list still exists, so the results can be compared with it. Players trained on a fixed list of actions need a new output: an action
 and some bytes.
 
 ## Still open
 
 - A name repeated in one `actions:` block is not an error yet.
+- How often an action that misses an argument is picked.
 
 ## What was tried with RLC 0.6.4
+
+This was written before the compiler had validators. Its `from_bytes` became
+`from_random`, which fills one argument and not the whole action.
 
 The program below compiles and prints `yes` seven times. It has by hand what the
 compiler would generate, for an action with two validators, but with one flat union
@@ -361,7 +380,7 @@ fun main() -> Int:
 
 It also showed what a tool has to know:
 
-- A trait sees free functions, and not methods. So `from_bytes` is a free function.
+- A trait sees free functions, and not methods. So `from_bytes`, now `from_random`, is a free function.
 - `for kind of validator` visits every type of the list, and not only the one it
   holds. Ask `validator is Kind` first.
 - A class cannot have a `ref` field, so a validator cannot keep the board. This is
