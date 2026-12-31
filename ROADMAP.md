@@ -2283,3 +2283,37 @@ a change, and the rules and the schemas are the same.
   unit in reserve gives it in the pygame interface.
 - `--interpret=show` and `--interpret=play_ui` still use too much memory. They
   were stopped after passing 9 and 8 GB.
+
+## Why the interface is slow —2026-12-31, not started
+
+Measured, nothing is changed yet. This is to be taken up later. The click
+fuzzer (`--fuzz-mode=ui`), built with `-O2`, plays 14 to 20 actions per second,
+and the one of the rules 617 to 913. It draws no pixels. Of 98 samples:
+
+| Share | Work |
+| --- | --- |
+| 47% | the list of legal orders, for the click on a model (`order_of_model`) |
+| 23% | the squares of the table, one by one |
+| 9% | the list, for a unit in reserve (`order_of_reserve`) |
+| 9% | the list, for buttons, halos and advice |
+| 8% | the checks of the fuzzer and playing the move |
+| 3% | the rest of the layout |
+
+1. The list is made again for every model, unit in reserve and button: once in
+   the precondition of the function and, when it can be clicked, once in its
+   body. Making it once per layout could be up to about 3 times faster. RLC's
+   `ActionFrom` gives a click only the game and numbers, so how to hand it the
+   list is still to be found.
+2. The resume index leaves 2 to 33 actions to try at most decisions, but five
+   of its groups hold a large part of the battle: 7,000 to 9,000 actions are
+   tried in the three largest, to find about 3. In one random game 5 of 52 states were in such groups, and
+   had 97% of the actions tried. They come from the menus of the core and of
+   the army side by side, `subaction(board) core_choice, faction_choice`. RLC
+   passes on the index of a child only when a choice waits on one child
+   (`siteWidth` in `ActionResumptions.hpp`). For two it keeps a single index,
+   whose group holds every action that either child can ever ask, though both
+   children were just made and only their first inputs can be legal. There are
+   five in `rules.rl` and one in `dispatch_timing.rl`.
+
+Neither fix was built, so the gains are estimates. Sanitizers and coverage were
+on in all of these measurements.
