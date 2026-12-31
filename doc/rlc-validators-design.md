@@ -88,28 +88,29 @@ change.
 
 ### Two waiting actions with one name
 
-Two actions with one name must never wait at the same time. Two children may both
-have an action `move_to`, if they never ask for it together.
+Two actions with one name must never be able to wait at the same time. This is a
+compile error, found from the resumption points. Nothing is checked at run time.
 
-- **In one `actions:` block** the choices always wait together, so a repeated name
-  is a compile error.
-- **In `subaction(board) first, second`** the resume indexes of the children tell
-  which one waits for the name. The action goes to that child. If both wait for it,
-  it is an error that names the action. This is needed only for names that both
-  children have; where they share none, as in 4Hammer, nothing is generated.
+- **In one `actions:` block** the choices always wait together, so a name cannot be
+  repeated.
+- **In `subaction(board) first, second`** the compiler takes the points where each
+  child can be at that statement. If a point of one and a point of the other ask for
+  the same name, it does not compile.
+  - With `subaction*` the children advance on their own, so any point of one can
+    meet any point of the other.
+  - With `subaction`, when both children were just made, only the points where they
+    first wait can meet. A name asked later in a child is no conflict. If the
+    children may have advanced before, all their points count.
 
-RLC 0.6.4 does neither:
+After this check, at most one child can ask for a name at that statement, so the
+compiler also knows which child gets the action.
 
-- It always gives the action to the first child of the list, even when only the
-  second waits for it. `can` is true and the program then aborts with "called
-  without respecting precondition". With the children listed in the other order,
-  the same move works.
-- In an `actions:` block it does not complain: the condition of the second action
-  is met, and the body of the first runs.
-
-The tests of RLC with several children, `either_subaction.rl` and
-`resumption_action_waits.rl`, give every action another name, so they do not see
-this. 4Hammer has no such names, neither in its side-by-side menus nor in its
+RLC 0.6.4 accepts such programs. It gives the action to the first child of the list,
+and aborts with "called without respecting precondition" if only the second allows
+it. In an `actions:` block it does not complain: the condition of the second action
+is met, and the body of the first runs. Its tests with several children,
+`either_subaction.rl` and `resumption_action_waits.rl`, give every action another
+name. 4Hammer has no such names, neither in its side-by-side menus nor in its
 `actions:` blocks.
 
 ### Order of the conditions
