@@ -69,12 +69,36 @@ change.
    with the arguments the parent has fixed. The call must refer to the function
    directly, because a private name is not found from another file. If the
    compiled code grows, mark these functions as never inlined.
-4. **With `@classes`**, the list of these classes, and a function that unpacks the
-   action and calls the private one:
+4. **With `@classes`**, a union with one member for each group of actions that can
+   wait together, as `ResumptionGameAction` has for the actions:
 
-       using AnyGameValidators = MovementMoveToValidators | MovementFinishValidators
+       GameValidatorGroup0 = MovementMoveToValidators | MovementFinishValidators
+       GameValidatorGroup1 = DeploymentDeployAtValidators
+       using ResumptionGameValidators = GameValidatorGroup0 | GameValidatorGroup1
+
+   `resumption_group` already turns the resume index of the game into the number of
+   the group, and serves here too. Points with the same actions share a group. A tool
+   then handles only the validators that are possible where the game waits.
+5. **With `@classes`**, a function that unpacks an action and calls the private one.
+   It takes the action because a validator may depend on its discrete arguments,
+   such as the unit:
+
        fun validators_of(GameMoveTo action, Game game) -> MovementMoveToValidators
-       fun validators_of(AnyGameAction action, Game game) -> AnyGameValidators
+       fun validators_of(AnyGameAction action, Game game) -> ResumptionGameValidators
+
+### Two waiting actions with one name
+
+This must not compile. In `subaction(board) first, second`, no action of `first` may
+have the name of an action of `second`. The compiler compares all the actions of
+each child, so it does not need to know where each one waits. The same holds for the
+choices of one `actions:` block.
+
+RLC 0.6.4 accepts it, and the game can then abort. When only the second child allows
+the action, `can apply` is true, but `apply` calls the first child and stops with
+"called without respecting precondition". In an `actions:` block there is no error at
+all: the condition of the second action is met, and the body of the first runs.
+4Hammer has no such names, neither in its side-by-side menus nor in its `actions:`
+blocks.
 
 ### Order of the conditions
 
@@ -183,17 +207,13 @@ and some bytes.
 
 ## Still open
 
-- **Two waiting children with an action of the same name.** Proposed: the class of
-  the parent has a field for each child, with the class of that child. All the
-  validators of a child must accept, but one child is enough. Not tried.
-- **Floats.** Whether a replay gives the same result on every machine is not
-  checked, above all for sine and cosine. Bases in exact contact need a tolerance.
 - **The size of the work in the compiler** was not estimated.
 
 ## What was tried with RLC 0.6.4
 
 The program below compiles and prints `yes` seven times. It has by hand what the
-compiler would generate, for an action with two validators. The child `movement`
+compiler would generate, for an action with two validators, but with one flat union
+and no groups. The child `movement`
 has no `@classes`, its parent has. Here `is_valid` does not take the frame, since a
 condition cannot name its own frame today. A shared `is_valid` with the frame as a
 template was tried apart, with two kinds of frame, and works.
