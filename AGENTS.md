@@ -804,9 +804,10 @@ Shared enums/types and typed context storage may retain Orks entries. Run
 CTest remains entirely native.
 
 For peer core/faction choices, initialize both children, forward one step with
-`subaction ... core_choice, faction_choice`, then finish the selected child with
-`subaction*`. Each child sets Bool `started` immediately after its first accepted
-input. Never construct a child inside an `actions:` alternative expecting its
+`subaction ... core_choice, faction_choice`, then run a separate resolve action
+for what was chosen. Each child sets Bool `started` immediately after its first
+accepted input, and ends there: RLC lists at that place every action that either
+child ever asks, so a further question in a child makes the list huge. Never construct a child inside an `actions:` alternative expecting its
 initial inputs to be offered. The five deliberate single-step menus are checked
 by the frame audit. Preserve atomic ability rolls/targets, controller interleaving,
 mandatory finish gates and the real parent-owned queue/progress contexts.
@@ -984,4 +985,4 @@ dies, and `record_mission_kill` when a unit destroyed another. A new kind of
 move has to call the first. Primary points are given by the rules and not
 claimed by the player.
 
-Schemas: state and observation 53, action 33, next state 54.
+Schemas: state and observation 54, action 34, next state 55.

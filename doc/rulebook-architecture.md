@@ -671,9 +671,12 @@ source-pool reuse, cargo dependency, retained-source presence, scoped cleanup
 and single-declared-target queries remain in common modules.
 
 Timing, charge-end, phase and move-kind controllers initialize a core child and
-a faction child, forward one input from either using `subaction`, then fully
-delegate the selected child using `subaction*`. Its `started` flag selects the
-continuation before any later target/roll input. This is deliberate single-step
+a faction child, forward one input from either using `subaction`, then run a
+separate resolve action for what was chosen, picked by the `started` flag. The
+children only ask one question and end. A place that waits on two children has
+one resume index, for which RLC lists every action that either child ever asks:
+targets, rolls and moves inside a child would all be tried at the menu, though
+only its first question can be legal. This is deliberate single-step
 composition, not parallel rule resolution: an ability completes atomically
 before another simultaneous effect can be chosen. Core/faction options remain
 peers in the current-player-then-opponent ordering. Mandatory source effects

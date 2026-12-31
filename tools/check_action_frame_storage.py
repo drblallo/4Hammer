@@ -54,9 +54,10 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     actions, producers, functions = {}, {}, collections.defaultdict(list)
-    # These menus choose one initialized child input, then finish that child
-    # before offering siblings again. This is intentional single-step forwarding,
-    # not simultaneous execution of two unfinished sequences.
+    # These menus take one input from one of two initialized children, which only
+    # ask and then end. RLC lists at such a place every action that either child
+    # ever asks, so what follows a choice must be a separate action, not the rest
+    # of the child: a child here delegates to nothing.
     alternative_menus = {name: ('core_choice', 'faction_choice') for name in
                          ('resolve_timing_window', 'movement_phase',
                           'shooting_phase', 'charge', 'movement')}
@@ -83,9 +84,7 @@ def main():
                 assert re.search(rf'\b{first}, {second}\s*$', step[0]), header[1]
                 prefix, suffix = body[:step.start()], body[step.end():]
                 assert f'frm {first} =' in prefix and f'frm {second} =' in prefix, header[1]
-                assert f'if {first}.started:' in suffix, header[1]
-                assert re.search(rf'subaction\*[^\n]*\b{first}\s*$', suffix, re.M), header[1]
-                assert re.search(rf'subaction\*[^\n]*\b{second}\s*$', suffix, re.M), header[1]
+                assert not re.search(rf'subaction\*[^\n]*\b({first}|{second})\s*$', suffix, re.M), header[1]
                 alternative_sites.add(header[1])
             assert header[3] not in actions, ('Duplicate frame declaration', header[3])
             actions[header[3]] = dict(function=header[1], frame=header[3],
@@ -94,6 +93,11 @@ def main():
                                      body=body)
             producers[header[1]] = header[3]
     assert alternative_sites == set(alternative_menus), alternative_sites
+    menu_children = [action for action in actions.values()
+                     if re.fullmatch(r'(core|orks|custodes)_\w+_choice', action['function'])]
+    assert len(menu_children) == 11, sorted(a['function'] for a in menu_children)
+    for action in menu_children:
+        assert 'subaction' not in action['body'], ('A menu must only ask', action['function'])
     def called_frames(body, visited):
         result = set()
         # Ignore comments and strings so prose/example calls are not edges.

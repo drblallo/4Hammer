@@ -90,16 +90,16 @@ Bool or enum. Generic arithmetic and its limits remain in core.
 Core owns the simultaneous controller groups and mandatory finish gates. A
 faction owns its actual ability inputs, target eligibility, rolls and effects.
 The timing, charge, phase and move-kind menus initialize a common child and a
-faction child, then forward one step from either:
+faction child, forward one step from either, then resolve what was chosen:
 
 ```text
 frm core_choice = core_timing_choice(...)
 frm faction_choice = on_command_phase_start(...)
 subaction(board, core_progress, progress, pending) core_choice, faction_choice
 if core_choice.started:
-    subaction*(board, core_progress, progress, pending) core_choice
+    subaction*(board, pending, core_choice) core_rule = resolve_core_timing(board, pending, core_choice, player)
 else:
-    subaction*(board, core_progress, progress, pending) faction_choice
+    subaction*(board, faction_choice) faction_rule = resolve_faction_timing(board, faction_choice, window, player)
 ```
 
 A peer-menu constructor may initialize its private frame before the first
@@ -108,7 +108,10 @@ before one of its inputs is selected. Both children are constructed even when
 the player chooses only one of them.
 
 Each child sets its bounded Bool `started` immediately after accepting its
-first input. The selected child then completes before siblings are offered
+first input, records what was chosen, and ends. It must not ask anything else:
+RLC gives a place that waits on two children a single resume index, and lists
+there every action that either child ever asks. Targets, rolls and moves that
+follow belong to the resolve action, which completes before siblings are offered
 again. This keeps an ability's roll/target sequence or selected Advance atomic while allowing
 the player to order complete core/faction effects freely. Construct children
 before the single-step alternative; a constructor placed inside an `actions:`
@@ -125,7 +128,7 @@ Public input names/payloads remain the Godot contract. Moving a private action
 body or changing saved frame layout requires matching generated bindings and a
 state schema update. Reordered action tags also require a matching action schema,
 even when input field shapes are preserved. The current versions are
-state/observation47, action27 and next-state bound48. Use the source boundary
+state/observation54, action34 and next-state bound55. Use the source boundary
 audit and frame-storage audit;
 [ROADMAP.md](../../ROADMAP.md) records executed validation and current schemas.
 
