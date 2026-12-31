@@ -3046,7 +3046,8 @@ act core_move_kind_choice(ctx Board board, frm UnitID id) -> CoreMoveKindChoice:
         act normal_move() {battlefield_move_eligible(board, id, MovementKind::normal)}
             started = true
             kind = MovementKind::normal
-        act advance(Bool do_it) {battlefield_move_eligible(board, id, MovementKind::advance)}
+        # do_it is always true: without the roll it would be a second normal_move
+        act advance(Bool do_it) {do_it, battlefield_move_eligible(board, id, MovementKind::advance)}
             started = true
             kind = MovementKind::normal
             advances = do_it
