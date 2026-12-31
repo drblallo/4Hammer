@@ -88,30 +88,19 @@ change.
 
 ### Two waiting actions with one name
 
-Two actions with one name must never be able to wait at the same time. This is a
-compile error, found from the resumption points. Nothing is checked at run time.
+`subaction*` cannot list two children of the same type. It is a compile error:
 
-- **In one `actions:` block** the choices always wait together, so a name cannot be
-  repeated.
-- **In `subaction(board) first, second`** the compiler takes the points where each
-  child can be at that statement. If a point of one and a point of the other ask for
-  the same name, it does not compile.
-  - With `subaction*` the children advance on their own, so any point of one can
-    meet any point of the other.
-  - With `subaction`, when both children were just made, only the points where they
-    first wait can meet. A name asked later in a child is no conflict. If the
-    children may have advanced before, all their points count.
+```
+frm first = child()
+frm second = child()
+subaction* first, second    # error: both are Child
+```
 
-After this check, at most one child can ask for a name at that statement, so the
-compiler also knows which child gets the action.
+Both would wait for the same actions, and nothing in `game.go()` says which child is
+meant. RLC 0.6.4 accepts it. No test of RLC does this: `either_subaction.rl` and
+`resumption_action_waits.rl` list children of different types. Neither does 4Hammer.
 
-RLC 0.6.4 accepts such programs. It gives the action to the first child of the list,
-and aborts with "called without respecting precondition" if only the second allows
-it. In an `actions:` block it does not complain: the condition of the second action
-is met, and the body of the first runs. Its tests with several children,
-`either_subaction.rl` and `resumption_action_waits.rl`, give every action another
-name. 4Hammer has no such names, neither in its side-by-side menus nor in its
-`actions:` blocks.
+A name cannot be repeated in one `actions:` block either, for the same reason.
 
 ### Order of the conditions
 
