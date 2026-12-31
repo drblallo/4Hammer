@@ -770,17 +770,31 @@ fun append_order(Game game, Vector<Order> out, Order order, Bool named):
 fun<Any, A> hold(Any any, A action):
     any = action
 
-# Appends the order of an action, if it is legal.
-fun<A> append_order(Game game, Vector<Order> out, A action):
+# Whether an action is left without a click on purpose.
+fun<A> has_no_click(A action) -> Bool:
     # The shooting unit is chosen first, and then its targets. This one does
     # both, for programs.
     if action is GameSelectTarget:
-        return
+        return true
     # eight directions are enough, and the action takes any degree
     for field of action:
         if field is MovementRotation:
             if field.value % 45 != 0:
-                return
+                return true
+    return false
+
+# The same for any action, for the click fuzzer of RLC and tests/test_ui.py.
+fun needs_no_click(AnyGameAction any) -> Bool:
+    for action of any:
+        using Kind = type(action)
+        if any is Kind:
+            return has_no_click(any)
+    return false
+
+# Appends the order of an action, if it is legal.
+fun<A> append_order(Game game, Vector<Order> out, A action):
+    if has_no_click(action):
+        return
     if action is ApplicableTo<Game>:
         if !can apply(action, game):
             return

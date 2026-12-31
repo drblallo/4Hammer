@@ -32,15 +32,6 @@ READY = ["Adeptus Custodes", "Morgrim's Butchas"]
 # the buttons that end a phase or refuse an occasion, which are clicked less
 # often so that more of the game is played
 ENDS = "(Done|End|Finish|Skip|No|Nothing|Pass|Cancel|Restart|Go on|Keep)\\b"
-# Decisions without a click. Units turn by eighths, and target selection has a
-# second entry kept for the scripts written before weapons were split.
-HIDDEN = "select_target "
-
-
-def turns_by_eighths(action):
-    degrees = re.search(r"(?:facing|rotation|orientation)\w*: \{?(?:value: )?(-?\d+)", action)
-    return degrees is None or int(degrees.group(1)) % 45 == 0
-
 
 class Table:
     def __init__(self, program, root, seed):
@@ -101,11 +92,8 @@ class Table:
     def unreachable(self):
         """The legal actions that no click makes."""
         reached = {self.name(effect) for _, _, effect in self.effects()}
-        # the same move, which has a click under one of its names
-        if any(name.startswith("normal_move ") for name in reached):
-            reached.add("advance {do_it: false}")
-        missing = [name for name in map(self.name, self.state.legal_actions) if name not in reached]
-        return [name for name in missing if not name.startswith(HIDDEN) and turns_by_eighths(name)]
+        needed = [action for action in self.state.legal_actions if not self.state.module.needs_no_click(action)]
+        return [name for name in map(self.name, needed) if name not in reached]
 
     def label(self, node, effect):
         """What is clicked: the kind of a square, or the text of a button."""
