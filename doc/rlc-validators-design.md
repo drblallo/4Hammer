@@ -93,18 +93,24 @@ have an action `move_to`, if they never ask for it together.
 
 - **In one `actions:` block** the choices always wait together, so a repeated name
   is a compile error.
-- **In `subaction(board) first, second`** it depends on where each child is, which is
-  known only when the game runs. So the check is made there: when the parent stops
-  to wait and both children wait for the same name, it is an error that names the
-  action. Only the names that both children have need this check. Where they share
-  none, as in 4Hammer, nothing is generated.
+- **In `subaction(board) first, second`** the resume indexes of the children tell
+  which one waits for the name. The action goes to that child. If both wait for it,
+  it is an error that names the action. This is needed only for names that both
+  children have; where they share none, as in 4Hammer, nothing is generated.
 
-RLC 0.6.4 accepts it, and the game can then abort. When only the second child allows
-the action, `can apply` is true, but `apply` calls the first child and stops with
-"called without respecting precondition". In an `actions:` block there is no error at
-all: the condition of the second action is met, and the body of the first runs.
-4Hammer has no such names, neither in its side-by-side menus nor in its `actions:`
-blocks.
+RLC 0.6.4 does neither:
+
+- It always gives the action to the first child of the list, even when only the
+  second waits for it. `can` is true and the program then aborts with "called
+  without respecting precondition". With the children listed in the other order,
+  the same move works.
+- In an `actions:` block it does not complain: the condition of the second action
+  is met, and the body of the first runs.
+
+The tests of RLC with several children, `either_subaction.rl` and
+`resumption_action_waits.rl`, give every action another name, so they do not see
+this. 4Hammer has no such names, neither in its side-by-side menus nor in its
+`actions:` blocks.
 
 ### Order of the conditions
 
