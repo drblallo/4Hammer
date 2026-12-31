@@ -88,10 +88,16 @@ change.
 
 ### Two waiting actions with one name
 
-This must not compile. In `subaction(board) first, second`, no action of `first` may
-have the name of an action of `second`. The compiler compares all the actions of
-each child, so it does not need to know where each one waits. The same holds for the
-choices of one `actions:` block.
+Two actions with one name must never wait at the same time. Two children may both
+have an action `move_to`, if they never ask for it together.
+
+- **In one `actions:` block** the choices always wait together, so a repeated name
+  is a compile error.
+- **In `subaction(board) first, second`** it depends on where each child is, which is
+  known only when the game runs. So the check is made there: when the parent stops
+  to wait and both children wait for the same name, it is an error that names the
+  action. Only the names that both children have need this check. Where they share
+  none, as in 4Hammer, nothing is generated.
 
 RLC 0.6.4 accepts it, and the game can then abort. When only the second child allows
 the action, `can apply` is true, but `apply` calls the first child and stops with
