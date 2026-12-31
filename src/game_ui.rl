@@ -1519,4 +1519,4 @@ map to_scene:
 map simulation_events:
     for<U, M> Game.board.units[U].models[M] -> Events<OnHover<Select<"looked">, U>, OnClick<ActionFrom<order_of_model>, U, M>, FirstLegal<OnRightClick<ActionFrom<move_unit_onto>, U, M>, OnRightClick<ActionFrom<charge_unit_onto>, U, M>>>
     for<I> Game.board.reserve_units[I] -> Events<OnHover<Select<"looked">, Add<I, Constant<RESERVE>>>, OnClick<ActionFrom<order_of_reserve>, I>>
-    for<I> OrderButtons.list[I] -> OnClick<ActionFrom<chosen_order>, I>
+    for<I> OrderButtons.list[I] -> OnClick<ActionFrom<chosen_order>, Get<I, OrderButton.number>>

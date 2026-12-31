@@ -34,6 +34,8 @@ cls<Action> OrderOf:
     Bool in_reserve
     # whether it ends or refuses something, which goes after the others
     Bool ends
+    # its place among the actions of append_orders, legal or not
+    Int number
 
 using Order = OrderOf<AnyGameAction>
 
@@ -774,10 +776,6 @@ fun<A> append_order(Game game, Vector<Order> out, A action):
     # both, for programs.
     if action is GameSelectTarget:
         return
-    # there is an action for the move without an advance
-    if action is GameAdvance:
-        if !action.do_it and can game.normal_move():
-            return
     # eight directions are enough, and the action takes any degree
     for field of action:
         if field is MovementRotation:
@@ -841,26 +839,79 @@ fun<A> takes_place(A action) -> Bool:
             return true
     return false
 
-fun<Groups> append_orders(Game game, Groups groups, Vector<Order> out):
+# Whose orders are listed: those of every unit, or only what a click on one unit
+# can give. The other actions are then not even asked whether they are legal.
+cls OrdersOf:
+    Bool of_one_unit
+    Int unit
+    Bool in_reserve
+
+# Whether actions of this type can be given with a click on a unit or a model.
+fun<A> names_a_unit(A action) -> Bool:
+    for field of action:
+        if field is UnitID or field is ModelID:
+            return true
+    return false
+
+fun<A> is_listed(Game game, OrdersOf wanted, A action) -> Bool:
+    if !wanted.of_one_unit:
+        return true
+    for field of action:
+        if field is UnitID:
+            if field.get() == wanted.unit and same(bank_of(game, action), Bank::reserves) == wanted.in_reserve:
+                return true
+        else if field is ModelID:
+            if unit_of_model(game, action) == wanted.unit:
+                return true
+    return false
+
+fun<Groups> append_orders(Game game, Groups groups, OrdersOf wanted, Vector<Order> out):
     if groups is ResumptionGroups:
         let waits_on = resumption_group(groups, game.resume_index)
         let at = 0
+        let number = 0
+        for group of groups:
+            if at == waits_on:
+                for kind of group:
+                    if !takes_place(kind) and (!wanted.of_one_unit or names_a_unit(kind)):
+                        for action in enumerate(kind):
+                            if is_listed(game, wanted, action):
+                                let before = out.size()
+                                append_order(game, out, action)
+                                if out.size() != before:
+                                    out.back().number = number
+                            number = number + 1
+            at = at + 1
+
+# Finds the action with the number of an order.
+fun<Groups> find_numbered(Game game, Groups groups, Int wanted, AnyGameAction out):
+    if groups is ResumptionGroups:
+        let waits_on = resumption_group(groups, game.resume_index)
+        let at = 0
+        let number = 0
         for group of groups:
             if at == waits_on:
                 for kind of group:
                     if !takes_place(kind):
                         for action in enumerate(kind):
-                            append_order(game, out, action)
+                            if number == wanted:
+                                hold(out, action)
+                                return
+                            number = number + 1
             at = at + 1
 
-# every order that is legal now, of the player who decides
-fun orders(Game game) -> Vector<Order>:
+fun orders_of(Game game, OrdersOf wanted) -> Vector<Order>:
     let out : Vector<Order>
     if get_current_player(game) < 0:
         return out
     let groups : ResumptionGameAction
-    append_orders(game, groups, out)
+    append_orders(game, groups, wanted, out)
     return out
+
+# every order that is legal now, of the player who decides
+fun orders(Game game) -> Vector<Order>:
+    let all : OrdersOf
+    return orders_of(game, all)
 
 # the name of the first action that is legal, as "Choose krunch target"
 fun decision_name(Game game) -> String:
@@ -873,6 +924,8 @@ fun decision_name(Game game) -> String:
 
 cls OrderButton:
     String text
+    # that of its order
+    Int number
 
 # the orders without a unit, those that end something last
 fun button_orders(Game game) -> Vector<Order>:
@@ -895,11 +948,17 @@ fun choices(Game game) -> OrderButtons:
     for i in range(buttons.size()):
         let choice : OrderButton
         choice.text = buttons[i].text
+        choice.number = buttons[i].number
         out.list.append(choice)
     return out
 
-fun chosen_order(Game game, Int choice) -> AnyGameAction {choice >= 0 and choice < button_orders(game).size()}:
-    return button_orders(game)[choice].action
+# What a button does. It is called for every button, so it does not make the list
+# again.
+fun chosen_order(Game game, Int number) -> AnyGameAction {number >= 0}:
+    let out : AnyGameAction
+    let groups : ResumptionGameAction
+    find_numbered(game, groups, number, out)
+    return out
 
 # ---- the orders that are clicks on units
 
@@ -909,10 +968,18 @@ fun find_order(Vector<Order> all, Int unit, Int model, Bool in_reserve) -> Int:
             return i
     return -1
 
-fun order_of_model(Game game, Int unit, Int model) -> AnyGameAction {find_order(orders(game), unit, model, false) != -1}:
-    let all = orders(game)
+# Those of a click on a unit. Every model and unit in reserve asks for its own.
+fun orders_of_unit(Game game, Int unit, Bool in_reserve) -> Vector<Order>:
+    let wanted : OrdersOf
+    wanted.of_one_unit = true
+    wanted.unit = unit
+    wanted.in_reserve = in_reserve
+    return orders_of(game, wanted)
+
+fun order_of_model(Game game, Int unit, Int model) -> AnyGameAction {find_order(orders_of_unit(game, unit, false), unit, model, false) != -1}:
+    let all = orders_of_unit(game, unit, false)
     return all[find_order(all, unit, model, false)].action
 
-fun order_of_reserve(Game game, Int unit) -> AnyGameAction {find_order(orders(game), unit, -1, true) != -1}:
-    let all = orders(game)
+fun order_of_reserve(Game game, Int unit) -> AnyGameAction {find_order(orders_of_unit(game, unit, true), unit, -1, true) != -1}:
+    let all = orders_of_unit(game, unit, true)
     return all[find_order(all, unit, -1, true)].action
