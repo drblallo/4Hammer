@@ -218,10 +218,14 @@ fun on_model_destroyed(Board board, Unit killer, Model casualty) -> OnModelDestr
 
 # Peer menu for additional Shooting-phase activations beside core choices.
 # Construction changes no shared state, including when it offers no enabled
-# input. Set started on acceptance, complete that atomic activation and return
-# to the core phase menu; only core can finish the phase/ordinary shooting.
+# input. Set started on acceptance and end: the activation itself belongs to
+# resolve_shooting_phase_choice. Only core can finish the phase/ordinary shooting.
 fun during_shooting_phase(Board board) -> OrksShootingPhaseChoice:
     return orks_shooting_phase_choice(board)
+
+# Finish the activation picked in during_shooting_phase before core reopens the menu.
+fun resolve_shooting_phase_choice(Board board, OrksShootingPhaseChoice choice) -> ResolveOrksShootingPhase:
+    return resolve_orks_shooting_phase(board, choice)
 
 # Once every weapon/target is declared, resolve declaration-dependent
 # abilities before the first group. Borrow the original declarations; return
@@ -234,8 +238,9 @@ fun on_targets_declared(Board board, DeclaredWeapons declarations, UnitID source
 # Peer menu for one pending extension charge-end effect, interleaved with core
 # charge effects. Construct without shared-state mutation, set started on first
 # input and update the original progress before completing that effect. Core
-# owns crushing_pending; do not clear it or reset sibling progress. The selected
-# child completes before core offers another ordering choice.
+# owns crushing_pending; do not clear it or reset sibling progress. The effect
+# completes at once: one with further questions needs a separate resolve action,
+# as in during_movement_phase, so that this menu does not list them.
 fun on_charge_finished(Board board, FactionChargeProgress progress, Bool crushing_pending, UnitID source) -> OrksChargeChoice:
     return orks_charge_choice(board, progress, crushing_pending, source)
 

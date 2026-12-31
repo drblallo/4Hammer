@@ -3,7 +3,8 @@ import factions.orks.queries
 import factions.custodes.timing
 
 # Concrete timing boundaries (core pp28-30/32-38; user Rules Sequencing).
-# Each hook offers ONE atomic ability choice for the supplied controller in
+# Each hook asks ONE ability choice of the supplied controller, and ends; what
+# follows the choice is in resolve_faction_timing. It is asked in
 # that exact window. Peer construction cannot mutate Board/queues/progress;
 # started becomes true on accepted input. Core orders both controllers and
 # owns mandatory finish gates. Read completed results before reusing a frame.
@@ -182,10 +183,16 @@ act faction_timing_choice(ctx Board board, ctx CoreTimingProgress core_progress,
     frm custodes_choice = custodes_timing_choice(board, core_progress, progress, pending, window, player)
     subaction(board, core_progress, progress, pending) orks_choice, custodes_choice
     started = true
-    if orks_choice.started:
-        subaction*(board, core_progress, progress, pending) orks_choice
+
+# Resolve what faction_timing_choice was asked for. The menu only asks: what it
+# lists is every question its children ever ask, so none of them is asked there.
+# Finish the selected ability and return the decision to player.
+act resolve_faction_timing(ctx Board board, ctx FactionTimingChoice choice, frm TimingWindow window, frm Bool player) -> ResolveFactionTiming:
+    if choice.orks_choice.started:
+        subaction*(board, choice.orks_choice) orks_rule = resolve_orks_timing_choice(board, choice.orks_choice, window, player)
     else:
-        subaction*(board, core_progress, progress, pending) custodes_choice
+        frm custodes_rule = choice.custodes_choice.custodes_rule
+        subaction*(board) custodes_answer = resolve_custodes_timing(board, custodes_rule, window, player)
 
 # Whether some army still has a rule to use here; with mandatory_only, one
 # that the player cannot decline.

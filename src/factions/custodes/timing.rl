@@ -398,6 +398,9 @@ act custodes_timing_choice(ctx Board board, ctx CoreTimingProgress core_progress
     frm started = false
     act use_custodes_rule(frm CustodesTimingRule custodes_rule) {custodes_rule_available(board, window, player, custodes_rule)}
     started = true
+
+# What the rule picked above asks and does, after its menu is over.
+act resolve_custodes_timing(ctx Board board, frm CustodesTimingRule custodes_rule, frm TimingWindow window, frm Bool player) -> ResolveCustodesTiming:
     if custodes_rule == CustodesTimingRule::sword_of_the_throne:
         act choose_custodes_mark(UnitID marked) {custodes_enemy_valid(board, player, marked)}
         mark_enemy(board, player, marked)

@@ -1623,11 +1623,11 @@ act resolve_timing_window(ctx Board board, frm TimingWindow window) -> TimingWin
             frm faction_choice = timing_ability_choice(board, core_progress, faction_progress, pending, window, player)
             subaction(board, core_progress, faction_progress, pending) core_choice, faction_choice
             if core_choice.started:
-                subaction*(board, core_progress, faction_progress, pending) core_choice
                 if core_choice.finished:
                     break
+                subaction*(board, pending, core_choice) core_rule = resolve_core_timing(board, pending, core_choice, player)
             else:
-                subaction*(board, core_progress, faction_progress, pending) faction_choice
+                subaction*(board, faction_choice) faction_rule = resolve_faction_timing(board, faction_choice, window, player)
         player = !player
         count = count + 1
     # Control is recalculated at every phase/turn end after non-mission
@@ -2255,10 +2255,9 @@ act charge(ctx Board board, frm UnitID source, frm ChargeKind kind) -> Charge:
             frm core_choice = core_charge_choice(board, faction_progress, crushing_pending, source)
             frm faction_choice = on_charge_finished(board, faction_progress, crushing_pending, source)
             subaction(board, faction_progress, crushing_pending) core_choice, faction_choice
-            if core_choice.started:
-                subaction*(board, faction_progress, crushing_pending) core_choice
-            else:
-                subaction*(board, faction_progress, crushing_pending) faction_choice
+            if core_choice.started and core_choice.crushes:
+                board.shared_actions.resolve_crushing_impact = resolve_crushing_impact(board, source)
+                subaction*(board) board.shared_actions.resolve_crushing_impact
         board.shared_actions.after_charge_effects = after_charge_effects(board, source)
         subaction*(board) board.shared_actions.after_charge_effects
     board.moving_unit = previous_mover
@@ -2344,13 +2343,15 @@ act movement(ctx Board board, frm UnitID id) -> Movement:
         frm faction_choice = choose_special_move(board, id)
         subaction(board) core_choice, faction_choice
         if core_choice.started:
-            subaction*(board) core_choice
             kind = core_choice.kind
-            extra = core_choice.extra
+            if core_choice.advances:
+                kind = MovementKind::advance
+                subaction*(board) advance = resolve_advance(board, id)
+                extra = advance.extra
         else:
-            subaction*(board) faction_choice
             kind = faction_choice.kind
-            extra = faction_choice.extra
+            subaction* special_move = resolve_special_move(faction_choice)
+            extra = special_move.extra
         selected = true
     if kind == MovementKind::ordered_retreat or kind == MovementKind::desperate_escape:
         board.shared_actions.on_move_kind_selected = on_move_kind_selected(board, id, kind)
@@ -2509,11 +2510,11 @@ act movement_phase(ctx Board board) -> MovementPhase:
         frm faction_choice = during_movement_phase(board)
         subaction(board) core_choice, faction_choice
         if core_choice.started:
-            subaction*(board) core_choice
             if core_choice.finished:
                 break
+            subaction*(board, core_choice) core_move = resolve_core_movement(board, core_choice)
         else:
-            subaction*(board) faction_choice
+            subaction*(board, faction_choice) faction_move = resolve_movement_phase_choice(board, faction_choice)
     board.current_decision_maker = board.current_player
 
 
@@ -2540,11 +2541,11 @@ act shooting_phase(ctx Board board) -> ShootingPhase:
         frm faction_choice = during_shooting_phase(board)
         subaction(board) core_choice, faction_choice
         if core_choice.started:
-            subaction*(board) core_choice
             if core_choice.finished:
                 break
+            subaction*(board, core_choice) core_shooting = resolve_core_shooting(board, core_choice)
         else:
-            subaction*(board) faction_choice
+            subaction*(board, faction_choice) faction_shooting = resolve_shooting_phase_choice(board, faction_choice)
 
 # one of the most important sequences, the whole turn of a single
 # player, as specified by the core rules
@@ -2836,104 +2837,146 @@ fun main() -> Int:
         return 0
     return 1
 
-# Child alternatives are initialized before single-step forwarding. The selected
-# child then completes atomically before the outer controller offers siblings.
+# What a phase menu was asked for, when that takes more than the menu itself.
+enum PhasePick:
+    nothing
+    disembark
+    move
+    reserve
+    explosives
+    operation
+    shoot
+
+    fun equal(PhasePick other) -> Bool:
+        return self.value == other.value
+
+# Child alternatives are initialized before single-step forwarding. A menu only
+# asks, and ends: a place that waits on two children can list every action either
+# of them ever asks, so what follows the choice is a separate action, which
+# completes before the outer controller offers siblings again.
 # One core timing alternative; common sequencing remains outside faction resolution (core pp28-30; user Rules Sequencing).
 act core_timing_choice(ctx Board board, ctx CoreTimingProgress core_progress, ctx FactionTimingProgress progress, ctx PendingSourceEvents pending, frm TimingWindow window, frm Bool player) -> CoreTimingChoice:
     frm started = false
     frm finished = false
+    frm by_source = false
     actions:
         act finish_timing_rules() {(!(window == TimingWindow::turn_end) or !has_incoherent_units(board, player)) and !source_events_remaining(board, pending, player, true) and !timing_abilities_pending(board, window, player, progress, true)}
             started = true
             finished = true
         act choose_window_source(frm SourceEventID event) {pending_source_valid(board, pending, event, player)}
             started = true
-            subaction*(board, pending) chosen_window_effect = resolve_timing_source_ability(board, pending, event, player)
+            by_source = true
         act choose_timing_rule(frm TimingRule rule) {
             !core_progress.resolved[int(rule.value)],
             timing_rule_available(board, window, player, rule)
         }
             started = true
             core_progress.resolved[int(rule.value)] = true
-            if rule == TimingRule::regain_coherency:
-                board.shared_actions.regain_coherency = regain_coherency(board, player)
-                subaction*(board) board.shared_actions.regain_coherency
-            if rule == TimingRule::rapid_ingress:
-                board.shared_actions.timing_rapid_ingress = timing_rapid_ingress(board, player)
-                subaction*(board) board.shared_actions.timing_rapid_ingress
-            if rule == TimingRule::fire_overwatch:
-                board.shared_actions.timing_overwatch = timing_overwatch(board, player)
-                subaction*(board) board.shared_actions.timing_overwatch
-            if rule == TimingRule::shadow_in_the_warp:
-                board.shared_actions.shadow_in_the_warp = shadow_in_the_warp(board, player)
-                subaction*(board) board.shared_actions.shadow_in_the_warp
-            if rule == TimingRule::neural_disruption:
-                board.shared_actions.neural_disruption = neural_disruption(board)
-                subaction*(board) board.shared_actions.neural_disruption
-            if rule == TimingRule::oath_of_moment:
-                board.shared_actions.timing_oath_of_moment = timing_oath_of_moment(board)
-                subaction*(board) board.shared_actions.timing_oath_of_moment
-            if rule == TimingRule::heroic_intervention:
-                board.shared_actions.timing_heroic_intervention = timing_heroic_intervention(board, player)
-                subaction*(board) board.shared_actions.timing_heroic_intervention
-            if rule == TimingRule::smokescreen:
-                board.shared_actions.timing_smokescreen = timing_smokescreen(board, player)
-                subaction*(board) board.shared_actions.timing_smokescreen
-            if rule == TimingRule::objective_stratagem:
-                board.shared_actions.timing_objective_stratagem = timing_objective_stratagem(board)
-                subaction*(board) board.shared_actions.timing_objective_stratagem
-            board.current_decision_maker = player
+
+# What the choice above asked for, resolved after the menu is over so that the
+# menu lists none of the questions asked here.
+act resolve_core_timing(ctx Board board, ctx PendingSourceEvents pending, ctx CoreTimingChoice choice, frm Bool player) -> ResolveCoreTiming:
+    if choice.by_source:
+        frm event = choice.event
+        subaction*(board, pending) chosen_window_effect = resolve_timing_source_ability(board, pending, event, player)
+        return
+    frm rule = choice.rule
+    if rule == TimingRule::regain_coherency:
+        board.shared_actions.regain_coherency = regain_coherency(board, player)
+        subaction*(board) board.shared_actions.regain_coherency
+    if rule == TimingRule::rapid_ingress:
+        board.shared_actions.timing_rapid_ingress = timing_rapid_ingress(board, player)
+        subaction*(board) board.shared_actions.timing_rapid_ingress
+    if rule == TimingRule::fire_overwatch:
+        board.shared_actions.timing_overwatch = timing_overwatch(board, player)
+        subaction*(board) board.shared_actions.timing_overwatch
+    if rule == TimingRule::shadow_in_the_warp:
+        board.shared_actions.shadow_in_the_warp = shadow_in_the_warp(board, player)
+        subaction*(board) board.shared_actions.shadow_in_the_warp
+    if rule == TimingRule::neural_disruption:
+        board.shared_actions.neural_disruption = neural_disruption(board)
+        subaction*(board) board.shared_actions.neural_disruption
+    if rule == TimingRule::oath_of_moment:
+        board.shared_actions.timing_oath_of_moment = timing_oath_of_moment(board)
+        subaction*(board) board.shared_actions.timing_oath_of_moment
+    if rule == TimingRule::heroic_intervention:
+        board.shared_actions.timing_heroic_intervention = timing_heroic_intervention(board, player)
+        subaction*(board) board.shared_actions.timing_heroic_intervention
+    if rule == TimingRule::smokescreen:
+        board.shared_actions.timing_smokescreen = timing_smokescreen(board, player)
+        subaction*(board) board.shared_actions.timing_smokescreen
+    if rule == TimingRule::objective_stratagem:
+        board.shared_actions.timing_objective_stratagem = timing_objective_stratagem(board)
+        subaction*(board) board.shared_actions.timing_objective_stratagem
+    board.current_decision_maker = player
 
 # One common movement_phase choice, preserving its original core legality/effects (core Movement/Shooting phase).
 act core_movement_phase_choice(ctx Board board) -> CoreMovementPhaseChoice:
     frm started = false
     frm finished = false
+    frm picked : PhasePick
     actions:
         act select_disembarking_unit(frm UnitID disembark_passenger) {ordinary_disembark_valid(board, disembark_passenger)}
             started = true
-            board.shared_actions.disembark = disembark(board, disembark_passenger, false)
-            subaction*(board) board.shared_actions.disembark
-            frm disembark_completed = board.shared_actions.disembark.completed
-            frm disembark_mode_snapshot = board.shared_actions.disembark.mode
-            frm disembark_slot_snapshot = board.shared_actions.disembark.passenger_slot
-            if disembark_completed and disembark_mode_snapshot == DisembarkMode::tactical and !board[disembark_slot_snapshot].empty():
-                board.shared_actions.movement = movement(board, disembark_slot_snapshot)
-                subaction*(board) board.shared_actions.movement
+            picked = PhasePick::disembark
         act end_move() {movement_selection_complete(board, board.current_player)}
             started = true
             finished = true
         act move_unit(frm UnitID id) {id.get() < board.units.size(), has_live_model(board[id]), !board[id].off_battlefield, !board[id].has_keyword(Keyword::aircraft), board[id].owned_by_player1 == board.current_player, board[id].history.selected_move_phase != board.phase_serial.value + 1}
             started = true
-            board.shared_actions.movement = movement(board, id)
-            subaction*(board) board.shared_actions.movement
+            picked = PhasePick::move
         act select_reserve_unit(frm UnitID reserve_id) {reserve_id.get() < board.reserve_units.size(), has_live_model(board.reserve_units[reserve_id.get()]), board.reserve_units[reserve_id.get()].owned_by_player1 == board.current_player, board.reserve_units[reserve_id.get()].history.selected_move_phase != board.phase_serial.value + 1}
             started = true
-            actions:
-                act skip()
-                # pp.32/69/74: a reserve Aircraft may defer ingress,
-                # including round one, without making a Stationary move.
-                act defer_aircraft_ingress() {board.reserve_units[reserve_id.get()].has_keyword(Keyword::aircraft)}
-                    board.reserve_units[reserve_id.get()].history.selected_move_phase = board.phase_serial.value + 1
-                act reserve_remain_stationary() {!board.reserve_units[reserve_id.get()].has_keyword(Keyword::aircraft)}
-                    board.reserve_units[reserve_id.get()].history.selected_move_phase = board.phase_serial.value + 1
-                    board.reserve_units[reserve_id.get()].history.move_kind = MovementKind::stationary
-                act place_at(BoardPosition position) {faction_ingress_round_allowed(board, board.reserve_units[reserve_id.get()]), battlefield_entry_available(board, board.reserve_units[reserve_id.get()]), setup_at_valid(board, board.reserve_units[reserve_id.get()], position, MovementKind::ingress, false)}
-                    frm arriving = board.reserve_units[reserve_id.get()].identity
-                    enter_from_reserves(board, reserve_id, position, MovementKind::ingress)
-                    board.shared_actions.custodes_card_menu = on_ingress_finished(board, arriving)
-                    subaction*(board) board.shared_actions.custodes_card_menu
+            picked = PhasePick::reserve
+
+# The rest of the choice above, after its menu is over: the menu lists only
+# what can be picked first.
+act resolve_core_movement(ctx Board board, ctx CoreMovementPhaseChoice choice) -> ResolveCoreMovement:
+    if choice.picked == PhasePick::disembark:
+        frm disembark_passenger = choice.disembark_passenger
+        board.shared_actions.disembark = disembark(board, disembark_passenger, false)
+        subaction*(board) board.shared_actions.disembark
+        frm disembark_completed = board.shared_actions.disembark.completed
+        frm disembark_mode_snapshot = board.shared_actions.disembark.mode
+        frm disembark_slot_snapshot = board.shared_actions.disembark.passenger_slot
+        if disembark_completed and disembark_mode_snapshot == DisembarkMode::tactical and !board[disembark_slot_snapshot].empty():
+            board.shared_actions.movement = movement(board, disembark_slot_snapshot)
+            subaction*(board) board.shared_actions.movement
+    if choice.picked == PhasePick::move:
+        frm id = choice.id
+        board.shared_actions.movement = movement(board, id)
+        subaction*(board) board.shared_actions.movement
+    if choice.picked == PhasePick::reserve:
+        frm reserve_id = choice.reserve_id
+        actions:
+            act skip()
+            # pp.32/69/74: a reserve Aircraft may defer ingress,
+            # including round one, without making a Stationary move.
+            act defer_aircraft_ingress() {board.reserve_units[reserve_id.get()].has_keyword(Keyword::aircraft)}
+                board.reserve_units[reserve_id.get()].history.selected_move_phase = board.phase_serial.value + 1
+            act reserve_remain_stationary() {!board.reserve_units[reserve_id.get()].has_keyword(Keyword::aircraft)}
+                board.reserve_units[reserve_id.get()].history.selected_move_phase = board.phase_serial.value + 1
+                board.reserve_units[reserve_id.get()].history.move_kind = MovementKind::stationary
+            act place_at(BoardPosition position) {faction_ingress_round_allowed(board, board.reserve_units[reserve_id.get()]), battlefield_entry_available(board, board.reserve_units[reserve_id.get()]), setup_at_valid(board, board.reserve_units[reserve_id.get()], position, MovementKind::ingress, false)}
+                frm arriving = board.reserve_units[reserve_id.get()].identity
+                enter_from_reserves(board, reserve_id, position, MovementKind::ingress)
+                board.shared_actions.custodes_card_menu = on_ingress_finished(board, arriving)
+                subaction*(board) board.shared_actions.custodes_card_menu
 
 # One common shooting_phase choice, preserving its original core legality/effects (core Movement/Shooting phase).
 act core_shooting_phase_choice(ctx Board board) -> CoreShootingPhaseChoice:
     frm started = false
     frm finished = false
+    frm picked : PhasePick
+    frm shooter : UnitID
+    frm aimed_at : UnitID
     actions:
         act end_shooting_phase()
             started = true
             finished = true
         act use_explosives(frm UnitID explosives_source) {explosives_source_valid(board, explosives_source)}
             started = true
-            subaction*(board) explosives = resolve_explosives(board, explosives_source)
+            picked = PhasePick::explosives
         act plunder(UnitID unit) {can_plunder(board, unit)}
             started = true
             plunder_area(board, unit)
@@ -2943,11 +2986,12 @@ act core_shooting_phase_choice(ctx Board board) -> CoreShootingPhaseChoice:
         # Objective actions start instead of shooting (core 16.01).
         act operate(frm UnitID operator) {can_operate(board, operator)}
             started = true
-            subaction*(board) operation = start_operation(board, operator)
+            picked = PhasePick::operation
         act select_shooting_unit(frm UnitID shooting_unit) {shooting_unit_valid(board, shooting_unit)}
             started = true
-            board.shared_actions.selected_shooting = selected_shooting(board, shooting_unit, shooting_unit)
-            subaction*(board) board.shared_actions.selected_shooting
+            picked = PhasePick::shoot
+            shooter = shooting_unit
+            aimed_at = shooting_unit
         act select_target(frm UnitID source, frm UnitID target) {
             shooting_unit_valid(board, source),
             target.get() < board.units.size(),
@@ -2956,12 +3000,28 @@ act core_shooting_phase_choice(ctx Board board) -> CoreShootingPhaseChoice:
             unit_visible_to_unit(board, board[source], board[target]) or shooting_kind_valid(board, source, ShootingKind::indirect)
         }
             started = true
-            board.shared_actions.selected_shooting = selected_shooting(board, source, target)
-            subaction*(board) board.shared_actions.selected_shooting
+            picked = PhasePick::shoot
+            shooter = source
+            aimed_at = target
+
+# The rest of the choice above, after its menu is over.
+act resolve_core_shooting(ctx Board board, ctx CoreShootingPhaseChoice choice) -> ResolveCoreShooting:
+    if choice.picked == PhasePick::explosives:
+        frm explosives_source = choice.explosives_source
+        subaction*(board) explosives = resolve_explosives(board, explosives_source)
+    if choice.picked == PhasePick::operation:
+        frm operator = choice.operator
+        subaction*(board) operation = start_operation(board, operator)
+    if choice.picked == PhasePick::shoot:
+        frm shooter = choice.shooter
+        frm aimed_at = choice.aimed_at
+        board.shared_actions.selected_shooting = selected_shooting(board, shooter, aimed_at)
+        subaction*(board) board.shared_actions.selected_shooting
 
 # One common Crushing Impact choice alongside faction charge effects (core p55; user Rules Sequencing).
 act core_charge_choice(ctx Board board, ctx FactionChargeProgress progress, ctx Bool crushing_pending, frm UnitID source) -> CoreChargeChoice:
     frm started = false
+    frm crushes = false
     actions:
         act decline_crushing_impact() {crushing_pending}
             started = true
@@ -2969,14 +3029,13 @@ act core_charge_choice(ctx Board board, ctx FactionChargeProgress progress, ctx 
         act crushing_impact() {crushing_pending, crushing_source_valid(board, source)}
             started = true
             crushing_pending = false
-            board.shared_actions.resolve_crushing_impact = resolve_crushing_impact(board, source)
-            subaction*(board) board.shared_actions.resolve_crushing_impact
+            crushes = true
 
 # Ordinary move selection and Advance/Fall Back core procedure, with source hooks at their original boundaries (core p33).
 act core_move_kind_choice(ctx Board board, frm UnitID id) -> CoreMoveKindChoice:
     frm started = false
+    frm advances = false
     frm kind : MovementKind
-    frm extra : StatModifier
     actions:
         act remain_stationary() {battlefield_move_eligible(board, id, MovementKind::stationary)}
             started = true
@@ -2987,21 +3046,7 @@ act core_move_kind_choice(ctx Board board, frm UnitID id) -> CoreMoveKindChoice:
         act advance(Bool do_it) {battlefield_move_eligible(board, id, MovementKind::advance)}
             started = true
             kind = MovementKind::normal
-            if do_it:
-                kind = MovementKind::advance
-                board.shared_actions.on_move_kind_selected = on_move_kind_selected(board, id, kind)
-                subaction*(board) board.shared_actions.on_move_kind_selected
-                capture_advance_charge_permission(board, id)
-                subaction*(board) advance_selection = before_advance_roll(board, id)
-                frm advance_roll_effects : AdvanceRollEffects
-                append_advance_roll_effects(board, board[id], advance_roll_effects)
-                board.current_roll = rerollable_dice_roll(board, advance_roll_effects.reroll, false, true, board[id].owned_by_player1, id)
-                subaction*(board) board.current_roll
-                subaction*(board) advance_result = after_advance_roll(board, id)
-                advance_roll_effects.modifiers.clear()
-                append_advance_roll_effects(board, board[id], advance_roll_effects)
-                extra = modified_dice_result(board.current_roll.result.value, advance_roll_effects.modifiers, false, false)
-                on_move_permissions_selected(board, id, kind)
+            advances = do_it
         act ordered_retreat() {battlefield_move_eligible(board, id, MovementKind::ordered_retreat)}
             started = true
             kind = MovementKind::ordered_retreat
@@ -3011,6 +3056,23 @@ act core_move_kind_choice(ctx Board board, frm UnitID id) -> CoreMoveKindChoice:
             kind = MovementKind::desperate_escape
             on_move_permissions_selected(board, id, kind)
 
+# The Advance roll of the choice above, after its menu is over (core p33).
+act resolve_advance(ctx Board board, frm UnitID id) -> ResolveAdvance:
+    frm kind = MovementKind::advance
+    frm extra : StatModifier
+    board.shared_actions.on_move_kind_selected = on_move_kind_selected(board, id, kind)
+    subaction*(board) board.shared_actions.on_move_kind_selected
+    capture_advance_charge_permission(board, id)
+    subaction*(board) advance_selection = before_advance_roll(board, id)
+    frm advance_roll_effects : AdvanceRollEffects
+    append_advance_roll_effects(board, board[id], advance_roll_effects)
+    board.current_roll = rerollable_dice_roll(board, advance_roll_effects.reroll, false, true, board[id].owned_by_player1, id)
+    subaction*(board) board.current_roll
+    subaction*(board) advance_result = after_advance_roll(board, id)
+    advance_roll_effects.modifiers.clear()
+    append_advance_roll_effects(board, board[id], advance_roll_effects)
+    extra = modified_dice_result(board.current_roll.result.value, advance_roll_effects.modifiers, false, false)
+    on_move_permissions_selected(board, id, kind)
 # Shared core controller routes its finite timing state to concrete boundary
 # hooks. This is engine sequencing, not a generic army event/ability API.
 fun timing_ability_choice(Board board, CoreTimingProgress core_progress, FactionTimingProgress progress, PendingSourceEvents pending, TimingWindow window, Bool player) -> FactionTimingChoice:

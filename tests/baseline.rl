@@ -18613,6 +18613,7 @@ fun test_primary_decoys() -> Bool:
     if !can choice.operate(board, unit_id(0)) or can choice.operate(board, unit_id(1)):
         return false
     choice.operate(board, unit_id(0))
+    let choice_operation = resolve_core_shooting(board, choice)
     if shooting_unit_valid(board, unit_id(0)) or board.missions.primary[0].objective_markers[1].value != 0:
         return false
     board.update_objective_control(false)
@@ -18631,6 +18632,7 @@ fun test_primary_action_fails_without_control() -> Bool:
     board[0][0].position = board_position(22, 10)
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(0))
+    let choice_operation = resolve_core_shooting(board, choice)
     let held = board
     held.update_objective_control(false)
     complete_operations(held)
@@ -18655,6 +18657,7 @@ fun test_primary_triangulate() -> Bool:
     board.current_round = 1
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(0))
+    let choice_operation = resolve_core_shooting(board, choice)
     if can_operate(board, unit_id(2)):
         return false
     board.update_objective_control(false)
@@ -18675,8 +18678,10 @@ fun test_primary_extract_intelligence() -> Bool:
     board[2][0].position = board_position(38, 30)
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(0))
+    let choice_operation = resolve_core_shooting(board, choice)
     let second = core_shooting_phase_choice(board)
     second.operate(board, unit_id(2))
+    let second_operation = resolve_core_shooting(board, second)
     board.update_objective_control(false)
     complete_operations(board)
     return turn_score(board) == 14 and objective_marker_count(board, false) == 2 and !can_operate_at(board, unit_id(0), 2)
@@ -18687,6 +18692,7 @@ fun test_primary_secure_asset() -> Bool:
     board[0][0].position = board_position(6, 30)
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(0))
+    let choice_operation = resolve_core_shooting(board, choice)
     board.update_objective_control(false)
     complete_operations(board)
     return turn_score(board) == 4 and objective_marker_count(board, false) == 0
@@ -18704,6 +18710,7 @@ fun test_primary_vital_link() -> Bool:
             return false
         let choice = core_shooting_phase_choice(board)
         choice.operate(board, unit_id(0))
+        let choice_operation = resolve_core_shooting(board, choice)
         board.update_objective_control(false)
         complete_operations(board)
         if turn_score(board) != 3 + turn:
@@ -18728,12 +18735,13 @@ fun test_primary_booby_trap() -> Bool:
     board[0][0].position = board_position(7, 35)
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(0))
+    let choice_operation = resolve_core_shooting(board, choice)
     let area : TerrainAreaIndex
     area = 2
-    if can choice.choose_area(board, area):
+    if can choice_operation.choose_area(board, choice, area):
         return false
     area = 1
-    choice.choose_area(board, area)
+    choice_operation.choose_area(board, choice, area)
     if turn_score(board) != 2 or !board.missions.primary[0].area_markers[1] or shooting_unit_valid(board, unit_id(0)):
         return false
     board.objectives[2].terrain_objective = true
@@ -18745,7 +18753,8 @@ fun test_primary_booby_trap() -> Bool:
     # only the other one is left, so that there is nothing to choose
     let next = core_shooting_phase_choice(board)
     next.operate(board, unit_id(0))
-    return next.is_done() and board.missions.primary[0].area_markers[0] and turn_score(board) == 2
+    let next_operation = resolve_core_shooting(board, next)
+    return next_operation.is_done() and board.missions.primary[0].area_markers[0] and turn_score(board) == 2
 
 fun test_primary_vanguard_operation() -> Bool:
     let board = primary_fixture(PrimaryMission::vanguard_operation)
@@ -18758,6 +18767,7 @@ fun test_primary_vanguard_operation() -> Bool:
     board[0][0].position = board_position(5, 23)
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(0))
+    let choice_operation = resolve_core_shooting(board, choice)
     let contested = board
     complete_operations(board)
     contested[1][0].position = board_position(3, 25)
@@ -18805,6 +18815,7 @@ fun test_primary_sensor_sweep() -> Bool:
     start_mission_turn(board)
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(1))
+    let choice_operation = resolve_core_shooting(board, choice)
     board.update_objective_control(false)
     let end = primary_turn_end(board)
     let area : TerrainAreaIndex
@@ -18838,8 +18849,9 @@ fun test_primary_surveil_the_foe() -> Bool:
     board[0][0].position = board_position(4, 18)
     let choice = core_shooting_phase_choice(board)
     choice.operate(board, unit_id(0))
-    choice.surveil_unit(board, unit_id(1))
-    if !choice.is_done() or !board[1].history.surveilled or can_be_surveilled(board, unit_id(0), unit_id(1)) or !can_be_surveilled(board, unit_id(0), unit_id(2)):
+    let choice_operation = resolve_core_shooting(board, choice)
+    choice_operation.surveil_unit(board, choice, unit_id(1))
+    if !choice_operation.is_done() or !board[1].history.surveilled or can_be_surveilled(board, unit_id(0), unit_id(1)) or !can_be_surveilled(board, unit_id(0), unit_id(2)):
         return false
     if turn_score(board) != 4:
         return false

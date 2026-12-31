@@ -694,14 +694,17 @@ act orks_resolve_movement_source(ctx Board board, ctx PendingSourceEvents pendin
 # Pulse Jet selection and D6+18 budget are Orks special-move rules, offered alongside ordinary move modes (Orks index).
 act orks_special_move_choice(ctx Board board, frm UnitID id) -> OrksSpecialMoveChoice:
     frm kind : MovementKind
-    frm extra : StatModifier
     frm started = false
     actions:
         act pulse_jet_move() {battlefield_move_eligible(board, id, MovementKind::pulse_jet), orks_special_move_available(board, board[id], MovementKind::pulse_jet)}
             started = true
             kind = MovementKind::pulse_jet
-            act roll(Dice pulse_roll)
-            extra = pulse_roll.value + 18
+
+# The roll of the only special move there is, after its menu is over.
+act resolve_orks_special_move() -> ResolveOrksSpecialMove:
+    frm extra : StatModifier
+    act roll(Dice pulse_roll)
+    extra = pulse_roll.value + 18
 
 # Shokk-boosta is selected before the ordinary Advance roll (Orks/Big-Mek).
 act orks_prepare_advance(ctx Board board, frm UnitID id) -> OrksPrepareAdvance:
@@ -736,23 +739,47 @@ act orks_after_move(ctx Board board, frm UnitID id) -> OrksAfterMove:
         board.shared_actions.granted_move = reactive_move(board, reply_target_snapshot_11, reply_distance_snapshot_11, false)
         subaction*(board) board.shared_actions.granted_move
 
+# Which ability of the menu below was picked.
+enum OrksMovementPick:
+    dread_power
+    watchin
+    datasheet_move
+    support
+
+    fun equal(OrksMovementPick other) -> Bool:
+        return self.value == other.value
+
 # Own-unit psychic/datasheet/support choices use their real banks alongside core Movement choices (Orks cards;01.02.04).
 act orks_movement_phase_choice(ctx Board board) -> OrksMovementPhaseChoice:
     frm started = false
+    frm picked : OrksMovementPick
     actions:
         act use_orks_offboard_dread_power() {orks_offboard_dread_power_available(board, SourceBank::reserves, board.current_player) or orks_offboard_dread_power_available(board, SourceBank::embarked, board.current_player)}
             started = true
-            subaction*(board) power = choose_orks_offboard_dread_power(board, board.current_player)
+            picked = OrksMovementPick::dread_power
         act use_orks_offboard_watchin() {orks_offboard_support_available(board, SourceBank::reserves, board.current_player, false) or orks_offboard_support_available(board, SourceBank::embarked, board.current_player, false)}
             started = true
-            board.shared_actions.choose_orks_offboard_support = choose_orks_offboard_support(board, board.current_player, false)
-            subaction*(board) board.shared_actions.choose_orks_offboard_support
+            picked = OrksMovementPick::watchin
         act use_orks_datasheet_movement(frm UnitID datasheet_unit) {orks_datasheet_move_any(board, datasheet_unit)}
             started = true
-            subaction*(board) datasheet_move = orks_datasheet_movement(board, datasheet_unit)
+            picked = OrksMovementPick::datasheet_move
         act use_orks_movement_support(frm UnitID support_unit) {orks_phase_support_available(board, support_unit)}
             started = true
-            subaction*(board) support = orks_phase_support(board, support_unit)
+            picked = OrksMovementPick::support
+
+# The rest of the choice above, after its menu is over.
+act resolve_orks_movement_phase(ctx Board board, ctx OrksMovementPhaseChoice choice) -> ResolveOrksMovementPhase:
+    if choice.picked == OrksMovementPick::dread_power:
+        subaction*(board) power = choose_orks_offboard_dread_power(board, board.current_player)
+    if choice.picked == OrksMovementPick::watchin:
+        board.shared_actions.choose_orks_offboard_support = choose_orks_offboard_support(board, board.current_player, false)
+        subaction*(board) board.shared_actions.choose_orks_offboard_support
+    if choice.picked == OrksMovementPick::datasheet_move:
+        frm datasheet_unit = choice.datasheet_unit
+        subaction*(board) datasheet_move = orks_datasheet_movement(board, datasheet_unit)
+    if choice.picked == OrksMovementPick::support:
+        frm support_unit = choice.support_unit
+        subaction*(board) support = orks_phase_support(board, support_unit)
 
 # Assault Disembark and Gut Hatch grant specific post-move charge permission (Orks transport cards).
 fun orks_assault_disembark(Board board, Unit carrier_unit) -> Bool:

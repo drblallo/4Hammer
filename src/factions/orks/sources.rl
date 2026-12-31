@@ -383,21 +383,31 @@ act orks_resolve_timing_source(ctx Board board, ctx PendingSourceEvents pending,
 # Offer one faction timing choice alongside core alternatives, not as a batch before/after them (user Rules Sequencing; Orks War Cry/Da Boss/support cards).
 act orks_timing_choice(ctx Board board, ctx CoreTimingProgress core_progress, ctx FactionTimingProgress progress, ctx PendingSourceEvents pending, frm TimingWindow window, frm Bool player) -> OrksTimingChoice:
     frm started = false
+    frm visions = false
+    frm by_package = false
     actions:
         act use_orks_offboard_visions() {window == TimingWindow::fight_start, orks_offboard_support_available(board, SourceBank::reserves, player, true) or orks_offboard_support_available(board, SourceBank::embarked, player, true)}
             started = true
-            board.shared_actions.choose_orks_offboard_support = choose_orks_offboard_support(board, player, true)
-            subaction*(board) board.shared_actions.choose_orks_offboard_support
-            board.current_decision_maker = player
+            visions = true
         act choose_orks_package_source(frm UnitID package_source) {orks_package_window_available(board, package_source, player, window)}
             started = true
-            board.shared_actions.orks_package_window = orks_package_window(board, package_source, player, window)
-            subaction*(board) board.shared_actions.orks_package_window
-            board.current_decision_maker = player
+            by_package = true
         act choose_orks_timing_rule(frm OrksTimingRule orks_rule) {orks_timing_rule_available(board, window, player, orks_rule, progress.orks_rules)}
             started = true
             progress.orks_rules[orks_rule.value] = true
             resolve_orks_timing_rule(board, player, orks_rule)
+
+# The rest of the choice above, after its menu is over.
+act resolve_orks_timing_choice(ctx Board board, ctx OrksTimingChoice choice, frm TimingWindow window, frm Bool player) -> ResolveOrksTimingChoice:
+    if choice.visions:
+        board.shared_actions.choose_orks_offboard_support = choose_orks_offboard_support(board, player, true)
+        subaction*(board) board.shared_actions.choose_orks_offboard_support
+        board.current_decision_maker = player
+    if choice.by_package:
+        frm package_source = choice.package_source
+        board.shared_actions.orks_package_window = orks_package_window(board, package_source, player, window)
+        subaction*(board) board.shared_actions.orks_package_window
+        board.current_decision_maker = player
 
 # Validate bounded Orks effects/enhancement handles on save load; infrastructure, not another tabletop restriction.
 fun orks_model_state_valid(Model model) -> Bool:

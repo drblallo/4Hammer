@@ -204,12 +204,17 @@ fun faction_resolve_movement_source(Board board, PendingSourceEvents pending, So
     return orks_resolve_movement_source(board, pending, event, player)
 
 # Peer menu beside ordinary move modes. Construction must leave Board
-# unchanged; set started on first accepted input and complete the mode's dice/
-# choices. Core reads kind/extra only after selection and completion, then places
-# models through the shared movement procedure. extra must use that kind's
-# model_move_budget convention: it may be an addition or an absolute allowance.
+# unchanged; set started and kind on the first accepted input, and end there:
+# the mode's dice and choices belong to resolve_special_move.
 fun choose_special_move(Board board, UnitID id) -> OrksSpecialMoveChoice:
     return orks_special_move_choice(board, id)
+
+# The dice and choices of the special move that was picked. Core reads extra when
+# it is over, then places models through the shared movement procedure. extra must
+# use that kind's model_move_budget convention: it may be an addition or an
+# absolute allowance.
+fun resolve_special_move(OrksSpecialMoveChoice choice) -> ResolveOrksSpecialMove:
+    return resolve_orks_special_move()
 
 # Resolve choices needed before the common Advance die/reroll. May record
 # temporary selected-move metadata, but must not roll the common die or commit
@@ -242,11 +247,15 @@ act on_move_finished(ctx Board board, frm UnitID id) -> MoveFinished:
         subaction*(board) custodes_answers = custodes_after_move(board, id)
 
 # Peer menu beside core Movement-phase activations. Construct without Board
-# mutation, even when no input is enabled. Set started on acceptance, then
-# finish the selected atomic ability before core reopens the phase menu.
+# mutation, even when no input is enabled. Set started on acceptance and end:
+# what the ability asks next belongs to resolve_movement_phase_choice.
 # Resolve bank selectors against the actual source; do not finish the core phase.
 fun during_movement_phase(Board board) -> OrksMovementPhaseChoice:
     return orks_movement_phase_choice(board)
+
+# Finish the ability picked in during_movement_phase before core reopens the menu.
+fun resolve_movement_phase_choice(Board board, OrksMovementPhaseChoice choice) -> ResolveOrksMovementPhase:
+    return resolve_orks_movement_phase(board, choice)
 
 # Adjust charge path traversal policy using the original unit rather than
 # staged positions. Mutate only policy and preserve higher-priority common
