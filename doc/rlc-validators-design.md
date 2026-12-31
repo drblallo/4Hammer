@@ -41,36 +41,54 @@ change.
 
 1. **Conditions.** A condition that is not a `Bool` becomes a call to `is_valid`.
    If there is no matching `is_valid`, it is a compile error.
-2. **A private function for each action**, in every frame, that builds its
-   validators:
+2. **A class for each action**, in every frame, with a field for each validator
+   in its braces. For an action with `{can_move(unit), reach_of(board, unit), zone_of(player)}`:
 
-       fun _validators_move_to(Movement frame, Board board, UnitID unit, BoardPosition position)
+       cls MovementMoveToValidators:
+           Bool plain
+           Bool | Reach first
+           Bool | Zone second
 
-   A parent calls the one of its child, as it does for `can`. So validators are
-   always built in the frame that asks, with the arguments the parent has fixed.
-   The call must refer to the function directly, because a private name is not
-   found from another file. If the compiled code grows, mark these functions as
-   never inlined.
-3. **With `@classes`**, the list of the validator types, and a function that
-   unpacks the action and calls the private one:
+   `plain` is true when all the `Bool` conditions are. A field is `false` when its
+   validator was not built. An action without validators has only `plain`. The
+   number of validators is known when compiling, so no vector is needed.
+3. **A private function for each action**, in every frame, that fills the class:
 
-       using AnyGameValidator = Reach | DeployZone
-       fun validators_of(GameMoveTo action, Game game) -> Vector<AnyGameValidator>
+       fun _validators_move_to(Movement frame, Board board, UnitID unit, BoardPosition position) -> MovementMoveToValidators
 
-   There is also a `validators_of` for `AnyGameAction`, as there is an `apply`.
-   A type used by several actions is listed once. `Bool` is not listed.
+   A parent calls the one of its child, as it does for `can`, and returns the class
+   of the child as it is. So validators are always built in the frame that asks,
+   with the arguments the parent has fixed. The call must refer to the function
+   directly, because a private name is not found from another file. If the
+   compiled code grows, mark these functions as never inlined.
+4. **With `@classes`**, the list of these classes, and a function that unpacks the
+   action and calls the private one:
+
+       using AnyGameValidators = MovementMoveToValidators | MovementFinishValidators
+       fun validators_of(GameMoveTo action, Game game) -> MovementMoveToValidators
+       fun validators_of(AnyGameAction action, Game game) -> AnyGameValidators
 
 ### Order of the conditions
 
 `validators_of` is called before the position is chosen, so the position in the
 action is only a placeholder. Building a validator may also need an earlier
 condition to hold, such as a check that the unit exists. So `validators_of`
-checks the conditions **before** a validator, and leaves the validator out when
-one of them is false.
+checks the plain conditions **before** a validator, and leaves its field `false`
+when one of them is false.
 
 A plain `Bool` condition that looks at the continuous argument therefore goes
 after the validator, or into its `is_valid`. The compiler could warn when it
 comes before.
+
+### Fields of a validator
+
+A validator has fields only for what its asking frame knows and the state of the
+game alone does not say. Many need none.
+
+In 4Hammer, `move_to` uses the variables `original`, `kind` and `skies` of its
+frame, which a tool cannot reach from the game. And 9 of the 17 actions that take
+a position use `setup_at_valid`, with another unit and another constant such as
+`MovementKind::scout`. With fields, one type serves all nine.
 
 ### Life of a validator
 
@@ -81,7 +99,8 @@ the enemies that are near. `is_valid` must not change the state.
 ## What tools do
 
 The compiler knows nothing of the functions below. A tool declares a trait and
-uses it on the validators that have it:
+uses it on the validators that have it. It goes through them with
+`for one of set`, so it needs neither their names nor their number:
 
     trait<Action, State, V> FromBytes:
         fun from_bytes(V validator, Action action, Vector<Byte> bytes, State state) -> Action
@@ -101,7 +120,9 @@ The fuzzer, the random player and a trained player all do this:
 1. Pick an action, with its discrete arguments filled in.
 2. Read the bytes as a plain value between the minimum and maximum of the type.
    If `can apply` accepts it, use it. This way every legal value can be reached.
-3. Otherwise call `from_bytes`, and ask `can apply` again.
+3. Otherwise call `from_bytes` of each validator that has it, and ask `can apply`
+   about each result. All validators must accept, so if they rarely agree it is
+   better to write them as one.
 4. Otherwise try samples, at a density given by the type.
 5. Otherwise the answer is "not found", and the player picks another action.
 
@@ -154,20 +175,18 @@ and some bytes.
 - **Which state `is_valid` gets.** Proposed: its last parameters are filled from
   the asking frame by type, such as the only `Board` it has. None or more than one
   is a compile error. How this works with a template `is_valid` is not settled.
-- **Two waiting children with an action of the same name.** Proposed: return the
-  validators of both. `can apply` still decides, so no illegal action can result.
-- **Several validators on one action.** All must accept. Proposed: a tool uses the
-  first that has the function it needs.
-- **A game without validators.** The list of types would be empty. Whether RLC
-  allows that is not checked.
+- **Two waiting children with an action of the same name.** Proposed: the class of
+  the parent has a field for each child, with the class of that child. All the
+  validators of a child must accept, but one child is enough. Not tried.
 - **Floats.** Whether a replay gives the same result on every machine is not
   checked, above all for sine and cosine. Bases in exact contact need a tolerance.
 - **The size of the work in the compiler** was not estimated.
 
 ## What was tried with RLC 0.6.4
 
-The program below compiles and prints `yes` three times. It has by hand what the
-compiler would generate. The child `movement` has no `@classes`, its parent has.
+The program below compiles and prints `yes` five times. It has by hand what the
+compiler would generate, for an action with two validators. The child `movement`
+has no `@classes`, its parent has.
 
 ```
 import action
@@ -176,85 +195,118 @@ import bounded_arg
 
 cls Board:
     Int[9] cells
-
 cls Reach:
-    Int unit
     Int limit
-
-fun reach_of(Board board, BInt<0, 3> unit) -> Reach:
-    let reach : Reach
-    reach.unit = unit.value
-    reach.limit = 3 + unit.value
-    return reach
-
-fun is_valid(Reach reach, BInt<0, 3> unit, BInt<0, 9> position, Board board) -> Bool:
-    return position.value < reach.limit and board.cells[position.value] == 0
+cls Zone:
+    Int first
+fun reach_of(Int limit) -> Reach:
+    let r : Reach
+    r.limit = limit
+    return r
+fun zone_of(Int first) -> Zone:
+    let z : Zone
+    z.first = first
+    return z
+fun is_valid(Reach r, BInt<0, 3> unit, BInt<0, 9> position, Board board) -> Bool:
+    return position.value < r.limit
+fun is_valid(Zone z, BInt<0, 3> unit, BInt<0, 9> position, Board board) -> Bool:
+    return position.value >= z.first
 
 act movement(ctx Board board) -> Movement:
-    # to be written {unit.value != 2, reach_of(board, unit)}
-    act move_to(BInt<0, 3> unit, BInt<0, 9> position) {unit.value != 2, is_valid(reach_of(board, unit), unit, position, board)}
-    board.cells[position.value] = 1
+    # to be written {unit.value != 2, reach_of(5), zone_of(3)}
+    act move_to(BInt<0, 3> unit, BInt<0, 9> position) {unit.value != 2, is_valid(reach_of(5), unit, position, board), is_valid(zone_of(3), unit, position, board)}
+    act finish()
 
 @classes
 act play() -> Game:
     frm board : Board
     subaction*(board) moving = movement(board)
 
-# the compiler would generate from here
-using AnyGameValidator = Reach | Bool
+# generated for every action, also without @classes
+cls MovementMoveToValidators:
+    Bool plain
+    Bool | Reach first
+    Bool | Zone second
+cls MovementFinishValidators:
+    Bool plain
 
-fun _validators_move_to(Movement frame, Board board, BInt<0, 3> unit, BInt<0, 9> position) -> Vector<AnyGameValidator>:
-    let out : Vector<AnyGameValidator>
-    if unit.value != 2:
-        let one : AnyGameValidator
-        one = reach_of(board, unit)
-        out.append(one)
+fun _validators_move_to(Movement frame, Board board, BInt<0, 3> unit, BInt<0, 9> position) -> MovementMoveToValidators:
+    let out : MovementMoveToValidators
+    out.plain = unit.value != 2
+    out.first = false
+    out.second = false
+    if out.plain:
+        out.first = reach_of(5)
+        out.second = zone_of(3)
     return out
 
-fun _validators_move_to(Game frame, BInt<0, 3> unit, BInt<0, 9> position) -> Vector<AnyGameValidator>:
-    return _validators_move_to(frame.moving, frame.board, unit, position)
+# generated with @classes
+using AnyGameValidators = MovementMoveToValidators | MovementFinishValidators
+fun validators_of(GameMoveTo action, Game game) -> MovementMoveToValidators:
+    return _validators_move_to(game.moving, game.board, action.unit, action.position)
+fun validators_of(GameFinish action, Game game) -> MovementFinishValidators:
+    let out : MovementFinishValidators
+    out.plain = can game.finish()
+    return out
+fun validators_of(AnyGameAction action, Game game) -> AnyGameValidators:
+    let out : AnyGameValidators
+    if action is GameMoveTo:
+        out = validators_of(action, game)
+    if action is GameFinish:
+        out = validators_of(action, game)
+    return out
 
-fun validators_of(GameMoveTo action, Game game) -> Vector<AnyGameValidator>:
-    return _validators_move_to(game, action.unit, action.position)
-
-# to here. The rest belongs to a tool
+# a tool: visits every validator there is, whatever the action
 trait<Action, State, V> FromBytes:
-    fun from_bytes(V validator, Action action, Vector<Byte> bytes, State state) -> Action
-
-fun from_bytes(Reach reach, GameMoveTo action, Vector<Byte> bytes, Game game) -> GameMoveTo:
+    fun from_bytes(V validator, Action action, Int bytes, State state) -> Action
+fun from_bytes(Reach r, GameMoveTo action, Int bytes, Game game) -> GameMoveTo:
     let made = action
-    made.position = int(bytes[0]) % reach.limit
+    made.position = bytes % r.limit
+    return made
+fun from_bytes(Zone z, GameMoveTo action, Int bytes, Game game) -> GameMoveTo:
+    let made = action
+    made.position = z.first + bytes % (9 - z.first)
     return made
 
-fun<V, Action, State> complete(V validator, Action action, Vector<Byte> bytes, State state) -> Action:
+fun<V> try_one(V validator, GameMoveTo action, Int bytes, Game game, GameMoveTo found, Int seen):
     for kind of validator:
         using Kind = type(kind)
         if validator is Kind:
-            if validator is FromBytes<Action, State>:
-                return from_bytes(validator, action, bytes, state)
-    return action
+            if validator is FromBytes<GameMoveTo, Game>:
+                seen = seen + 1
+                let made = from_bytes(validator, action, bytes, game)
+                if can apply(made, game):
+                    found = made
+fun<S> try_all(S set, GameMoveTo action, Int bytes, Game game, GameMoveTo found, Int seen):
+    for one of set:
+        try_one(one, action, bytes, game, found, seen)
 
-fun show(Bool value):
-    if value:
+fun show(Bool b):
+    if b:
         print("yes"s)
     else:
         print("no"s)
-
 fun main() -> Int:
     let game = play()
     let action : GameMoveTo
     action.unit = 1
     action.position = 8
-    show(!can apply(action, game))
-    let bytes : Vector<Byte>
-    bytes.append(byte(7))
-    let made = complete(validators_of(action, game)[0], action, bytes, game)
-    show(made.unit.value == 1 and made.position.value == 3)
-    show(can apply(made, game))
+    let seen = 0
+    let found = action
+    try_all(validators_of(action, game), action, 4, game, found, seen)
+    show(seen == 2)
+    show(can apply(found, game))
+    show(found.unit.value == 1)
+    action.unit = 2
+    seen = 0
+    try_all(validators_of(action, game), action, 4, game, found, seen)
+    show(seen == 0)
+    let any : AnyGameAction
+    any = action
+    let v = validators_of(any, game)
+    show(v is MovementMoveToValidators)
     return 0
 ```
-
-`Bool` is in the list only because the example has a single validator.
 
 It also showed what a tool has to know:
 
