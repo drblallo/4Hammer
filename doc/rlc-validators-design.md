@@ -25,10 +25,19 @@ tools can use them.
 `reach_of` returns a validator and does not mention the position, so it can be
 built before a position is chosen.
 
-Its only required function is `is_valid`. It takes the validator, the arguments
-of the action in order, and the state:
+Its only required function is `is_valid`. It takes the validator, and then what
+`can` takes: the frame of the action, the `ctx` arguments of that frame, and the
+arguments of the action, in order:
 
-    fun is_valid(Reach reach, UnitID unit, BoardPosition position, Board board) -> Bool
+    fun is_valid(Reach reach, Movement frame, Board board, UnitID unit, BoardPosition position) -> Bool
+
+The frame is always the innermost one, which declares the action. A validator for
+several frames takes the frame as a template:
+
+    fun<F> is_valid(Setup setup, F frame, Board board, BoardPosition position) -> Bool
+
+This serves every frame whose `ctx` arguments are the same. A frame with others
+needs its own `is_valid`, which can call the shared one.
 
 It takes the arguments and not the class of the action, because that class exists
 only for a frame with `@classes`, while conditions exist in every frame.
@@ -45,15 +54,12 @@ change.
    in its braces. For an action with `{can_move(unit), reach_of(board, unit), zone_of(player)}`:
 
        cls MovementMoveToValidators:
-           Bool plain
            Bool | Reach first
            Bool | Zone second
 
-   `plain` is true when the `Bool` conditions before the first validator are, or
-   all of them when there is no validator. Those that come later may look at the
-   position, so only `can` asks them. A field is `false` when its
-   validator was not built. An action without validators has only `plain`. The
-   number of validators is known when compiling, so no vector is needed.
+   A field is `false` when its validator was not built. The class of an action
+   without validators is empty: `can` already answers for it. The number of
+   validators is known when compiling, so no vector is needed.
 3. **A private function for each action**, in every frame, that fills the class:
 
        fun _validators_move_to(Movement frame, Board board, UnitID unit, BoardPosition position) -> MovementMoveToValidators
@@ -84,13 +90,16 @@ comes before.
 
 ### Fields of a validator
 
-A validator has fields only for what its asking frame knows and the state of the
-game alone does not say. Many need none.
+`is_valid` can read everything from the frame and the state, so it needs no
+fields. They are for two other uses, and are optional:
 
-In 4Hammer, `move_to` uses the variables `original`, `kind` and `skies` of its
-frame, which a tool cannot reach from the game. And 9 of the 17 actions that take
-a position use `setup_at_valid`, with another unit and another constant such as
-`MovementKind::scout`. With fields, one type serves all nine.
+- **Tools.** A tool has the game and not the frame that asks. In 4Hammer,
+  `move_to` uses the variables `original`, `kind` and `skies` of its frame. What a
+  tool needs of these goes in the validator.
+- **Constants.** 9 of the 17 actions that take a position use `setup_at_valid`,
+  with another unit and another constant such as `MovementKind::scout`. With
+  fields, one type serves all nine. Eight of their frames have only the board as
+  `ctx`; `resolve_core_movement` has one more, and needs its own `is_valid`.
 
 ### Life of a validator
 
@@ -174,9 +183,6 @@ and some bytes.
 
 ## Still open
 
-- **Which state `is_valid` gets.** Proposed: its last parameters are filled from
-  the asking frame by type, such as the only `Board` it has. None or more than one
-  is a compile error. How this works with a template `is_valid` is not settled.
 - **Two waiting children with an action of the same name.** Proposed: the class of
   the parent has a field for each child, with the class of that child. All the
   validators of a child must accept, but one child is enough. Not tried.
@@ -186,9 +192,11 @@ and some bytes.
 
 ## What was tried with RLC 0.6.4
 
-The program below compiles and prints `yes` five times. It has by hand what the
+The program below compiles and prints `yes` seven times. It has by hand what the
 compiler would generate, for an action with two validators. The child `movement`
-has no `@classes`, its parent has.
+has no `@classes`, its parent has. Here `is_valid` does not take the frame, since a
+condition cannot name its own frame today. A shared `is_valid` with the frame as a
+template was tried apart, with two kinds of frame, and works.
 
 ```
 import action
@@ -226,18 +234,16 @@ act play() -> Game:
 
 # generated for every action, also without @classes
 cls MovementMoveToValidators:
-    Bool plain
     Bool | Reach first
     Bool | Zone second
 cls MovementFinishValidators:
-    Bool plain
+    pass
 
 fun _validators_move_to(Movement frame, Board board, BInt<0, 3> unit, BInt<0, 9> position) -> MovementMoveToValidators:
     let out : MovementMoveToValidators
-    out.plain = unit.value != 2
     out.first = false
     out.second = false
-    if out.plain:
+    if unit.value != 2:
         out.first = reach_of(5)
         out.second = zone_of(3)
     return out
@@ -248,7 +254,6 @@ fun validators_of(GameMoveTo action, Game game) -> MovementMoveToValidators:
     return _validators_move_to(game.moving, game.board, action.unit, action.position)
 fun validators_of(GameFinish action, Game game) -> MovementFinishValidators:
     let out : MovementFinishValidators
-    out.plain = can game.finish()
     return out
 fun validators_of(AnyGameAction action, Game game) -> AnyGameValidators:
     let out : AnyGameValidators
@@ -307,6 +312,13 @@ fun main() -> Int:
     any = action
     let v = validators_of(any, game)
     show(v is MovementMoveToValidators)
+    let last : GameFinish
+    any = last
+    let w = validators_of(any, game)
+    show(w is MovementFinishValidators)
+    seen = 0
+    try_all(validators_of(last, game), action, 4, game, found, seen)
+    show(seen == 0)
     return 0
 ```
 
