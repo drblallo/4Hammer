@@ -217,18 +217,23 @@ fun place_name(Vector<Obstacle> obstacles, Unit unit) -> ShownName:
                 out.line_end = at
     return out
 
-# one for each unit on the table, around the mission markers
-fun names(Game game) -> Vector<ShownName>:
+# The names of the first count units on the table, around the mission markers.
+# Each is placed around the earlier ones, so those after it are not needed.
+fun first_names(Game game, Int count) -> Vector<ShownName>:
     let obstacles = table_obstacles(game)
     place_markers(obstacles, game)
     let out : Vector<ShownName>
     for unit in range(game.board.units.size()):
-        if is_on_table(game, unit):
+        if out.size() < count and is_on_table(game, unit):
             out.append(place_name(obstacles, game.board.units[unit]))
     return out
 
+# one for each unit on the table
+fun names(Game game) -> Vector<ShownName>:
+    return first_names(game, game.board.units.size())
+
 fun name_at(Game game, Int shown) -> Pixel:
-    return names(game)[shown].at
+    return first_names(game, shown + 1)[shown].at
 
 fun is_of_second_name(ShownName name) -> Bool:
     return name.second
