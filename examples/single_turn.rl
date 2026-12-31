@@ -5,7 +5,7 @@ import game_utils
 @classes
 act play() -> Game:
     frm board : Board
-    # Unused. The python wrapper of rlc 0.6.1 only defines a type that some
+    # Unused. The python wrapper of rlc 0.6.4 only defines a type that some
     # variable has, and an action of the Custodes roster takes this one.
     frm custodes_size : BInt<1, 11>
     #subaction*(board) p1 = pick_army(board, false)

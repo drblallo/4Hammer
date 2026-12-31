@@ -2264,3 +2264,22 @@ binary saves and traces, so those written before cannot be read. Text ones can.
 Not usable yet with this interface: `--fuzz-mode=ui` was still compiling after
 18 minutes, and `--interpret=show` used more than 15 GB of memory.
 `tests/test_ui.py` checks that every decision has a click.
+
+## RLC 0.6.4 —2026-12-31
+
+Done: the project is checked with RLC 0.6.4 instead of 0.6.1. No source needed
+a change, and the rules and the schemas are the same.
+
+- All 1,407 rule tests pass, and `tests/test_ui.py` finished the games of seeds
+  1 to 3 without a failure. The examples compile.
+- The seeded full game (1,228 actions) and shooting example finish, and so do the
+  20 steps of the gym check. The sanitized fuzzer replayed the full game and ran
+  134 inputs in 62 seconds without a finding.
+- The browser page was not built, since Emscripten was not installed.
+- The examples still need the unused `custodes_size`: without it the Python
+  wrapper names a type that it does not define.
+- `--fuzz-mode=ui` now compiles, in under two minutes. It is not usable yet: it
+  reports that `choose_enhanced_unit` has nothing to click, though a click on the
+  unit in reserve gives it in the pygame interface.
+- `--interpret=show` and `--interpret=play_ui` still use too much memory. They
+  were stopped after passing 9 and 8 GB.

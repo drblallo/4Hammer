@@ -76,13 +76,13 @@ For each new or materially changed Rulebook `fun`/`act`, add a nearby comment ex
 
 ## Rules and toolchain
 
-Work from `/workspace/4Hammer` and activate `source /workspace/4hammer-venv/bin/activate` when that environment exists. Use `rl_language==0.6.1` and matching `rl_language_core==0.6.1`; the user requested parallel compilation. Use `-j 4`; keep debug builds unoptimized and reserve `-O2` for optimized validation/fuzzing. Duplicate variable names remain rejected. Earlier compiler versions/counts below are historical. The formerly reported Boolean-operand error at the `is_character` declaration was caused by a bare function name at its call site; invoke `destroyed.is_character()` explicitly. The corrected sources pass 45 tests with 8 expected failures. Earlier recorded checks used 0.3.3. Consult README.md for installation if the prepared environment is unavailable.
+Work from `/workspace/4Hammer` and activate `source /workspace/4hammer-venv/bin/activate` when that environment exists. Use `rl_language==0.6.4` and matching `rl_language_core==0.6.4`; the user requested parallel compilation. Use `-j 4`; keep debug builds unoptimized and reserve `-O2` for optimized validation/fuzzing. Duplicate variable names remain rejected. Earlier compiler versions/counts below are historical. The formerly reported Boolean-operand error at the `is_character` declaration was caused by a bare function name at its call site; invoke `destroyed.is_character()` explicitly. The corrected sources pass 45 tests with 8 expected failures. Earlier recorded checks used 0.3.3. Consult README.md for installation if the prepared environment is unavailable.
 
 `src/full_game.rl` defines the public `@classes` Game, faction selection and battle sequence. `src/rules.rl` implements phases/actions; `board.rl`, `units.rl`, `stats.rl`, `weapons.rl`, and `vector2d.rl` hold state and mechanics. `src/game_utils.rl` supplies the fuzzer and current-player classification. Keep legality preconditions, state transitions, player ownership, scoring, and finite action enumeration consistent. Nonterminal states must have legal actions. Chance decisions must remain classified as player `-1`; terminal states use `-4`.
 
 ## Rulebook Language guide
 
-Sources: [language tour](https://rl-language.github.io/language_tour.html), [language reference](https://rl-language.github.io/language-reference.html), [action library](https://rl-language.github.io/stdlib/action.html), and [bounded arguments](https://rl-language.github.io/stdlib/bounded_arg.html). These were read from the official published-site repository, https://github.com/rl-language/rl-language.github.io, when the website returned HTTP 403. Documentation may describe newer releases or contain incomplete examples: use this checkout and the installed 0.6.1 standard library (`lib/rlc/stdlib` of the virtual environment) to confirm syntax and behavior. Do not upgrade the compiler merely to match a documentation example.
+Sources: [language tour](https://rl-language.github.io/language_tour.html), [language reference](https://rl-language.github.io/language-reference.html), [action library](https://rl-language.github.io/stdlib/action.html), and [bounded arguments](https://rl-language.github.io/stdlib/bounded_arg.html). These were read from the official published-site repository, https://github.com/rl-language/rl-language.github.io, when the website returned HTTP 403. Documentation may describe newer releases or contain incomplete examples: use this checkout and the installed 0.6.4 standard library (`lib/rlc/stdlib` of the virtual environment) to confirm syntax and behavior. Do not upgrade the compiler merely to match a documentation example.
 
 ### Ordinary code and data
 
@@ -142,8 +142,9 @@ how it looks. Keep what an animation shows out of the state of the game.
 
 After changing actions run `python tests/test_ui.py`. It plays by clicking, and fails when a legal decision has no click. `rlc-pygame src/game_ui.rl -i src --player 0=random --player 1=random --frames 200 --screenshot out.png` with `SDL_VIDEODRIVER=dummy` draws the game without a display.
 
-Do not use `--interpret=show`, `--interpret=play_ui` or `--fuzz-mode=ui` on this interface with
-RLC 0.6.1: the first used over 15 GB of memory, and the last did not compile in 18 minutes.
+Do not use `--interpret=show` or `--interpret=play_ui` on this interface with RLC 0.6.4: they
+pass 8 GB of memory within 20 seconds. `--fuzz-mode=ui` compiles, but stops with "nothing to
+click" for a unit in reserve that has a click, so check what it reports with `tests/test_ui.py`.
 
 ## Validation after rule changes
 
@@ -160,7 +161,7 @@ rlc-random examples/single_shooting_maximize.rl -i src --iterations 3 --max-acti
 
 The first is bounded gameplay, not a completed full game. Confirm the shooting scenarios finish rather than exhaust the action limit (this CLI shares the action budget across iterations). Use `tools/check_gameplay_baseline.py` for seeded completion, decision-owner checks, payload round trips and replay inputs. Also exercise Python JIT/wrapper behavior when public state/actions change; `tools/check_gym_baseline.py` provides a bounded check, and `examples/gym_jit_example.py` runs from the repository root.
 
-Build the sanitized fuzzer after changes. CMakeLists.txt defines target `rlc_rules_fuzzer`, output `rules_fuzzer`, with optimized/debug, precondition, bounds and sanitizer instrumentation. Build only that target rather than unrelated GUI/web/doc targets. Clang and its sanitizer runtime are required in addition to RLC; Clang 18 of Ubuntu 24.04 with `libclang-rt-18-dev` links RLC 0.6.1. Older notes below about Clang 21 toolchains are historical. Inspect linker diagnostics and require a runnable output. The following direct build matches the RLC flags:
+Build the sanitized fuzzer after changes. CMakeLists.txt defines target `rlc_rules_fuzzer`, output `rules_fuzzer`, with optimized/debug, precondition, bounds and sanitizer instrumentation. Build only that target rather than unrelated GUI/web/doc targets. Clang and its sanitizer runtime are required in addition to RLC; Clang 18 of Ubuntu 24.04 with `libclang-rt-18-dev` links RLC 0.6.4. Older notes below about Clang 21 toolchains are historical. Inspect linker diagnostics and require a runnable output. The following direct build matches the RLC flags:
 
 ```bash
 mkdir -p build/corpus build/artifacts

@@ -18,7 +18,7 @@ ctest --test-dir build-tests --output-on-failure -j 4
 ```
 
 Use CMake/CTest 3.20+ for the commands shown (`--test-dir`); configuration needs
-3.19+ for JSON manifest validation. Put compiler/core **0.6.1** on PATH, or set
+3.19+ for JSON manifest validation. Put compiler/core **0.6.4** on PATH, or set
 `-DRLC_TEST_COMPILER=/path/to/rlc`. CMake does not find or launch a Python
 interpreter. The activated environment above supplies the compiler and CMake.
 Each compilation uses four workers; change this with
@@ -81,7 +81,7 @@ The gym check exercises JIT/wrappers, legal masks and finite observations for 20
 
 ## Sanitized fuzzer
 
-RLC 0.6.1 writes the harness, so the rules have no `fuzz` function. Clang and its sanitizer runtime are needed; on Ubuntu 24.04 these are `clang` and `libclang-rt-18-dev`.
+RLC writes the harness, so the rules have no `fuzz` function. Clang and its sanitizer runtime are needed; on Ubuntu 24.04 these are `clang` and `libclang-rt-18-dev`.
 
 ```bash
 mkdir -p build/corpus build/artifacts
